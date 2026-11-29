@@ -437,6 +437,8 @@ vmCvar_t nq_security; // controls different security related settings
 cvarTable_t		gameCvarTable[] =
 {
 	{ NULL, "g_requireAdminAuth", "1", CVAR_ARCHIVE },
+	{ NULL, "g_playerDB", "1", CVAR_ARCHIVE | CVAR_LATCH },
+	{ NULL, "g_playerDBStoreIP", "0", CVAR_ARCHIVE | CVAR_LATCH },
 	{ NULL, "g_ozObserve", "1", CVAR_ARCHIVE },
 	//--- don't override the cheat state set by the system
 	{ &g_cheats,							"sv_cheats",							"",										0,															qfalse },
@@ -3495,7 +3497,10 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	ServerCheck();
 
-	if ( g_shrubbot.string[0] ) {
+	G_DB_Init();
+	if (G_DB_Enabled()) {
+		if (G_DB_Healthy()) G_DB_Load();
+	} else if (g_shrubbot.string[0]) {
 		G_shrubbot_readconfig(NULL, 0);
 	}
 
@@ -3855,6 +3860,7 @@ void G_ShutdownGame( int restart ) {
 	// zinx - realistic hitboxes
 	mdx_cleanup();
 
+	G_DB_Close();
 	G_shrubbot_cleanup();
 }
 
@@ -6364,6 +6370,7 @@ void G_RunFrame( int levelTime ) {
 		}
 	}
 
+	G_DB_Frame();
 	level.frameTime	= trap_Milliseconds();
 
 	level.framenum++;

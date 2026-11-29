@@ -38,9 +38,15 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   [pak/MEDIA-PROVENANCE.md](pak/MEDIA-PROVENANCE.md) for asset provenance.
 * `!spree` and `!tspree` use NQ's current streaks; `!spreerecord` is only a
   map-local NQ-derived high watermark, not Oz's persistent map and overall
-  records. `!status -all` has no Jaymod database statistics. See the
+  records. `!status -all` points to console `dbstatus` for unified SQLite counts. See the
   [cross-mod inventory](docs/import-inventory.md) for missing names and its
   limitations; even a matching name is not proof of behavioral parity.
+* **Unified SQLite player/admin storage** now replaces live shrubbot-file
+  authority by default, with explicit legacy import, persistent profiles/XP,
+  levels, sanctions, custom commands, bounded history and Jaymod-style user/level
+  management. **Initialize with console `dbimport` or `dbinit` before admitting
+  players.** See [database setup and commands](docs/player-database.md). This
+  is not Jaymod database-format/ACL compatibility.
 * Synthetic ET: Legacy 2.86.2 dedicated-server fixtures have exercised map
   restart and selected bot-protocol/client-command paths using placeholder
   assets. They are not real Omni-Bot or real network clients. Client startup,
@@ -368,8 +374,8 @@ mass actions. Permissions are case-sensitive.
 | `!stats`, `!ftime` | `t`, `C` | NQ MP40/Thompson accuracy and server-local time. |
 | `!chicken`, `!crybaby` | `W` | Play a specified Jaymod sound if separately installed and available; these assets are not bundled. |
 | `!banlist`, `!baninfo`, `!levlist`, `!levinfo` | `B`, `B`, `s`, `s` | Display NQ ban/level records; `!baninfo` reveals GUID/IP only with the separate `f` flag. |
-| `!userinfo`, `!userlist`, `!page`, `!seen` | `e`, `s`, `h`, `i` | Limited NQ-backed player/admin reports, not Jaymod's user database. |
-| `!warn <slot-or-name> <reason>`, `!dewarn <slot-or-name> [number]` | `R` | Warn, list, or remove reasons from a bounded, connection-local cache. `/warnings` shows only the caller's cache. |
+| `!userinfo`, `!userlist`, `!page`, `!seen` | `e`, `s`, `h`, `i` | SQLite-backed player/admin views when `g_playerDB=1`; `!page` remains the report pager. Legacy limited views when disabled. |
+| `!warn <slot-or-name> <reason>`, `!dewarn <slot-or-name> [number]` | `R` | Warn, list, or remove reasons from a bounded, connection-local UI cache; warnings also enter private DB history when enabled. `/warnings` shows only the caller's cache. |
 | `!report <slot-or-name> <reason>` | `h` | Write a report and notify eligible admins; see privacy notes below. |
 
 `!spawn` uses NQ's reinforcement path, checks hierarchy and immutable targets,

@@ -3161,6 +3161,8 @@ qboolean G_WriteWeaponRestrictions( qboolean mapSpecific );
 void Cmd_ClearFlag_f(void);
 void Cmd_SetFlag_f(void);
 
+#include "g_playerdb.h"
+
 /* Connection security; console enrollment only, fingerprints never authorize. */
 void G_OZ_Reset(int slot);
 qboolean G_OZ_AdminTrusted(gentity_t *ent);

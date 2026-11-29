@@ -1,3 +1,11 @@
+2026-11-28 - Overzealous / Arena.ai
+  Added unified private SQLite player/admin storage, explicit one-time shrubbot
+  import, versioned transactions/backups, persistent profiles/XP, sanctions,
+  levels, custom commands and bounded privacy-aware history. Added Jaymod-style
+  user/level management using NQ permissions and retained credential login.
+  Database faults fail closed; no automatic legacy fallback. See
+  docs/player-database.md and src/sqlite/README.md for scope and provenance.
+
 NewMod change log
 =================
 

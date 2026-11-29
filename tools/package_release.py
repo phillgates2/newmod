@@ -14,7 +14,7 @@ import zipfile
 SERVERS = ("qagame.mp.i386.so", "qagame.mp.x86_64.so",
            "qagame_mp_x86.dll", "qagame_mp_x64.dll", "qagame_mac")
 DOCUMENTS = (
-    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md",
+    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md", "docs/player-database.md", "src/sqlite/README.md",
     "licenses/Apache-2.0.txt", "licenses/Jaymod-LICENSE.txt",
     "licenses/ETPub-id-ET-SDK-License.rtf", "licenses/Lua-5.1.txt",
     "licenses/NoQuarter-LICENSE.txt", "licenses/NoQuarter-media-readme.txt",
@@ -31,7 +31,7 @@ def package(output, staged, repository):
     with zipfile.ZipFile(staged / "overzealous-all.pk3") as pk3:
         if pk3.testzip() is not None:
             raise ValueError("invalid PK3 CRC")
-        if any(name.lower().endswith(".key") for name in pk3.namelist()):
+        if any(name.lower().endswith(".key") or ".sqlite3" in name.lower() for name in pk3.namelist()):
             raise ValueError("credential file in PK3")
     content = {name: path.read_bytes() for name, path in files.items()}
     content["SHA256SUMS"] = "".join(

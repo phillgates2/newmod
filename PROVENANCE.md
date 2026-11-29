@@ -40,3 +40,18 @@ Omni-Bot and separate assets must be reviewed together. We have **not**
 concluded that all redistribution conditions are satisfied, obtained media
 consent, notified the NQ licensor or published a guaranteed source download.
 No third-party endorsement or ownership transfer is implied.
+
+## Unified database (2026-11-28)
+
+`src/game/g_playerdb.c` is new Overzealous/Arena.ai integration, not copied
+Jaymod database implementation. Jaymod's `cmd/DbLoad.cpp`, `LevAdd.cpp`, and
+`UserEdit.cpp` at the pinned source above were consulted for command families.
+Its complete ACL grammar, formats, map/censor DBs and greeting settings are
+not ported. Bundled jaymod-2.2.0 media/client files supply no server DB source;
+the bundled .dat file is empty.
+
+SQLite 3.53.4 is vendored unmodified from a pinned GitHub mirror as public-domain
+upstream code; provenance, hashes and compilation details are in
+[src/sqlite/README.md](src/sqlite/README.md). Native binaries now statically
+include SQLite. No SQLite runtime database, private keys or journals belong
+in distribution artifacts.

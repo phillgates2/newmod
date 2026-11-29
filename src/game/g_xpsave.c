@@ -264,6 +264,12 @@ qboolean G_xpsave_load(gentity_t *ent) {
 	// Retrieve the client pb guid
 	guid = ent->client->pers.cl_guid;
 
+	if (G_DB_Enabled()) {
+		G_xpsave_init_struct(&data);
+		if (!G_DB_ReadXP(ent, &data.timestamp, data.skillpoints)) return qfalse;
+		goto db_xp_loaded;
+	}
+
 	// Check we have a pb guid
 	// IRATA: added case NO_GUID ... avoids NO_GUID entries for pb key xp safe
 	if ( !guid[0] || !Q_strncmp(guid, "unknown", 7) || !Q_strncmp(guid, "NO_GUID", 7) ) {
@@ -313,6 +319,7 @@ qboolean G_xpsave_load(gentity_t *ent) {
 	// Fix byte order - if necessary
 	G_xpsave_fix_byte_order(&data);
 
+db_xp_loaded:
 	// Check if the age has expired?
 	if ( qtrue == G_xpsave_entry_has_expired(&data, &xp_age) ) {
 		CP("print \"^3server: your saved xp has expired :(\n");
@@ -434,6 +441,8 @@ qboolean G_xpsave_add(gentity_t *ent) {
 	}
 #endif
 
+	if (G_DB_Enabled()) return G_DB_WriteXP(ent);
+
 	// Retrieve the client pb guid
 	guid = ent->client->pers.cl_guid;
 
@@ -519,6 +528,7 @@ static qboolean G_xpsave_wipe_xp_file(char const* file, char const* path, qboole
 }
 
 void G_xpsave_resetxp() {
+	if (G_DB_Enabled()) { G_DB_ResetXP(); return; }
 	// Check the save directory is set before wiping the xpsave files...
 	if ( g_XPSaveDirectory.string[0] ) {
 		G_IterateDirectory(g_XPSaveDirectory.string, G_xpsave_wipe_xp_file);
@@ -714,6 +724,7 @@ static void G_xpsave_cleanup() {
 }
 
 void G_xpsave_init_game() {
+	if (G_DB_Enabled()) return; /* no legacy file conversion/cleanup in unified mode */
 	// Nothing to do if they've not got xp save enabled...
 	if( !(g_XPSave.integer & XPSF_ENABLE) ) {
 		return;

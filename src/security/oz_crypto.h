@@ -18,6 +18,8 @@ int OZ_Random(void *out, size_t length);
  * mode: 0 read only, 1 create if missing, 2 exclusive new enrollment. */
 int OZ_PrivateKey(const char *name, unsigned char key[32], int mode);
 int OZ_DeleteKey(const char *name);
+/* Create/validate a restricted native SQLite file outside game VFS. */
+int OZ_PrivateDataFile(const char *name, char *out, size_t size, int exclusive);
 int OZ_KeyPath(const char *name, char *out, size_t size);
 void OZ_MakeFingerprint(const char scope[33], const unsigned char key[32], const unsigned char mac[6], char out[65]);
 /* Called ONLY after an explicit local player consent action. */

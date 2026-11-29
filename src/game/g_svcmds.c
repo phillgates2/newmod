@@ -1721,6 +1721,7 @@ qboolean ConsoleCommand( void )
 	char		cmd[MAX_TOKEN_CHARS];
 
 	trap_Argv( 0, cmd, sizeof( cmd ) );
+	if (G_DB_Console(cmd)) return qtrue;
 	if (G_OZ_ConsoleCommand(cmd)) return qtrue;
 
 

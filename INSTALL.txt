@@ -90,3 +90,14 @@ BUILD FROM SOURCE
 Required live multiplayer, platform runtime and independent security review
 remain outstanding. Fingerprints are spoofable, shared credentials can be
 stolen, and challenge-response is not TLS or protection from active relay.
+
+UNIFIED PLAYER/ADMIN DATABASE (enabled by default)
+------------------------------------------------
+Before admitting players, read docs/player-database.md. Back up your old
+shrubbot file; set nq_noq 0 and g_shrubbot to its path, then run dbimport in
+the trusted console. For a brand-new server use dbinit instead. Uninitialized
+or failed enabled databases reject connections; no automatic legacy fallback.
+SQLite stores profiles, levels, admins, bans/mutes, custom commands and XP
+outside downloadable files, in the existing private security profile.
+Run dbstatus and dbbackup; keep private keys separately backed up. No legacy
+XP-file import or Jaymod binary database compatibility is provided.

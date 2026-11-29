@@ -2293,10 +2293,12 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 
 	/* NewMod, 2026-11-21: a reused slot must not inherit another player's
 	 * report query, even if this connection is subsequently rejected. */
+	G_DB_ResetSlot(clientNum);
 	G_OZ_Reset(clientNum);
 	G_nm_clear_reports(clientNum);
 	G_nm_clear_warnings(clientNum); /* NewMod: no warnings cross a connection boundary. */
 	G_shrubbot_clear_ban_pages(clientNum);
+	if (G_DB_Enabled() && !G_DB_Healthy()) return "Player database unavailable: owner must run dbimport/dbinit/dbload.";
 	trap_GetUserinfo( clientNum, userinfo, sizeof( userinfo ) );
 
 	/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): do not log raw userinfo, which can
@@ -2846,6 +2848,7 @@ void ClientBegin( int clientNum ) {
 		client->sess.credits = 1000;
 	}
 #endif
+	G_DB_Begin(clientNum);
 }
 
 /*
@@ -3253,6 +3256,7 @@ void ClientDisconnect( int clientNum ) {
 	int			i;
 	char 		playername[MAX_NETNAME] = "";
 
+	G_DB_End(clientNum);
 	G_OZ_Reset(clientNum);
 	G_nm_clear_reports(clientNum); /* NewMod: connection-local report state */
 	G_nm_clear_warnings(clientNum); /* NewMod: discard warning reasons on disconnect */

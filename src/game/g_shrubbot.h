@@ -84,9 +84,8 @@ typedef struct g_shrubbot_admin {
 typedef struct g_shrubbot_ban {
 	char name[MAX_NAME_LENGTH];
 	char guid[PB_GUID_LENGTH+1];
-#ifdef HW_BAN
+	/* Opaque legacy hash retained for lossless DB migration, never collected here. */
 	char hwguid[33];
-#endif // HW_BAN
 	char ip[18];
 	char reason[MAX_STRING_CHARS];
 	char made[50]; // big enough for strftime() %c
@@ -227,6 +226,7 @@ void G_nm_gravity_restore(void);
 void G_nm_shake_frame(gentity_t *ent);
 qboolean _shrubbot_admin_higher(gentity_t *admin, gentity_t *victim);
 
+qboolean G_shrubbot_stored_permission(const char *guid, char flag);
 qboolean G_shrubbot_permission(gentity_t *ent, char flag);
 int G_shrubbot_level(gentity_t *ent);
 qboolean G_shrubbot_setlevel_lua(int slot, int shrublevel);
@@ -243,6 +243,7 @@ void G_shrubbot_writeconfig_string(char *s, fileHandle_t f);
 void G_shrubbot_writeconfig_int(int v, fileHandle_t f);
 // void G_shrubbot_writeconfig_float(float v, fileHandle_t f); // IRATA: unused
 void _shrubbot_writeconfig(void);
+void G_shrubbot_restore_mutes(void);
 qboolean NM_FineGrainedAllowed(gentity_t *ent, char flag);
 void G_shrubbot_duration(int secs, char *duration, int dursize);
 void G_shrubbot_cleanup();

@@ -47,6 +47,7 @@ void G_OZ_Reset(int slot) {
 }
 qboolean G_OZ_AdminTrusted(gentity_t *ent) {
   if(!ent)return qtrue;
+  if(!G_DB_Healthy())return qfalse;
   if(!trap_Cvar_VariableIntegerValue("g_requireAdminAuth"))return qtrue;
   int slot=(int)(ent-g_entities);
   if(slot<0||slot>=MAX_CLIENTS||!scopeReady)return qfalse;
@@ -66,7 +67,7 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
   if(!begin&&!fp&&!authReply&&!fpReply&&!clear)return qfalse;
   if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client)return qtrue;
   oz_connection *s=&connections[slot];char a[128],b[128];
-  if(clear){s->fingerprint[0]=0;if(s->purpose==2){s->purpose=0;s->nonce[0]=0;}return qtrue;}
+  if(clear){G_DB_Fingerprint(slot, "");s->fingerprint[0]=0;if(s->purpose==2){s->purpose=0;s->nonce[0]=0;}return qtrue;}
   if(begin||fp){
     if(s->requests&&(int64_t)level.time-s->lastRequest<5000)return qtrue;
     s->lastRequest=level.time;s->requests=1;s->purpose=0;s->nonce[0]=0;
@@ -98,10 +99,12 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
     if(valid){Q_strncpyz(s->guid,guid,sizeof(s->guid));OZ_SHA256(key,32,s->credentialHash);}
     OZ_Erase(key,32);OZ_Erase(expected,32);OZ_Erase(received,32);OZ_Erase(text,sizeof(text));
     tell(slot,valid?"OZ: admin credential verified for this connection.":"OZ: admin proof rejected.");
+    G_DB_Event(slot,"admin-auth",valid?"credential verified":"proof rejected");
     G_LogPrintf("OZAuth: slot=%d result=%s\n",slot,valid?"verified":"rejected");
   } else if(valid){
     /* Optional, untrusted correlation only. Never grants privileges or bans. */
     if(!s->fingerprint[0]){Q_strncpyz(s->fingerprint,b,sizeof(s->fingerprint));if(!s->fingerprintLogged){G_LogPrintf("OZFingerprint: slot=%d scope=%s value=%s consent=client-request\n",slot,serverScope,b);s->fingerprintLogged=1;}}
+    G_DB_Fingerprint(slot,b);
     tell(slot,"OZ: optional fingerprint received (not an authentication credential).");
   }
   s->nonce[0]=0;return qtrue;
@@ -154,6 +157,7 @@ void G_OZ_Observe(int slot,const usercmd_t *cmd) {
     oz_evidence *e=&s->evidence[s->alerts%OZ_EVIDENCE];e->time=level.time;e->flags=flags;e->samples=s->samples;e->timing=s->timing;e->clock=clock;
     if(s->alerts<1000000)++s->alerts;s->lastAlert=level.time;
     G_LogPrintf("OZObserve: slot=%d flags=%d samples=%d timing=%d clock=%d action=review-only\n",slot,flags,s->samples,s->timing,clock);
+    G_DB_Event(slot,"observe-review",va("flags=%d samples=%d timing=%d clock=%d; review-only",flags,s->samples,s->timing,clock));
     /* Constant text only, no user-controlled command/log injection. */
     for(int i=0;i<level.maxclients;++i)if(level.clients[i].pers.connected==CON_CONNECTED&&G_shrubbot_level(&g_entities[i])>0&&G_shrubbot_permission(&g_entities[i],'i'))tell(i,va("OZ observe: slot %d timing anomaly recorded; review only, not proof of cheating.",slot));
   }

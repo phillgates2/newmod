@@ -124,7 +124,7 @@ No disk serial, BIOS, machine-id, or registry hardware probe was added. Legacy
 Type `/ozfingerprint` to read the notice and discover the server scope. Only
 **`/ozfingerprint <verified-server-scope>`** explicitly consents to a one-time
 network-interface MAC read, transmitting a scoped keyed hash, and the server
-logging that hash. A matching challenge must arrive within 30 seconds. The
+logging that hash and, when enabled, retaining it in the private player database. A matching challenge must arrive within 30 seconds. The
 local consent is single-use and is cleared on map/client shutdown/reinit.
 Demo playback cannot trigger either authentication or hardware collection.
 
@@ -223,3 +223,14 @@ e3b83581dd641b13a2a269dc4068df7b1589e920b5e2ae7dc2d47f909665856b  overzealous-al
 
 A full live server/client session, independent security review, and native
 Windows/macOS runtime/privacy testing are still required before production.
+
+## Unified player store
+
+See [player-database.md](player-database.md). The enabled SQLite store keeps
+roles/sanctions and claimed player profiles together; private login/device
+keys remain separate files. A DB row never authenticates a player. Optional
+consented fingerprint hashes and bounded review-only observation events may
+be persisted; no raw MAC or authentication proof is copied. Fingerprint-off
+also clears the live profile field when storage is healthy, not old logs or
+backups. Database faults lock client admin trust and new connections rather
+than silently falling back to legacy permissions.

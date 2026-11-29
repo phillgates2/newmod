@@ -59,6 +59,15 @@ class ReleasePackagingTests(unittest.TestCase):
             packer.package(self.output, self.staged, ROOT)
         self.assertEqual(self.output.read_bytes(), b"previous release")
 
+    def test_nested_player_database_is_rejected(self):
+        for name in ("players.sqlite3", "nested/players.sqlite3-journal", "players.sqlite3-wal"):
+            with self.subTest(name=name):
+                with zipfile.ZipFile(self.pk3, "w") as z:
+                    z.writestr(name, b"private player information")
+                with self.assertRaises(ValueError):
+                    packer.package(self.output, self.staged, ROOT)
+                self.assertEqual(self.output.read_bytes(), b"previous release")
+
     def test_write_failure_preserves_previous_release_and_cleans_stage(self):
         with patch.object(packer.zipfile.ZipFile, "writestr", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
