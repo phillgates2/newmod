@@ -1538,7 +1538,7 @@ typedef struct {
 
 	sfxHandle_t	sfx_artilleryExp[3];
 	sfxHandle_t	sfx_artilleryDist;
-	sfxHandle_t	sfx_artilleryDist_1[2];
+	sfxHandle_t	sfx_artilleryDist_1[3];
 
 	sfxHandle_t	sfx_airstrikeExp[3];
 	sfxHandle_t	sfx_airstrikeDist;
@@ -2143,7 +2143,7 @@ typedef struct cgs_s
 	qboolean			dbWeaponStatsRecieved;
 	qboolean			dbAwardsParsed;
 	char*				dbAwardNames[NUM_ENDGAME_AWARDS];
-	team_t				dbAwardTeams[NUM_ENDGAME_AWARDS];
+	int					dbAwardTeams[NUM_ENDGAME_AWARDS]; // team or signed -1 (no award)
 	char				dbAwardNamesBuffer[1024];
 	int					dbAwardsListOffset;
 	int					dbLastRequestTime;
@@ -3810,6 +3810,10 @@ void C_ResetWeaponRestrictions( void );
 // core: 4:3 aspectratio is the default for this game engine..
 #define RATIO43		(4.0f/3.0f)
 
+
+void CG_OZ_Reset(void);
+qboolean CG_OZ_ConsoleCommand(const char *cmd);
+qboolean CG_OZ_ServerCommand(const char *cmd);
 
 #ifdef __cplusplus
 }

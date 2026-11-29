@@ -34,6 +34,19 @@ static qboolean BG_PCF_ParseError( int handle, char *format, ... ) {
 	return qfalse;
 }
 
+/* Reject missing/braced/oversized paths instead of silently accepting a
+ * truncated character definition (or eating its closing brace as a value). */
+static qboolean BG_PCF_ParseString( int handle, char *out, size_t size ) {
+	pc_token_t token;
+	if( !trap_PC_ReadToken( handle, &token ) || !token.string[0] ||
+		!strcmp( token.string, "{" ) || !strcmp( token.string, "}" ) ||
+		strlen( token.string ) >= size ) {
+		return qfalse;
+	}
+	Q_strncpyz( out, token.string, size );
+	return qtrue;
+}
+
 qboolean BG_ParseCharacterFile( const char *filename, bg_characterDef_t* characterDef ) {
 	pc_token_t	token;
 	int			handle = trap_PC_LoadSource( filename );
@@ -52,56 +65,64 @@ qboolean BG_ParseCharacterFile( const char *filename, bg_characterDef_t* charact
 
 	while( 1 ) {
 		if( !trap_PC_ReadToken( handle, &token ) ) {
-			break;
+			return BG_PCF_ParseError( handle, "unexpected EOF, expected '}'" );
 		}
 
-		if( token.string[0] == '}' ) {
+		if( !strcmp( token.string, "}" ) ) {
 			break;
 		}
 
 		if( !Q_stricmp( token.string, "animationGroup" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->animationGroup, sizeof(characterDef->animationGroup) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->animationGroup, sizeof(characterDef->animationGroup) ) ) {
 				return BG_PCF_ParseError( handle, "expected animationGroup filename" );
 			}
 		}
 		else if( !Q_stricmp( token.string, "animationScript" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->animationScript, sizeof(characterDef->animationScript) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->animationScript, sizeof(characterDef->animationScript) ) ) {
 				return BG_PCF_ParseError( handle, "expected animationScript filename" );
 			}
 		}
+		else if( !Q_stricmp( token.string, "undressedModel" ) ) {
+			/* Jaymod character files include a separate live-player model.
+			 * NQ has no consumer for it; do not overwrite the corpse model. */
+			char unusedModel[MAX_QPATH];
+			if( !BG_PCF_ParseString( handle, unusedModel, sizeof(unusedModel) ) ) {
+				return BG_PCF_ParseError( handle, "expected undressedModel filename" );
+			}
+		}
 		else if( !Q_stricmp( token.string, "undressedCorpseModel" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->undressedCorpseModel, sizeof(characterDef->undressedCorpseModel) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->undressedCorpseModel, sizeof(characterDef->undressedCorpseModel) ) ) {
 				return BG_PCF_ParseError( handle, "expected undressedCorpseModel filename" );
 			}
 		}
 		else if( !Q_stricmp( token.string, "undressedCorpseSkin" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->undressedCorpseSkin, sizeof(characterDef->undressedCorpseSkin) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->undressedCorpseSkin, sizeof(characterDef->undressedCorpseSkin) ) ) {
 				return BG_PCF_ParseError( handle, "expected undressedCorpseSkin filename" );
 			}
 		} 
 		else if( !Q_stricmp( token.string, "mesh" ) ){
-			if( !PC_String_ParseNoAlloc( handle, characterDef->mesh, sizeof(characterDef->mesh) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->mesh, sizeof(characterDef->mesh) ) ) {
 				return BG_PCF_ParseError( handle, "expected mesh filename" );
 			}
 		}
 		else if( !Q_stricmp( token.string, "skin" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->skin, sizeof(characterDef->skin) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->skin, sizeof(characterDef->skin) ) ) {
 				return BG_PCF_ParseError( handle, "expected skin filename" );
 			}
 		}
 		else if( !Q_stricmp( token.string, "hudhead" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->hudhead, sizeof(characterDef->hudhead) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->hudhead, sizeof(characterDef->hudhead) ) ) {
 				return BG_PCF_ParseError( handle, "expected hudhead filename" );
 			}
 		}
 		else if( !Q_stricmp( token.string, "hudheadskin" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->hudheadskin, sizeof(characterDef->hudheadskin) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->hudheadskin, sizeof(characterDef->hudheadskin) ) ) {
 				return BG_PCF_ParseError( handle, "expected hudheadskin filename" );
 			}
 
 		}
 		else if( !Q_stricmp( token.string, "hudheadanims" ) ) {
-			if( !PC_String_ParseNoAlloc( handle, characterDef->hudheadanims, sizeof(characterDef->hudheadanims) ) ) {
+			if( !BG_PCF_ParseString( handle, characterDef->hudheadanims, sizeof(characterDef->hudheadanims) ) ) {
 				return BG_PCF_ParseError( handle, "expected hudheadanims filename" );
 			}
 		}
@@ -117,6 +138,9 @@ qboolean BG_ParseCharacterFile( const char *filename, bg_characterDef_t* charact
 }
 
 bg_character_t *BG_GetCharacter( int team, int cls ) {
+	if( cls < 0 || cls >= NUM_PLAYER_CLASSES ) {
+		cls = PC_SOLDIER;
+	}
 	switch( team ) {
 		default:
 		case TEAM_AXIS:
@@ -127,14 +151,7 @@ bg_character_t *BG_GetCharacter( int team, int cls ) {
 }
 
 bg_character_t *BG_GetCharacterForPlayerstate( playerState_t *ps ) {
-	// FIXME: add disguise?
-	switch( ps->persistant[PERS_TEAM] ) {
-		default:
-		case TEAM_AXIS:
-			return &axisClassCharacters[ps->stats[STAT_PLAYER_CLASS]];
-		case TEAM_ALLIES:
-			return &alliedClassCharacters[ps->stats[STAT_PLAYER_CLASS]];
-	}
+	return BG_GetCharacter( ps->persistant[PERS_TEAM], ps->stats[STAT_PLAYER_CLASS] );
 }
 
 //

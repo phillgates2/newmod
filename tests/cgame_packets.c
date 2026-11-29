@@ -88,6 +88,19 @@ int main(int argc, char **argv) {
     packet[PACKET_OFFSET + (MAX_CLIENTS - 1) * 19] = MAX_CLIENTS;
     CHECK(vm(CG_MESSAGERECEIVED, (intptr_t)packet, sizeof(packet),0,0,0,0,0,0,0,0,0,0) == 0);
     CHECK(state->clientinfo[0].location[0] == 7777);
+    {
+        int (*count_weapons)(int) = must(h, "_Z23CG_LimboPanel_TeamCounti");
+        void (*lightstyle)(centity_t *) = must(h, "_Z16CG_AddLightstyleP9centity_s");
+        centity_t light = {0};
+        CHECK(sizeof(state->media.sfx_artilleryDist_1) / sizeof(sfxHandle_t) == 3);
+        state->numValidClients = 1; state->validClients[0] = 1;
+        state->clientinfo[1].team = TEAM_AXIS;
+        CHECK(count_weapons(-1) == 2);
+        CHECK(count_weapons(-2) == 0 && count_weapons(WP_NUM_WEAPONS) == 0);
+        /* An empty light style must not take modulo zero or read frame -1. */
+        light.dl_oldframe = light.dl_frame = -1;
+        lightstyle(&light);
+    }
     dlclose(h);
     puts("cgame team packet bounds and 64-player decode tests passed");
     return 0;

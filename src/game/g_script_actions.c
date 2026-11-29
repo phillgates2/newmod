@@ -98,9 +98,9 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 	}
 
 	bufferIndex = atoi(token);
-	if (bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+	if (bufferIndex < 0 || bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 		// CHRUKER: b055 - Was printing 10 as the last bufferindex, but its actually 9
-		G_Error( Error_OutsideRange );
+		G_Error( "%s", Error_OutsideRange );
 	}
 	preparsed_params->data_int[0] = bufferIndex;
 
@@ -120,21 +120,21 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 	switch( lastTokenHash ) {
 		case INC_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case ABORT_IF_LESS_THAN_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case ABORT_IF_GREATER_THAN_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -142,7 +142,7 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		case ABORT_IF_NOT_EQUAL_HASH:
 		case ABORT_IF_NOT_EQUALS_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -150,56 +150,56 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		case ABORT_IF_EQUAL_HASH:
 		case ABORT_IF_EQUALS_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case BITRESET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = ~(1<<atoi(token));
 			break;
 
 		case ABORT_IF_BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case ABORT_IF_NOT_BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case SET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case RANDOM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case TRIGGER_IF_EQUAL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 
@@ -224,7 +224,7 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 
 		case WAIT_WHILE_EQUAL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -242,21 +242,21 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		// accum/constant
 		case DEC_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case MUL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case DIV_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -264,33 +264,33 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		// accum/accum
 		case INC_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_LESS_THAN_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_GREATER_THAN_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -298,77 +298,77 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		case ABORT_IF_NOT_EQUAL_ACCUM_HASH:
 		case ABORT_IF_NOT_EQUALS_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_EQUAL_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case SET_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case RANDOM_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DEC_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case MUL_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DIV_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -379,33 +379,33 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		// accum/globalaccum
 		case INC_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_LESS_THAN_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_GREATER_THAN_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -413,77 +413,77 @@ qboolean PreParse_ScriptAction_Accum( gentity_t *ent, char *params, g_script_pre
 		case ABORT_IF_NOT_EQUAL_GLOBALACCUM_HASH:
 		case ABORT_IF_NOT_EQUALS_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_EQUAL_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case SET_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case RANDOM_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DEC_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case MUL_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DIV_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -521,9 +521,9 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 	}
 
 	bufferIndex = atoi(token);
-	if (bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+	if (bufferIndex < 0 || bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 		// CHRUKER: b055 - Was printing 10 as the last bufferindex, but its actually 9
-		G_Error( Error_OutsideRange );
+		G_Error( "%s", Error_OutsideRange );
 	}
 	preparsed_params->data_int[0] = bufferIndex;
 
@@ -543,21 +543,21 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 	switch( lastTokenHash ) {
 		case INC_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case ABORT_IF_LESS_THAN_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case ABORT_IF_GREATER_THAN_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -565,7 +565,7 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		case ABORT_IF_NOT_EQUAL_HASH:
 		case ABORT_IF_NOT_EQUALS_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -573,56 +573,56 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		case ABORT_IF_EQUAL_HASH:
 		case ABORT_IF_EQUALS_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case BITRESET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = ~(1<<atoi(token));
 			break;
 
 		case ABORT_IF_BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case ABORT_IF_NOT_BITSET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = (1<<atoi(token));
 			break;
 
 		case SET_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case RANDOM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case TRIGGER_IF_EQUAL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 
@@ -648,14 +648,14 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 
 		case WAIT_WHILE_EQUAL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case SET_TO_DYNAMITECOUNT_HASH:
 			if( !*token ) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 				G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a targetname parameter\n", lastToken );
 			}
 
@@ -668,21 +668,21 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		// accum/constant
 		case DEC_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case MUL_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
 
 		case DIV_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			preparsed_params->data_int[2] = atoi(token);
 			break;
@@ -690,33 +690,33 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		// accum/accum
 		case INC_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_LESS_THAN_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_GREATER_THAN_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -724,77 +724,77 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		case ABORT_IF_NOT_EQUAL_ACCUM_HASH:
 		case ABORT_IF_NOT_EQUALS_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_EQUAL_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case SET_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case RANDOM_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DEC_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case MUL_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DIV_ACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -805,33 +805,33 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		// accum/globalaccum
 		case INC_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_LESS_THAN_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_GREATER_THAN_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -839,77 +839,77 @@ qboolean PreParse_ScriptAction_GlobalAccum( gentity_t *ent, char *params, g_scri
 		case ABORT_IF_NOT_EQUAL_GLOBALACCUM_HASH:
 		case ABORT_IF_NOT_EQUALS_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case ABORT_IF_EQUAL_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case SET_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case RANDOM_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DEC_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case MUL_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
 
 		case DIV_GLOBALACCUM_HASH:
 			if (!token[0]) {
-				G_Error( Error_RequiresParam );
+				G_Error( "%s", Error_RequiresParam );
 			}
 			bufferIndex2 = atoi(token);
-			if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
-				G_Error( Error_OutsideRange );
+			if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+				G_Error( "%s", Error_OutsideRange );
 			}
 			preparsed_params->data_int[2] = bufferIndex2;
 			break;
@@ -6060,7 +6060,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 	}
 
 	bufferIndex = atoi(token);
-	if (bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+	if (bufferIndex < 0 || bufferIndex >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 		// CHRUKER: b055 - Was printing 10 as the last bufferindex, but its actually 9
 		G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 	}
@@ -6267,7 +6267,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] += ent->scriptAccumBuffer[bufferIndex2];
@@ -6277,7 +6277,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] < ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6290,7 +6290,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] > ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6303,7 +6303,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_Scripting: accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] != ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6316,7 +6316,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] == ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6329,7 +6329,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] = ent->scriptAccumBuffer[bufferIndex2];
@@ -6339,7 +6339,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] = rand() % ent->scriptAccumBuffer[bufferIndex2];
@@ -6349,7 +6349,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] -= ent->scriptAccumBuffer[bufferIndex2];
@@ -6359,7 +6359,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] *= ent->scriptAccumBuffer[bufferIndex2];
@@ -6369,7 +6369,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex2]!=0) ent->scriptAccumBuffer[bufferIndex] /= ent->scriptAccumBuffer[bufferIndex2];
@@ -6388,7 +6388,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] += level.globalAccumBuffer[bufferIndex2];
@@ -6398,7 +6398,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] < level.globalAccumBuffer[bufferIndex2]) {
@@ -6411,7 +6411,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] > level.globalAccumBuffer[bufferIndex2]) {
@@ -6424,7 +6424,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] != level.globalAccumBuffer[bufferIndex2]) {
@@ -6437,7 +6437,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex] == level.globalAccumBuffer[bufferIndex2]) {
@@ -6450,7 +6450,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] = level.globalAccumBuffer[bufferIndex2];
@@ -6460,7 +6460,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] = rand() % level.globalAccumBuffer[bufferIndex2];
@@ -6470,7 +6470,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] -= level.globalAccumBuffer[bufferIndex2];
@@ -6480,7 +6480,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		ent->scriptAccumBuffer[bufferIndex] *= level.globalAccumBuffer[bufferIndex2];
@@ -6490,7 +6490,7 @@ qboolean G_ScriptAction_Accum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_Accum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex2]!=0) ent->scriptAccumBuffer[bufferIndex] /= level.globalAccumBuffer[bufferIndex2];
@@ -6521,7 +6521,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 
 	bufferIndex = atoi(token);
 	// CHRUKER: b055 - Was using G_MAX_SCRIPT_ACCUM_BUFFERS, which would result in invalid indexes
-	if (bufferIndex >= MAX_SCRIPT_ACCUM_BUFFERS) {
+	if (bufferIndex < 0 || bufferIndex >= MAX_SCRIPT_ACCUM_BUFFERS) {
 		G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 	}
 
@@ -6696,7 +6696,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] += ent->scriptAccumBuffer[bufferIndex2];
@@ -6706,7 +6706,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] < ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6719,7 +6719,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_Scripting: accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] > ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6732,7 +6732,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] != ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6745,7 +6745,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] == ent->scriptAccumBuffer[bufferIndex2]) {
@@ -6758,7 +6758,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] = ent->scriptAccumBuffer[bufferIndex2];
@@ -6768,7 +6768,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] = rand() % ent->scriptAccumBuffer[bufferIndex2];
@@ -6778,7 +6778,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] -= ent->scriptAccumBuffer[bufferIndex2];
@@ -6788,7 +6788,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] *= ent->scriptAccumBuffer[bufferIndex2];
@@ -6798,7 +6798,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= G_MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): accum buffer is outside range (0 - %i)\n", G_MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (ent->scriptAccumBuffer[bufferIndex2]!=0) level.globalAccumBuffer[bufferIndex] /= ent->scriptAccumBuffer[bufferIndex2];
@@ -6816,7 +6816,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] += level.globalAccumBuffer[bufferIndex2];
@@ -6826,7 +6826,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] < level.globalAccumBuffer[bufferIndex2]) {
@@ -6839,7 +6839,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] > level.globalAccumBuffer[bufferIndex2]) {
@@ -6852,7 +6852,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] != level.globalAccumBuffer[bufferIndex2]) {
@@ -6865,7 +6865,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex] == level.globalAccumBuffer[bufferIndex2]) {
@@ -6878,7 +6878,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_Scripting: globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] = level.globalAccumBuffer[bufferIndex2];
@@ -6888,7 +6888,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] = rand() % level.globalAccumBuffer[bufferIndex2];
@@ -6898,7 +6898,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] -= level.globalAccumBuffer[bufferIndex2];
@@ -6908,7 +6908,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		level.globalAccumBuffer[bufferIndex] *= level.globalAccumBuffer[bufferIndex2];
@@ -6918,7 +6918,7 @@ qboolean G_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum %s requires a parameter\n", lastToken );
 		}
 		bufferIndex2 = atoi(token);
-		if (bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
+		if (bufferIndex2 < 0 || bufferIndex2 >= MAX_SCRIPT_ACCUM_BUFFERS) {
 			G_Error(S_COLOR_RED "G_ScriptAction_GlobalAccum(): globalaccum buffer is outside range (0 - %i)\n", MAX_SCRIPT_ACCUM_BUFFERS-1 );
 		}
 		if (level.globalAccumBuffer[bufferIndex2]!=0) level.globalAccumBuffer[bufferIndex] /= level.globalAccumBuffer[bufferIndex2];

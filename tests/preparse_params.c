@@ -10,6 +10,8 @@
  * read (data_char[0] / data_char[1]).
  */
 #include <dlfcn.h>
+#include <setjmp.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +26,20 @@ static void *must(void *handle, const char *name) {
     if (!result) { fprintf(stderr, "%s: %s\n", name, dlerror()); exit(1); }
     return result;
 }
-static intptr_t fake_syscall(intptr_t op, ...) { (void)op; return 0; }
+static int expect_error;
+static char last_error[1024];
+static jmp_buf error_jump;
+static intptr_t fake_syscall(intptr_t op, ...) {
+    if (op == 1) { /* G_ERROR */
+        va_list ap;
+        va_start(ap, op);
+        snprintf(last_error, sizeof(last_error), "%s", va_arg(ap, const char *));
+        va_end(ap);
+        CHECK(expect_error);
+        longjmp(error_jump, 1);
+    }
+    return 0;
+}
 
 /* Layout must match g_script_preparsed_params_t in src/game/g_local.h. */
 typedef struct {
@@ -130,6 +145,28 @@ int main(int argc, char **argv) {
     begin("accum dynamitecount");
     CHECK(accum(NULL, "0 set_to_dynamitecount my_target", &pp));
     check_str("accum dynamitecount target", pp.data_char[0], "my_target");
+
+    /* Invalid map-script accumulator indexes must fail before touching
+     * entity/global memory, in both preparsed and legacy code paths. */
+    {
+        preparse_fn preparsers[] = {accum, global_accum};
+        static const char *bad[] = {"-1 set 1", "10 set 1", "0 inc_accum -1", "0 set_accum -1"};
+        int (*legacy)(void *, char *);
+        int i, j;
+        expect_error = 1;
+        for (i = 0; i < 2; ++i) for (j = 0; j < 4; ++j) {
+            begin("invalid accum");
+            if (!setjmp(error_jump)) { preparsers[i](NULL, (char *)bad[j], &pp); CHECK(0); }
+            CHECK(strstr(last_error, "outside range"));
+        }
+        legacy = must(h, "_Z20G_ScriptAction_AccumP9gentity_sPc");
+        if (!setjmp(error_jump)) { legacy(NULL, "-1 set 1"); CHECK(0); }
+        CHECK(strstr(last_error, "outside range"));
+        legacy = must(h, "_Z26G_ScriptAction_GlobalAccumP9gentity_sPc");
+        if (!setjmp(error_jump)) { legacy(NULL, "-1 set 1"); CHECK(0); }
+        CHECK(strstr(last_error, "outside range"));
+        expect_error = 0;
+    }
 
     printf("preparse_params: all preparser string slots correct\n");
     return 0;

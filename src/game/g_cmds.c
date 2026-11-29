@@ -696,7 +696,7 @@ int ClientNumberFromString( gentity_t *to, char *s ) {
 				CPx( to-g_entities, va("print \"Bad client slot: [lof]%i\n\"", idnum));
 			}
 			else {
-				G_Printf(va("Bad client slot: %i\n",  idnum));
+				G_Printf("%s", va("Bad client slot: %i\n",  idnum));
 			}
 			return -1;
 		}
@@ -707,7 +707,7 @@ int ClientNumberFromString( gentity_t *to, char *s ) {
 				CPx( to-g_entities, va("print \"Client[lof] %i [lon]is not active\n\"", idnum));
 			}
 			else {
-				G_Printf(va("Client %i is not active\n", idnum));
+				G_Printf("%s", va("Client %i is not active\n", idnum));
 			}
 			return -1;
 		}
@@ -5130,6 +5130,9 @@ void ClientCommand( int clientNum ) {
 	}
 
 	trap_Argv( 0, cmd, sizeof( cmd ) );
+	/* Keep proof transport out of Lua/chat/report hooks. */
+	if (G_OZ_ClientCommand(clientNum, cmd)) return;
+
 
 	/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): private reports must not reach Lua's
 	 * client-command callback, which can read and rebroadcast arguments.

@@ -21,61 +21,63 @@
 
 // Campaign File Handling
 
-// Saves
-// FIXME: need byteswapping for macs
+/* Campaign saves are packed little-endian records, not native structs.
+ * The engine read trap returns no byte count; check the advertised length
+ * before every read and never trust on-disk array counts. */
+static qboolean BG_CPS_ReadInt( fileHandle_t f, int *remaining, int *value ) {
+	if( *remaining < (int)sizeof(int) ) return qfalse;
+	trap_FS_Read( value, sizeof(int), f );
+	*value = LittleLong( *value );
+	*remaining -= sizeof(int);
+	return qtrue;
+}
 
 qboolean BG_LoadCampaignSave( const char *filename, cpsFile_t *file, const char *profile ) {
-	fileHandle_t f;
-	long hash;
-	char *ch;
-	int i, j;
+	fileHandle_t f = 0;
+	unsigned int hash = 0;
+	const unsigned char *ch = (const unsigned char *)profile;
+	int i, j, remaining;
+	unsigned char version = 0;
 
-	memset( file, 0, sizeof(cpsFile_t) );
-
-	// open the file
-	if( trap_FS_FOpenFile( filename, &f, FS_READ ) < 0 ) {
-		return( qfalse );
+	memset( file, 0, sizeof(*file) );
+	remaining = trap_FS_FOpenFile( filename, &f, FS_READ );
+	if( remaining < 0 || !f ) {
+		if( f ) trap_FS_FCloseFile( f );
+		return qfalse;
 	}
 
-	// read the header
-	trap_FS_Read( &file->header.ident, sizeof(int), f );
+	if( !BG_CPS_ReadInt( f, &remaining, &file->header.ident ) ||
+		file->header.ident != CPS_IDENT || remaining < 1 ) goto invalid;
+	trap_FS_Read( &version, 1, f );
+	--remaining;
+	file->header.version = version;
+	if( version != CPS_VERSION ||
+		!BG_CPS_ReadInt( f, &remaining, &file->header.numCampaigns ) ||
+		!BG_CPS_ReadInt( f, &remaining, &file->header.profileHash ) ||
+		file->header.numCampaigns < 0 || file->header.numCampaigns > MAX_CAMPAIGNS ) goto invalid;
 
-	if( file->header.ident != CPS_IDENT ) {
-		trap_FS_FCloseFile( f );
-		Com_Printf( "^1ERROR: BG_LoadCampaignSave: not a campaignsave\n" );
-		return( qfalse );
-	}
+	/* Match the legacy 32-bit hash on every native architecture. */
+	for( i = 0; ch[i]; ++i ) hash += (unsigned int)tolower(ch[i]) * ((unsigned int)i + 119);
+	if( (unsigned int)file->header.profileHash != hash ) goto invalid;
 
-	trap_FS_Read( &file->header.version, 1, f );
-	trap_FS_Read( &file->header.numCampaigns, sizeof(int), f );
-	trap_FS_Read( &file->header.profileHash, sizeof(int), f );
-
-	// generate hash for profile
-	for( hash = 0, ch = (char *)profile; *ch != '\0'; ch++ ) {
-		hash += (long)(tolower(*ch))*((ch-profile)+119);
-	}
-
-	if( file->header.profileHash != hash ) {
-		trap_FS_FCloseFile( f );
-		Com_Printf( "^1WARNING: BG_LoadCampaignSave: campaignsave is for another profile\n" );
-		return( qfalse );
-	}
-
-	// read the campaigns and maps
-	for( i = 0; i < file->header.numCampaigns; i++ ) {
-		trap_FS_Read( &file->campaigns[i].shortnameHash, sizeof(int), f );
-		trap_FS_Read( &file->campaigns[i].progress, sizeof(int), f );
-
-		// all completed maps
-		for( j = 0; j < file->campaigns[i].progress; j++ ) {
-			trap_FS_Read( &file->campaigns[i].maps[j].mapnameHash, sizeof(int), f );
+	for( i = 0; i < file->header.numCampaigns; ++i ) {
+		cpsCampaign_t *campaign = &file->campaigns[i];
+		if( !BG_CPS_ReadInt( f, &remaining, &campaign->shortnameHash ) ||
+			!BG_CPS_ReadInt( f, &remaining, &campaign->progress ) ||
+			campaign->progress < 0 || campaign->progress > MAX_MAPS_PER_CAMPAIGN ) goto invalid;
+		for( j = 0; j < campaign->progress; ++j ) {
+			if( !BG_CPS_ReadInt( f, &remaining, &campaign->maps[j].mapnameHash ) ) goto invalid;
 		}
 	}
 
-	// done
 	trap_FS_FCloseFile( f );
+	return qtrue;
 
-	return( qtrue );
+invalid:
+	trap_FS_FCloseFile( f );
+	memset( file, 0, sizeof(*file) );
+	Com_Printf( "^1WARNING: BG_LoadCampaignSave: invalid, truncated or mismatched campaignsave\n" );
+	return qfalse;
 }
 
 /*

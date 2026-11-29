@@ -3183,6 +3183,7 @@ Called before every level change or subsystem restart
 =================
 */
 void CG_Shutdown( void ) {
+	CG_OZ_Reset();
 	// some mods may need to do cleanup work here,
 	// like closing files or archiving session data
 	CG_EventHandling( CGAME_EVENT_NONE, qtrue );

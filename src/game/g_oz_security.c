@@ -1,0 +1,161 @@
+/* Overzealous 2026-11-28: connection-bound shrubbot authentication and
+ * observe-only input anomaly evidence. Fingerprints are NOT credentials. */
+#include "g_local.h"
+#include "../security/oz_crypto.h"
+#include <stdint.h>
+
+#define OZ_AUTH_TTL 30000
+#define OZ_EVIDENCE 8
+struct oz_evidence { int time, flags, samples, timing, clock; };
+struct oz_connection {
+  char nonce[65], guid[33], fingerprint[65];
+  unsigned char credentialHash[32];
+  int purpose, issued, lastRequest, requests, authenticated, fingerprintLogged;
+  int windowStart, lastCmd, haveCmd, samples, timing;
+  int64_t commandMsec;
+  int lastAlert, alerts;
+  oz_evidence evidence[OZ_EVIDENCE];
+};
+static oz_connection connections[MAX_CLIENTS];
+static char serverScope[33];
+static int scopeReady;
+
+static int guid_text(const char *input,char out[33]) {
+  if(!input||strlen(input)!=32)return 0;
+  for(int i=0;i<32;++i){char c=input[i];if(c>='A'&&c<='F')c+='a'-'A';out[i]=c;}
+  out[32]=0;return OZ_HexValid(out,32);
+}
+static void tell(int slot,const char *text) { trap_SendServerCommand(slot,va("print \"%s\n\"",text)); }
+static void key_name(const char *guid,char out[64]) { Com_sprintf(out,64,"admin-%s",guid); }
+static int credential(int slot,unsigned char key[32],char guid[33]) {
+  char name[64];
+  if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client||!guid_text(level.clients[slot].pers.cl_guid,guid))return 0;
+  key_name(guid,name);return OZ_PrivateKey(name,key,0);
+}
+static void proof_text(const char *guid,const char *nonce,char out[192]) {
+  Com_sprintf(out,192,"oz-admin-v1:%s:%s:%s",serverScope,guid,nonce);
+}
+void G_OZ_Reset(int slot) {
+  if(slot>=0&&slot<MAX_CLIENTS){OZ_Erase(&connections[slot],sizeof(connections[slot]));return;}
+  if(slot!=-1)return;
+  OZ_Erase(connections,sizeof(connections));serverScope[0]=0;scopeReady=0;
+  unsigned char key[32],hash[32];char hex[65];
+  if(OZ_PrivateKey("server-scope",key,1)){
+    OZ_SHA256(key,32,hash);OZ_Hex(hash,32,hex);memcpy(serverScope,hex,32);serverScope[32]=0;scopeReady=1;
+  } else G_Printf("OZ security: private scope key unavailable; admin authentication fails closed.\n");
+  OZ_Erase(key,32);OZ_Erase(hash,32);
+}
+qboolean G_OZ_AdminTrusted(gentity_t *ent) {
+  if(!ent)return qtrue;
+  if(!trap_Cvar_VariableIntegerValue("g_requireAdminAuth"))return qtrue;
+  int slot=(int)(ent-g_entities);
+  if(slot<0||slot>=MAX_CLIENTS||!scopeReady)return qfalse;
+  oz_connection *s=&connections[slot];
+  if(!s->authenticated)return qfalse;
+  unsigned char key[32],hash[32];char guid[33];
+  int ok=credential(slot,key,guid);
+  if(ok){OZ_SHA256(key,32,hash);ok=!strcmp(guid,s->guid)&&OZ_ConstantEqual(hash,s->credentialHash,32);}
+  OZ_Erase(key,32);OZ_Erase(hash,32);
+  if(!ok)s->authenticated=0;
+  return ok?qtrue:qfalse;
+}
+qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
+  int begin=!Q_stricmp(cmd,"oz_auth_begin"),fp=!Q_stricmp(cmd,"oz_fp_begin");
+  int authReply=!Q_stricmp(cmd,"oz_auth_reply"),fpReply=!Q_stricmp(cmd,"oz_fp_reply");
+  int clear=!Q_stricmp(cmd,"oz_fp_clear");
+  if(!begin&&!fp&&!authReply&&!fpReply&&!clear)return qfalse;
+  if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client)return qtrue;
+  oz_connection *s=&connections[slot];char a[128],b[128];
+  if(clear){s->fingerprint[0]=0;if(s->purpose==2){s->purpose=0;s->nonce[0]=0;}return qtrue;}
+  if(begin||fp){
+    if(s->requests&&(int64_t)level.time-s->lastRequest<5000)return qtrue;
+    s->lastRequest=level.time;s->requests=1;s->purpose=0;s->nonce[0]=0;
+    trap_Argv(1,a,sizeof(a));
+    if(trap_Argc()!=2||!scopeReady||strcmp(a,serverScope)){
+      tell(slot,scopeReady?va("OZ server scope: %s. Verify it with the owner before consenting/authenticating.",serverScope):"OZ security unavailable.");return qtrue;
+    }
+    unsigned char random[32],key[32];char guid[33];
+    if(begin&&!credential(slot,key,guid)){tell(slot,"OZ: no private admin credential provisioned for this GUID.");OZ_Erase(key,32);return qtrue;}
+    OZ_Erase(key,32);
+    if(!OZ_Random(random,32)){tell(slot,"OZ: secure randomness unavailable.");return qtrue;}
+    OZ_Hex(random,32,s->nonce);OZ_Erase(random,32);s->purpose=begin?1:2;s->issued=level.time;
+    if(begin)trap_SendServerCommand(slot,va("oz_auth_challenge %s %s %s",serverScope,guid,s->nonce));
+    else trap_SendServerCommand(slot,va("oz_fp_challenge %s %s",serverScope,s->nonce));
+    return qtrue;
+  }
+  trap_Argv(1,a,sizeof(a));trap_Argv(2,b,sizeof(b));
+  if(trap_Argc()!=3||s->purpose!=(authReply?1:2)||!OZ_HexValid(a,64)||!OZ_HexValid(b,64))return qtrue;
+  int valid=(int64_t)level.time-s->issued>=0&&(int64_t)level.time-s->issued<=OZ_AUTH_TTL;
+  if(fpReply)valid=valid&&OZ_ConstantEqual(a,s->nonce,64);
+  /* Consume even failed proofs: one response per challenge, no replay. */
+  s->purpose=0;
+  if(authReply){
+    unsigned char key[32],expected[32],received[32];char guid[33],text[192];
+    /* a echoes nonce, b is HMAC. No raw secret crosses game transport. */
+    valid=valid&&OZ_ConstantEqual(a,s->nonce,64)&&credential(slot,key,guid);
+    if(valid){proof_text(guid,s->nonce,text);OZ_HMAC256(key,text,strlen(text),expected);valid=OZ_Unhex(b,received,32)&&OZ_ConstantEqual(expected,received,32);}
+    s->authenticated=valid;
+    if(valid){Q_strncpyz(s->guid,guid,sizeof(s->guid));OZ_SHA256(key,32,s->credentialHash);}
+    OZ_Erase(key,32);OZ_Erase(expected,32);OZ_Erase(received,32);OZ_Erase(text,sizeof(text));
+    tell(slot,valid?"OZ: admin credential verified for this connection.":"OZ: admin proof rejected.");
+    G_LogPrintf("OZAuth: slot=%d result=%s\n",slot,valid?"verified":"rejected");
+  } else if(valid){
+    /* Optional, untrusted correlation only. Never grants privileges or bans. */
+    if(!s->fingerprint[0]){Q_strncpyz(s->fingerprint,b,sizeof(s->fingerprint));if(!s->fingerprintLogged){G_LogPrintf("OZFingerprint: slot=%d scope=%s value=%s consent=client-request\n",slot,serverScope,b);s->fingerprintLogged=1;}}
+    tell(slot,"OZ: optional fingerprint received (not an authentication credential).");
+  }
+  s->nonce[0]=0;return qtrue;
+}
+qboolean G_OZ_ConsoleCommand(const char *cmd) {
+  int enroll=!Q_stricmp(cmd,"oz_enroll"),revoke=!Q_stricmp(cmd,"oz_revoke");
+  int status=!Q_stricmp(cmd,"oz_security");
+  if(!enroll&&!revoke&&!status)return qfalse;
+  if(status){
+    G_Printf("OZ scope: %s; requireAdminAuth=%d; detector=observe-only\n",scopeReady?serverScope:"unavailable",trap_Cvar_VariableIntegerValue("g_requireAdminAuth"));
+    for(int i=0;i<level.maxclients;++i)if(level.clients[i].pers.connected!=CON_DISCONNECTED){
+      oz_connection *s=&connections[i];
+      G_Printf("  slot=%d authenticated=%d fingerprint=%s evidence=%d\n",i,G_OZ_AdminTrusted(&g_entities[i])&&s->authenticated,s->fingerprint[0]?s->fingerprint:"declined/unavailable",s->alerts);
+      int count=s->alerts<OZ_EVIDENCE?s->alerts:OZ_EVIDENCE;
+      for(int j=0;j<count;++j){oz_evidence *e=&s->evidence[j];G_Printf("    t=%d flags=%d samples=%d timing=%d clock=%d\n",e->time,e->flags,e->samples,e->timing,e->clock);}
+    }
+    return qtrue;
+  }
+  char arg[128],guid[33],name[64],path[2304];unsigned char key[32];trap_Argv(1,arg,sizeof(arg));
+  if(trap_Argc()!=2||!guid_text(arg,guid)){G_Printf("Usage: oz_enroll|oz_revoke <32-hex-admin-GUID> (trusted server console only)\n");return qtrue;}
+  key_name(guid,name);
+  if(enroll){
+    if(!scopeReady||!OZ_PrivateKey(name,key,2)){G_Printf("OZ enrollment failed: unavailable storage or credential already exists. Never overwritten.\n");OZ_Erase(key,32);return qtrue;}
+    OZ_Erase(key,32);OZ_KeyPath(name,path,sizeof(path));
+    G_Printf("OZ credential created at %s\nTransfer this binary file privately to the verified admin as admin-%s-%s.key in their private directory. Never send it through game chat/downloads.\n",path,serverScope,guid);
+  } else {
+    int ok=OZ_DeleteKey(name);
+    for(int i=0;i<MAX_CLIENTS;++i)if(!Q_stricmp(connections[i].guid,guid))G_OZ_Reset(i);
+    G_Printf("OZ revoke: %s (online matching sessions cleared).\n",ok?"deleted":"not deleted/missing");
+  }
+  return qtrue;
+}
+void G_OZ_Observe(int slot,const usercmd_t *cmd) {
+  if(slot<0||slot>=MAX_CLIENTS||!cmd||!trap_Cvar_VariableIntegerValue("g_ozObserve"))return;
+  gentity_t *ent=&g_entities[slot];oz_connection *s=&connections[slot];
+  if(!ent->client||ent->r.svFlags&SVF_BOT||ent->client->pers.connected!=CON_CONNECTED||ent->client->sess.sessionTeam==TEAM_SPECTATOR||(ent->client->ps.pm_flags&PMF_LIMBO)||ent->client->pers.localClient||level.intermissiontime||level.time-level.startTime<5000){s->haveCmd=0;return;}
+  if(!s->haveCmd||level.time<s->windowStart){s->haveCmd=1;s->lastCmd=cmd->serverTime;s->windowStart=level.time;s->samples=s->timing=0;s->commandMsec=0;return;}
+  int64_t delta=(int64_t)cmd->serverTime-s->lastCmd;
+  if(!delta)return; /* normal packet duplication is not evidence */
+  s->lastCmd=cmd->serverTime;
+  if(s->samples<100000)++s->samples;
+  int64_t offset=(int64_t)cmd->serverTime-level.time;
+  if((offset>2000||offset< -10000||delta< -500)&&s->timing<100000)++s->timing;
+  if(delta>0&&delta<=1000&&s->commandMsec<10000000)s->commandMsec+=delta;
+  int64_t elapsed=(int64_t)level.time-s->windowStart;
+  if(elapsed<10000)return;
+  int clock=s->commandMsec>elapsed+elapsed/3+2000;
+  int flags=(s->timing>=8?1:0)|(clock?2:0);
+  if(flags&&s->samples>=16&&(!s->alerts||(int64_t)level.time-s->lastAlert>=30000)){
+    oz_evidence *e=&s->evidence[s->alerts%OZ_EVIDENCE];e->time=level.time;e->flags=flags;e->samples=s->samples;e->timing=s->timing;e->clock=clock;
+    if(s->alerts<1000000)++s->alerts;s->lastAlert=level.time;
+    G_LogPrintf("OZObserve: slot=%d flags=%d samples=%d timing=%d clock=%d action=review-only\n",slot,flags,s->samples,s->timing,clock);
+    /* Constant text only, no user-controlled command/log injection. */
+    for(int i=0;i<level.maxclients;++i)if(level.clients[i].pers.connected==CON_CONNECTED&&G_shrubbot_level(&g_entities[i])>0&&G_shrubbot_permission(&g_entities[i],'i'))tell(i,va("OZ observe: slot %d timing anomaly recorded; review only, not proof of cheating.",slot));
+  }
+  s->windowStart=level.time;s->samples=s->timing=0;s->commandMsec=0;
+}

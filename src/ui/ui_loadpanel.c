@@ -491,7 +491,7 @@ void UI_LoadPanel_RenderLoadingText( panel_button_t* button )
 
 	trap_Cvar_VariableStringBuffer( "version", versionStr, sizeof(versionStr) );
 	if ( strstr( versionStr, "2.55") || strstr( versionStr, "2.56")) {
-		Com_Error(ERR_FATAL, va("Invalid ET version: %s\nInstall 2.60 or greater.\n", versionStr ));
+		Com_Error(ERR_FATAL, "%s", va("Invalid ET version: %s\nInstall 2.60 or greater.\n", versionStr ));
 		return;
 	}
 #endif
@@ -542,7 +542,7 @@ void UI_LoadPanel_RenderLoadingText( panel_button_t* button )
 	}
 
 	if ( Downloading() )
-		Com_sprintf( buff, sizeof(buff), va("Connecting to:\n %s^*\n\n Needed paks: \n %s", cstate.servername, UI_Cvar_VariableString("com_missingFiles")) );
+		Com_sprintf( buff, sizeof(buff), "%s", va("Connecting to:\n %s^*\n\n Needed paks: \n %s", cstate.servername, UI_Cvar_VariableString("com_missingFiles")) );
 
 
 	BG_FitTextToWidth_Ext( buff, button->font->scalex, button->rect.w, sizeof(buff), button->font->font );

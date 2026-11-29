@@ -94,7 +94,8 @@ int main(int argc, char **argv) {
     h = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!h) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
     entry = must(h, "dllEntry"); entry(fake_syscall);
-    send_key = must(h, "CG_InitNQGUID"); hash = must(h, "CalculateGUID");
+    /* These internal functions have C++ linkage, unlike dllEntry. */
+    send_key = must(h, "_Z13CG_InitNQGUIDv"); hash = must(h, "_Z13CalculateGUIDPKc");
 
     /* Old 28-byte key is read, hashed and sent unchanged. */
     memcpy(keyfile, "0000001002202611210012345678", KEY_LENGTH + 1);

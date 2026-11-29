@@ -1384,19 +1384,19 @@ void CC_csinfo(void)
 
 		if ( arg1 ) {
 			if ( (arg1numeric && value == i) || (!arg1numeric && !Q_stricmp(valuestr,str)) ) {
-				G_Printf(va("%-4i %-8i %s\n", i, size, str));
+				G_Printf("%s", va("%-4i %-8i %s\n", i, size, str));
 				// value 239 is taken from SBP()
 				for ( j=0; j<=(int)(size/(239-1)); j++ ) {
 					Q_strncpyz( cspart, (char *)&cs[j*(239-1)], 239 );
-					G_Printf(va("%s", cspart));
+					G_Printf("%s", va("%s", cspart));
 				}
 				G_Printf("\n");
 			}
 		} else {
-			G_Printf(va("%-4i %-8i %s\n", i, size, str));
+			G_Printf("%s", va("%-4i %-8i %s\n", i, size, str));
 		}
 	}
-	G_Printf(va("--------------------------------------------\nTotal CONFIGSTRING Length: %i\n--------------------------------------------\n", total));
+	G_Printf("%s", va("--------------------------------------------\nTotal CONFIGSTRING Length: %i\n--------------------------------------------\n", total));
 }
 
 void CC_csdump(void)
@@ -1608,7 +1608,7 @@ void CC_weapRestrictions(void)
 			// make up some strings..
 			// not restricted? == empty string, which makes it more clear to read.
 			if (weapon_restrictions[i].disabled) {
-				G_Printf(va("%-13s %s\n", BG_Weapons[i].statname, "--disabled--"));
+				G_Printf("%s", va("%-13s %s\n", BG_Weapons[i].statname, "--disabled--"));
 			} else {
 				if (weapon_restrictions[i].minplayers <= 1) {
 					Q_strncpyz(minplayers, "   ", sizeof(minplayers));
@@ -1625,7 +1625,7 @@ void CC_weapRestrictions(void)
 				} else {
 					Q_strncpyz(percentage, va("%3i",weapon_restrictions[i].percentage), sizeof(percentage));
 				}
-				G_Printf(va("%-13s %s %s %s\n", BG_Weapons[i].statname, minplayers, maxweap, percentage));
+				G_Printf("%s", va("%-13s %s %s %s\n", BG_Weapons[i].statname, minplayers, maxweap, percentage));
 			}
 		}
 		if (count == 0) {
@@ -1721,6 +1721,8 @@ qboolean ConsoleCommand( void )
 	char		cmd[MAX_TOKEN_CHARS];
 
 	trap_Argv( 0, cmd, sizeof( cmd ) );
+	if (G_OZ_ConsoleCommand(cmd)) return qtrue;
+
 
 #ifdef ET_LUA
 	// *LUA*
@@ -1887,7 +1889,7 @@ qboolean ConsoleCommand( void )
 	if(!Q_stricmp(cmd, "announce")) {
 		trap_SendServerCommand( -1, va("announce \"%s\n\"", Q_AddCR(ConcatArgs(1))));
 		if (g_logOptions.integer & LOGOPTS_CHATS) {
-			G_LogPrintf(va("announce: %s\n", Q_AddCR(ConcatArgs(1))));
+			G_LogPrintf("%s", va("announce: %s\n", Q_AddCR(ConcatArgs(1))));
 		}
 		return qtrue;
 	}
@@ -1895,7 +1897,7 @@ qboolean ConsoleCommand( void )
 	if(!Q_stricmp(cmd, "cp")) {
 		trap_SendServerCommand( -1, va("cp \"%s\n\"",Q_AddCR(ConcatArgs(1))) );
 		if (g_logOptions.integer & LOGOPTS_CHATS) {
-			G_LogPrintf(va("cp: %s\n", Q_AddCR(ConcatArgs(1))));
+			G_LogPrintf("%s", va("cp: %s\n", Q_AddCR(ConcatArgs(1))));
 		}
 		return qtrue;
 	}
@@ -1903,7 +1905,7 @@ qboolean ConsoleCommand( void )
 	if(!Q_stricmp(cmd, "cpmsay") || !Q_stricmp(cmd, "cpm")) {
 		trap_SendServerCommand( -1, va("cpm \"%s\" 1\n",ConcatArgs(1)) );
 		if (g_logOptions.integer & LOGOPTS_CHATS) {
-			G_LogPrintf(va("cpm: %s\n", ConcatArgs(1)));
+			G_LogPrintf("%s", va("cpm: %s\n", ConcatArgs(1)));
 		}
 		return qtrue;
 	}

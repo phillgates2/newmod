@@ -199,7 +199,8 @@ static animStringItem_t animEnemyTeamsStr[] =
 	{"SPARE2", -1},
 	{"SPARE3", -1},
 	{"SPARE4", -1},
-	{"NEUTRAL", -1}
+	{"NEUTRAL", -1},
+	{NULL, -1},
 };
 
 static animStringItem_t animHealthLevelStr[] =
@@ -207,6 +208,7 @@ static animStringItem_t animHealthLevelStr[] =
 	{"1", -1},
 	{"2", -1},
 	{"3", -1},
+	{NULL, -1},
 };
 
 static animStringItem_t animFlailTypeStr[] =
@@ -222,11 +224,13 @@ static animStringItem_t animFlailTypeStr[] =
 static animStringItem_t animGenBitFlagStr[] =
 {
 	{"ZOOMING", -1},		// zooming with binoculars
+	{NULL, -1},
 };
 
 static animStringItem_t animHoldFlagStr[] =
 {
 	{"HOLDING", -1},
+	{NULL, -1},
 };
 
 
@@ -236,7 +240,8 @@ static animStringItem_t animAIStateStr[] =
 	{"RELAXED", -1},
 	{"QUERY", -1},
 	{"ALERT", -1},
-	{"COMBAT", -1}
+	{"COMBAT", -1},
+	{NULL, -1},
 };
 
 // jaquboss
@@ -246,7 +251,8 @@ static animStringItem_t animPlayerClassStr[] =
 	{"MEDIC", -1},
 	{"ENGINEER", -1},
 	{"FIELDOPS", -1},
-	{"COVERTOPS", -1}
+	{"COVERTOPS", -1},
+	{NULL, -1},
 };
 
 typedef enum
@@ -631,7 +637,15 @@ qboolean BG_ParseConditions( char **text_pp, animScriptItem_t *scriptItem ) {
 			minus = qfalse;
 		}
 
-		conditionIndex = BG_IndexForString( token, animConditionsStr, qfalse );
+		conditionIndex = BG_IndexForString( token, animConditionsStr, qtrue );
+		if( conditionIndex < 0 ) {
+			BG_AnimParseError( "BG_ParseConditions: unknown condition '%s'", token );
+			return qfalse;
+		}
+		if( scriptItem->numConditions >= NUM_ANIM_CONDITIONS ) {
+			BG_AnimParseError( "BG_ParseConditions: too many conditions" );
+			return qfalse;
+		}
 
 		switch (animConditionsTable[conditionIndex].type) {
 			case ANIM_CONDTYPE_BITFLAGS:
@@ -702,7 +716,7 @@ static void BG_ParseCommands( char **input, animScriptItem_t *scriptItem, animMo
 				BG_AnimParseError( "BG_ParseCommands: exceeded maximum number of animations (%i)", MAX_ANIMSCRIPT_ANIMCOMMANDS );
 			}
 			command = &scriptItem->commands[scriptItem->numCommands++];
-			memset( command, 0, sizeof(command) );
+			memset( command, 0, sizeof(*command) );
 		}
 
 		command->bodyPart[partIndex] = BG_IndexForString( token, animBodyPartsStr, qtrue );
@@ -845,7 +859,7 @@ void BG_AnimParseAnimScript( animModelInfo_t *animModelInfo, animScriptData_t *s
 		token = COM_Parse( &text_p );
 		if( !token || !*token ) {
 			if( indentLevel ) {
-				BG_AnimParseError( "BG_AnimParseAnimScript: unexpected end of file: %s" );
+				BG_AnimParseError( "BG_AnimParseAnimScript: unexpected end of file" );
 			}
 			break;
 		}

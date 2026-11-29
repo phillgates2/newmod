@@ -2235,7 +2235,7 @@ char* IsFakepConnection(int clientNum, char const* ip, char const* rate) {
 				++count;
 				if ( count > max ) {
 					G_Printf("IsFakepConnection: too many connections from %s\n", ip);
-					G_LogPrintf( va("IsFakepConnection: too many connections from %s\n",ip) );
+					G_LogPrintf( "%s", va("IsFakepConnection: too many connections from %s\n",ip) );
 					// TODO should we drop / ban all connections from this IP ?
 					return va("Only %d connection%s per IP %s allowed on this server!",
 							max,
@@ -2293,6 +2293,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 
 	/* NewMod, 2026-11-21: a reused slot must not inherit another player's
 	 * report query, even if this connection is subsequently rejected. */
+	G_OZ_Reset(clientNum);
 	G_nm_clear_reports(clientNum);
 	G_nm_clear_warnings(clientNum); /* NewMod: no warnings cross a connection boundary. */
 	G_shrubbot_clear_ban_pages(clientNum);
@@ -2630,7 +2631,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		}
 		else {
 			// also old way - no name
-			G_LogPrintf( va("ClientConnect: %i\n", clientNum) );
+			G_LogPrintf( "%s", va("ClientConnect: %i\n", clientNum) );
 		}
 	}
 
@@ -3252,6 +3253,7 @@ void ClientDisconnect( int clientNum ) {
 	int			i;
 	char 		playername[MAX_NETNAME] = "";
 
+	G_OZ_Reset(clientNum);
 	G_nm_clear_reports(clientNum); /* NewMod: connection-local report state */
 	G_nm_clear_warnings(clientNum); /* NewMod: discard warning reasons on disconnect */
 	G_shrubbot_clear_ban_pages(clientNum);
@@ -3375,7 +3377,7 @@ void ClientDisconnect( int clientNum ) {
 		}
 		else {
 			// Old way - no name
-			G_LogPrintf( va("ClientDisconnect: %i\n", clientNum) );
+			G_LogPrintf( "%s", va("ClientDisconnect: %i\n", clientNum) );
 		}
 	}
 

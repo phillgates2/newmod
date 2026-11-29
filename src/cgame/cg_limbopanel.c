@@ -2880,9 +2880,11 @@ int CG_LimboPanel_ClassCount( int cls ) {
 /*
  * Counts numbers of weapons in game (not team specific)
  */
-int CG_LimboPanel_TeamCount( weapon_t weap ) {
+int CG_LimboPanel_TeamCount( int weap ) {
 	int i, cnt = (weap == -1)? 1 : 0;
 	int clientNum;
+
+	if( weap < -1 || weap >= WP_NUM_WEAPONS ) return 0;
 
 	for( i = 0; i < cgs.numValidClients; ++i ) {
 		clientNum = cgs.validClients[i];

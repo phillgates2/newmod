@@ -190,6 +190,26 @@ class NativeRegressionTests(unittest.TestCase):
     def test_shared_parser_boundaries(self):
         self.compile_and_run("parse_boundaries.c", MODULES)
 
+    def test_packaged_character_files(self):
+        self.compile_and_run("character_parser.c", MODULES[:2])
+
+    def test_campaign_save_bounds(self):
+        self.compile_and_run("campaign_save.c", MODULES)
+
+    def test_sound_loader_bounds(self):
+        self.compile_and_run("sound_loader.c", MODULES[1:2])
+
+    def test_full_structure_initialization(self):
+        # These internal/static helpers must reset the pointee, not just its
+        # first pointer-sized bytes. Include both server/client model paths.
+        for filename in ("src/game/g_character.c", "src/cgame/cg_character.c"):
+            source = (ROOT / filename).read_text()
+            self.assertIn("memset( *animModelInfo, 0, sizeof(**animModelInfo) );", source)
+        self.assertIn("memset( command, 0, sizeof(*command) );",
+                      (ROOT / "src/game/bg_animation.c").read_text())
+        self.assertIn("memset(data, 0, sizeof(*data));",
+                      (ROOT / "src/game/g_xpsave.c").read_text())
+
     def test_preparsed_script_params_functional(self):
         # Functional: call the real PreParse_* functions in qagame with
         # mapscript-style parameters (gotomarker included, the oasis

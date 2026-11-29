@@ -2614,6 +2614,8 @@ static void CG_ServerCommand( void ) {
 	char		text[MAX_SAY_TEXT];
 
  	cmd = CG_Argv(0);
+	if (CG_OZ_ServerCommand(cmd)) return;
+
 
 	if ( !cmd[0] ) {
 		// server claimed the command

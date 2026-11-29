@@ -72,51 +72,19 @@ void linux_siginfo(int signal, siginfo_t *siginfo) {
 	}
 }
 
-// tjw: i'm disabling etpub_dsnoinfo() because it depends on
-//      glibc 2.3.3 only  (it also won't build on earlier glibc 2.3
-//      versions).
-//      We're only doing glibc 2.1.3 release builds anyway.
-void linux_dsoinfo() {
-	struct link_map *linkmap = NULL;
-	ElfW(Ehdr)      * ehdr = (ElfW(Ehdr) *)0x08048000;
-	ElfW(Phdr)      * phdr;
-	ElfW(Dyn) *dyn;
-	struct r_debug *rdebug = NULL;
+/* Enumerate relocated ELF objects on i386, x86_64 and aarch64 rather than
+ * dereferencing the old non-PIE i386 base address 0x08048000. */
+static int linux_dso_callback( struct dl_phdr_info *info, size_t size, void *data ) {
+	(void)size;
+	(void)data;
+	G_CrashLogPrintf( "%p\t%s\n", (void *)(uintptr_t)info->dlpi_addr,
+		info->dlpi_name[0] ? info->dlpi_name : "(executable)" );
+	return 0;
+}
 
-	phdr = (ElfW(Phdr) *)((char *)ehdr + ehdr->e_phoff);
-
-	while (phdr++<(ElfW(Phdr) *)((char *)phdr + (ehdr->e_phnum * sizeof(ElfW(Phdr))))) {
-		if (phdr->p_type == PT_DYNAMIC) {
-			break;
-		}
-	}
-
-	for (dyn = (ElfW(Dyn) *)phdr->p_vaddr; dyn->d_tag != DT_NULL; dyn++)
-		if (dyn->d_tag == DT_DEBUG) {
-			rdebug = (struct r_debug *)dyn->d_un.d_ptr;
-			break;
-		}
-
-	linkmap = rdebug->r_map;
-
-	//rewind to top item.
-	while(linkmap->l_prev) {
-		linkmap=linkmap->l_prev;
-	}
-
-	G_CrashLogPrintf("DSO Information:\n");
-
-	while(linkmap) {
-		if(linkmap->l_addr) {
-			if(strcmp(linkmap->l_name,"")==0) {
-				G_CrashLogPrintf("0x%08x\t(unknown)\n", linkmap->l_addr);
-			}
-			else {
-				G_CrashLogPrintf("0x%08x\t%s\n", linkmap->l_addr, linkmap->l_name);
-			}
-		}
-		linkmap=linkmap->l_next;
-	}
+void linux_dsoinfo(void) {
+	G_CrashLogPrintf( "DSO Information:\n" );
+	dl_iterate_phdr( linux_dso_callback, NULL );
 }
 
 void linux_backtrace(ucontext_t *ctx) {

@@ -316,6 +316,9 @@ ifeq ($(WITH_AUTO_GUID),1)
   CGAME_SRC += src/cgame/cg_uid.c src/cgame/md5.c
 endif
 
+GAME_SRC += src/game/g_oz_security.c src/security/oz_crypto.cpp src/security/oz_platform.cpp
+CGAME_SRC += src/cgame/cg_oz_security.c src/security/oz_crypto.cpp src/security/oz_platform.cpp src/security/oz_device.cpp
+
 obj = $(addprefix $(OUT)/$(1)/,$(addsuffix .o,$(basename $(2))))
 GAME_OBJ := $(call obj,game,$(GAME_SRC))
 CGAME_OBJ := $(call obj,cgame,$(CGAME_SRC))
@@ -329,7 +332,7 @@ all: $(MODULES)
 
 $(ZIG_CACHE_BIN):
 	@echo "Bootstrapping zig cross-compiler into .cache/zig-pip..."
-	@$(PYTHON) -m pip install --quiet --target $(CURDIR)/.cache/zig-pip ziglang
+	@$(PYTHON) -m pip install --quiet --target $(CURDIR)/.cache/zig-pip ziglang==0.17.1
 
 SHLIB_LINK_FLAGS :=
 
@@ -341,7 +344,7 @@ $(VARIANT_DIR)/.universal.stamp: universal-build
 	$(MAKE) --no-print-directory all PLATFORM=macos ARCH=x86_64 WITH_LUA="$(WITH_LUA)" WITH_OMNIBOT="$(WITH_OMNIBOT)" WITH_AUTO_GUID="$(WITH_AUTO_GUID)"
 	$(MAKE) --no-print-directory all PLATFORM=macos ARCH=arm64 WITH_LUA="$(WITH_LUA)" WITH_OMNIBOT="$(WITH_OMNIBOT)" WITH_AUTO_GUID="$(WITH_AUTO_GUID)"
 	@mkdir -p $(VARIANT_DIR)
-	@for mod in qagame_mac cgame_mac ui_mac; do \
+	@set -e; for mod in qagame_mac cgame_mac ui_mac; do \
 		$(PYTHON) tools/lipo_universal.py $(VARIANT_DIR)/$$mod $(MAC_X64_DIR)/$$mod $(MAC_ARM64_DIR)/$$mod; \
 	done
 	@touch $@
@@ -384,6 +387,9 @@ $(OUT)/game/%.o: %.cpp | $(ZIG_BOOTSTRAP_DEP)
 $(OUT)/cgame/%.o: %.c | $(ZIG_BOOTSTRAP_DEP)
 	@mkdir -p $(@D)
 	$(CXX) $(CXX_FLAGS_COMPILE) -DCGAMEDLL $(CGAME_DEFS) -MMD -MP -c $< -o $@
+$(OUT)/cgame/%.o: %.cpp | $(ZIG_BOOTSTRAP_DEP)
+	@mkdir -p $(@D)
+	$(CXX) $(CXX_FLAGS_COMPILE) -DCGAMEDLL $(CGAME_DEFS) -MMD -MP -c $< -o $@
 $(OUT)/ui/%.o: %.c | $(ZIG_BOOTSTRAP_DEP)
 	@mkdir -p $(@D)
 	$(CXX) $(CXX_FLAGS_COMPILE) -DUIDLL -MMD -MP -c $< -o $@
@@ -411,16 +417,7 @@ test-matrix:
 # qagame keeps client downloads lean.
 PK3 := build/overzealous-$(PLATFORM)-$(ARCH).pk3
 pk3: all
-	@mkdir -p build/pk3-stage
-	@rm -rf $(PK3) build/pk3-stage/*
-	@cp -f $(VARIANT_DIR)/$(CGAME_MOD_NAME) $(VARIANT_DIR)/$(UI_MOD_NAME) build/pk3-stage/
-	@if [ "$(PLATFORM)" = "linux" ] && command -v strip >/dev/null 2>&1; then \
-		strip --strip-debug build/pk3-stage/*.so 2>/dev/null || true; \
-	fi
-	cd pak && zip -r -q ../$(PK3) . -x '.*'
-	zip -j -q $(PK3) build/pk3-stage/*
-	@rm -rf build/pk3-stage
-	@echo "Created $(PK3) ($$(du -h $(PK3) | cut -f1))"
+	$(PYTHON) tools/package_pk3.py $(PK3) pak $(VARIANT_DIR)/$(CGAME_MOD_NAME) $(VARIANT_DIR)/$(UI_MOD_NAME)
 
 # Build ALL supported platforms and architectures (Linux x86_64 + i386,
 # Windows x64 + x86, macOS universal x86_64 + arm64) into one universal client
@@ -430,24 +427,18 @@ pk3: all
 VARIANT_SUFFIX := lua$(WITH_LUA)-bot$(WITH_OMNIBOT)-uid$(WITH_AUTO_GUID)
 PK3_ALL := build/overzealous-all.pk3
 pk3-all:
-	@mkdir -p build/pk3-stage $(MODDIR)
-	@rm -rf $(PK3_ALL) build/pk3-stage/*
+	@mkdir -p $(MODDIR)
 	$(MAKE) --no-print-directory all PLATFORM=linux ARCH=x86_64
 	$(MAKE) --no-print-directory all PLATFORM=linux ARCH=i386
 	$(MAKE) --no-print-directory all PLATFORM=windows ARCH=x86_64
 	$(MAKE) --no-print-directory all PLATFORM=windows ARCH=i386
 	$(MAKE) --no-print-directory all PLATFORM=macos ARCH=universal
-	@cp -f build/variant-linux-x86_64-$(VARIANT_SUFFIX)/cgame.mp.x86_64.so build/variant-linux-x86_64-$(VARIANT_SUFFIX)/ui.mp.x86_64.so build/pk3-stage/
-	@if command -v strip >/dev/null 2>&1; then \
-		strip --strip-debug build/pk3-stage/*.so 2>/dev/null || true; \
-	fi
-	@cp -f build/variant-linux-i386-$(VARIANT_SUFFIX)/cgame.mp.i386.so build/variant-linux-i386-$(VARIANT_SUFFIX)/ui.mp.i386.so build/pk3-stage/
-	@cp -f build/variant-windows-x86_64-$(VARIANT_SUFFIX)/cgame_mp_x64.dll build/variant-windows-x86_64-$(VARIANT_SUFFIX)/ui_mp_x64.dll build/pk3-stage/
-	@cp -f build/variant-windows-i386-$(VARIANT_SUFFIX)/cgame_mp_x86.dll build/variant-windows-i386-$(VARIANT_SUFFIX)/ui_mp_x86.dll build/pk3-stage/
-	@cp -f build/variant-macos-universal-$(VARIANT_SUFFIX)/cgame_mac build/variant-macos-universal-$(VARIANT_SUFFIX)/ui_mac build/pk3-stage/
-	cd pak && zip -r -q ../$(PK3_ALL) . -x '.*'
-	zip -j -q $(PK3_ALL) build/pk3-stage/*
-	@rm -rf build/pk3-stage
+	$(PYTHON) tools/package_pk3.py $(PK3_ALL) pak \
+		build/variant-linux-x86_64-$(VARIANT_SUFFIX)/cgame.mp.x86_64.so build/variant-linux-x86_64-$(VARIANT_SUFFIX)/ui.mp.x86_64.so \
+		build/variant-linux-i386-$(VARIANT_SUFFIX)/cgame.mp.i386.so build/variant-linux-i386-$(VARIANT_SUFFIX)/ui.mp.i386.so \
+		build/variant-windows-x86_64-$(VARIANT_SUFFIX)/cgame_mp_x64.dll build/variant-windows-x86_64-$(VARIANT_SUFFIX)/ui_mp_x64.dll \
+		build/variant-windows-i386-$(VARIANT_SUFFIX)/cgame_mp_x86.dll build/variant-windows-i386-$(VARIANT_SUFFIX)/ui_mp_x86.dll \
+		build/variant-macos-universal-$(VARIANT_SUFFIX)/cgame_mac build/variant-macos-universal-$(VARIANT_SUFFIX)/ui_mac
 	@cp -f build/variant-linux-x86_64-$(VARIANT_SUFFIX)/*.so $(MODDIR)/
 	@cp -f build/variant-linux-i386-$(VARIANT_SUFFIX)/*.so $(MODDIR)/
 	@cp -f build/variant-windows-x86_64-$(VARIANT_SUFFIX)/*.dll $(MODDIR)/
@@ -461,6 +452,12 @@ pk3-all:
 # both 32-bit (qagame.mp.i386.so) and 64-bit (qagame.mp.x86_64.so) server VMs.
 SERVER_BUNDLE := build/overzealous-server-linux.tar.gz
 server-dist: pk3-all
-	@rm -f $(SERVER_BUNDLE)
-	tar -C $(MODDIR) -czf $(SERVER_BUNDLE) overzealous-all.pk3 qagame.mp.i386.so qagame.mp.x86_64.so
+	tar -C $(MODDIR) -czf $(SERVER_BUNDLE).tmp overzealous-all.pk3 qagame.mp.i386.so qagame.mp.x86_64.so
+	@mv -f $(SERVER_BUNDLE).tmp $(SERVER_BUNDLE)
 	@echo "Created $(SERVER_BUNDLE) ($$(du -h $(SERVER_BUNDLE) | cut -f1))"
+
+# One deployment ZIP for every supported server/client OS and architecture.
+ALL_OS_BUNDLE := build/overzealous-all-os.zip
+.PHONY: all-dist
+all-dist: pk3-all
+	$(PYTHON) tools/package_release.py $(ALL_OS_BUNDLE) $(MODDIR) .

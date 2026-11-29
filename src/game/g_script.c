@@ -1151,7 +1151,7 @@ script_mover_spawn
 void script_mover_spawn(gentity_t *ent)
 {
 	if (ent->spawnflags & MOVER_MOUNTEDGUN) {
-		if(!ent->tagBuffer) {
+		if(!ent->tagBuffer[0]) {
 			ent->nextTrain = ent;
 		}
 		else {
