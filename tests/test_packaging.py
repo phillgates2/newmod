@@ -102,7 +102,7 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), b"previous good archive")
 
     def test_credentials_and_reserved_manifest_are_rejected(self):
-        for name in ("private.KEY", "SHA256SUMS"):
+        for name in ("private.KEY", "players.sqlite3", "players.sqlite3-journal", "players.sqlite3-wal", "SHA256SUMS"):
             with self.subTest(name=name):
                 path = self.assets / name
                 path.write_text("not for packaging")

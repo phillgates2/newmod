@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 DOCUMENTS = (
-    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md",
+    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md", "docs/player-database.md", "src/sqlite/README.md",
     "licenses/Apache-2.0.txt", "licenses/Jaymod-LICENSE.txt",
     "licenses/ETPub-id-ET-SDK-License.rtf", "licenses/Lua-5.1.txt",
     "licenses/NoQuarter-LICENSE.txt", "licenses/NoQuarter-media-readme.txt",
@@ -46,7 +46,7 @@ def package(output, assets, modules, repository=None):
     if (len(set(names)) != len(names) or len(reserved) != len(distribution) or
             any(name.casefold() in reserved for name, _ in sources[:asset_count])):
         raise ValueError("duplicate or shadowed archive entry")
-    if any(name.lower().endswith(".key") for name in names):
+    if any(name.lower().endswith(".key") or ".sqlite3" in name.lower() for name in names):
         raise ValueError("credential files must not be packaged")
     if any(not path.is_file() for _, path in sources):
         raise ValueError("all release documents must exist before packaging")

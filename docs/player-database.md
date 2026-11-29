@@ -1,0 +1,183 @@
+# Unified player and admin database
+
+Overzealous / Arena.ai, 2026-11-28. Experimental native-server feature.
+
+This is a **new SQLite system with Jaymod-inspired command families**, not
+Jaymod 2.2.0's database format, ACL vocabulary, or complete feature set. The
+bundled `jaymod-2.2.0/` contains media/client files and an empty `.dat`, not
+server/database source. Command behavior was consulted in the acknowledged
+Jaymod source; implementation here uses NQ gameplay and permissions.
+
+## Enable and initialize (server owner)
+
+`g_playerDB` defaults to **1**, latched; restart the game/server after changing
+it. An uninitialized, incompatible, inaccessible or failed enabled database
+**rejects new player connections and disables client admin trust**. No automatic
+legacy import or fallback occurs. Initialize from the trusted server console
+before opening the server:
+
+```
+set g_playerDB 1
+set g_requireAdminAuth 1
+set g_shrubbot "shrubbot.cfg"
+set nq_noq 0
+dbstatus
+dbimport
+```
+
+* **Existing server:** back up the original shrubbot file first. `dbimport`
+  explicitly parses its levels, admins, bans, mutes and custom commands into
+  a single transaction. It refuses an already initialized store and requires
+  `nq_noq=0` so sections are not silently omitted. Duplicate/invalid GUIDs,
+  missing referenced levels and records beyond NQ's limits are rejected.
+  GUIDs are normalized to lowercase 32-hex strings. Fix rejected legacy
+  records deliberately; do not silently throw them away.
+* **New server:** use `dbinit` instead. It creates level 0 (`Player`, `iahC`)
+  and level 5 (`Owner`, `*`), with **no admins**. After a player connects,
+  console `setlevel <slot> 5` assigns the role. Enroll that GUID with the
+  existing console-only `oz_enroll <GUID>`, securely provision the private
+  client key, and authenticate with `/ozauth <verified-scope>` as described
+  in [security-identity.md](security-identity.md). A level is not a login.
+
+The original shrubbot file is left untouched. Once initialized, it is **not
+live authority**: `readconfig`/`dbload` read SQLite, and existing shrubbot
+writes (including `setlevel`, bans, mutes and custom-command edits) commit to
+SQLite. `nq_noq` flat-file read/write suppression does not disable SQLite
+persistence. Custom command definitions are imported, but cannot override
+reserved database management commands. Use `!help` for the shared registry.
+
+`g_playerDB 0` is an explicit, restart-required compatibility mode using the
+old files. It is **not** an export or synchronization operation: the old file
+will be stale. Do not switch modes on a live server expecting equivalent
+permissions. There are never two automatic authorities.
+
+## Private location and backups
+
+The database is native OS storage, never `trap_FS`, a PK3 or a download:
+
+* Unix: `$HOME/.overzealous-private[-PROFILE]/players.sqlite3`, directory 0700,
+  file 0600, owner/link/symlink checks.
+* Windows: `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\players.sqlite3`;
+  reparse points/hardlinks are rejected. The operator must restrict account
+  and directory ACLs, as for the key store.
+
+`PROFILE` is the optional validated `OZ_SECURITY_PROFILE` process environment
+variable. Give every server process its **own profile**. Do not share a live
+store between game processes: compatibility views are process-local caches.
+SQLite is statically bundled, so no SQLite server or runtime package is needed.
+
+Trusted-console-only maintenance (no `!` prefix, no arguments):
+
+| Command | Effect |
+| --- | --- |
+| `dbstatus` | Print private path, initialization/health/version, record counts. |
+| `dbinit` / `dbimport` | One-time initialization, as above. |
+| `dbsave` | Commit all live admin/level/sanction/custom-command views. Normal edits save automatically. |
+| `dbload` | Validate and atomically reload authoritative views; recover after a storage fault. Reconcile connected shrub-owned mutes. |
+| `dbbackup` | Consistent SQLite online backup to a unique private `players-backup-<random>.sqlite3`; never overwrite an older backup. |
+
+Schema versions are tracked with `PRAGMA user_version`. Version 1 holds
+profiles/admin data; the transactional 1→2 migration adds structured saved XP
+and legacy sanction hashes. Existing version-1 stores receive a private
+pre-migration backup. Unknown future versions are refused, not downgraded.
+Initialization and migrations never automatically import old files.
+
+**Restore:** stop the server; preserve the current database and any journal
+sidecars as a set for investigation; copy a verified backup to `players.sqlite3`
+in the same private profile, with the required ownership/permissions; restart
+and check `dbstatus`. Do not replace a live file or edit SQLite behind running
+server views. Backups contain personal data and must be protected and rotated
+by the operator. Credential keys need a **separate secure backup**, and are
+never copied into a database backup.
+
+## Command structure
+
+These commands use the same `!command` chat/console dispatcher, `!help`,
+existing NQ flag semantics, authenticated admin checks and hierarchy. In the
+trusted console, omit `!`. This is deliberately not Jaymod ACL compatibility.
+
+A target is an unambiguous **connected slot/name fragment**, an exact 32-hex
+GUID, or **`#record-id`** from `!userlist`. Offline profiles require the latter
+two forms. Record IDs remain stable and are not reused after deletion; gaps
+are normal. Names with spaces can be matched by an unambiguous fragment.
+
+| Command | Authorization / behavior |
+| --- | --- |
+| `!userlist [page]` | Authenticated admin, `s`; 12 scanned records/page, including non-admin and offline profiles. Hidden/higher admins omitted; pages can be sparse. |
+| `!userlist -name <substring>` | First bounded matching page, case-insensitive literal substring. |
+| `!seen <substring>` | Authenticated admin with `i`; same protected persisted-profile search; last seen is Unix time. |
+| `!userinfo <target>` | `e` plus fine-grained `$` (view-user-info); private detail, aliases and latest observed XP; GUID/IP/fingerprint require the additional `f` flag. Hidden/higher targets omitted. |
+| `!userhistory <target>` | Same as userinfo; last 12 retained profile events. Client output masks actor GUIDs. |
+| `!useredit <target> -level <number>` | `s`, fine-grained `&` (setlevel), strict lower target/new level for clients; defined levels only. Existing per-user flags retained. |
+| `!useredit <target> -note <text...>` | Same target protection; one note up to 255 bytes. |
+| `!useredit <target> -flags <NQ-flags>` | Trusted console only; existing admin record required. `-` leaves no explicit grants. |
+| `!userdelete <target>` | Same client protection; offline sessions only. Delete profile, aliases, XP and role; **not bans/mutes, audit history or private credentials**. Revoke credentials separately when retiring an admin. |
+| `!levlist` / `!levinfo <number>` | Authenticated admin with `s`; omit higher levels from client output. |
+| `levadd <number> <single-word-name> <NQ-flags>` | Trusted console only, bounded by existing NQ limits. |
+| `levedit <number> -name <single-word-name>` | Trusted console only. |
+| `levedit <number> -flags <NQ-flags>` | Trusted console only. |
+| `levdelete <number>` | Trusted console only; refuse level 0, assigned levels and custom-command references. |
+
+Existing `!setlevel`, `!ban`, `!unban`, `!mute`, `!unmute`, ban views,
+custom commands and gameplay commands retain their NQ syntax/semantics.
+Level-definition and arbitrary per-user flag edits are console-only to avoid
+privilege escalation through wildcard flags. Loading external data and backups
+is never a client permission. RCON/Lua/referee remain separate trust boundaries.
+
+## Stored information, limits and privacy
+
+* Claimed GUID, stable record ID, latest sanitized name, first/last seen,
+  connection/**map-session** visits, eight recent aliases, current role and
+  per-user flags, one operator note. Imported-only role profiles have zero
+  seen timestamps until actually observed in game.
+* Observed play milliseconds, kills, deaths and damage-given deltas; latest
+  per-skill XP snapshot. Checkpoints every 30 game seconds and disconnect/
+  shutdown. A team switch does not create another visit; a map restart does.
+  Counter resets never subtract lifetime values. Counters between a reset
+  and checkpoint may be missed; pauses/spectating count as connected time.
+  These are diagnostic lifetime observations, not certified match statistics.
+* Structured saved XP when existing `g_XPSave` settings enable it. XP load
+  still uses NQ's expiry, gametype and decay rules. SQLite mode does not need
+  `g_XPSaveDirectory`, read/write old XP files, perform the old conversion, or
+  fall back to old files. **Legacy XP files are not imported by `dbimport`**;
+  preserve them before migration and plan a fresh XP baseline. `/resetxp`
+  save-reset paths use the unified store; observed snapshots are independent.
+* Persisted NQ levels, admins, bans, mutes, custom-command definitions,
+  including original reasons, expiry encoding, banners and sanctioned IPs.
+* Bounded private history (latest 10,000 events globally): connection sessions,
+  warning reasons, credential result (never proof), consent changes, bounded
+  observe-only anomaly summaries and admin action names. Some inherited admin
+  actions have generic rather than target-specific history; the existing
+  admin log is still available. `/warnings` and `!dewarn` remain connection-local;
+  clearing that UI is not erasure of the audit trail. Private reports retain
+  their separate existing privacy/retention system and are not copied here.
+* `g_playerDBStoreIP` defaults **0**. Enabling it stores the latest connecting
+  address at checkpoints; disabling clears that field at the next checkpoint.
+  Explicit ban records necessarily retain their sanctioned address separately.
+* Only an explicit `/ozfingerprint <verified-scope>` request stores the
+  server-scoped consented hash. No raw MACs/hardware IDs, passwords, private
+  keys, challenge nonces or HMAC replies are stored. `/ozfingerprint off`
+  clears the current profile hash too, when storage is available; old server
+  logs/backups are not erased. Hash presence is **not** current-session consent
+  and never authorizes or punishes. Rotating the scope key requires clearing
+  old stored hashes deliberately. Only valid 32-hex GUID profiles are tracked;
+  unidentified players are not collapsed into a shared `unknown` record.
+
+No telemetry/upload, no automatic anti-cheat punishment and no hardware
+attestation are added. GUIDs, aliases, IPs and fingerprints are spoofable or
+shared: a stored profile is **not proof of identity**. Only cryptographic admin
+login authenticates a credential. Grant access to personal data sparingly.
+There is no automatic age-based purge of profiles or backups; configure an
+operator retention policy. Deleting an admin role/profile does not revoke its
+private key, and deleting a profile does not clear sanctions or historical logs.
+
+SQLite commits use full synchronous, rollback-journal transactions and a short
+busy timeout on the main game thread. Large imports/backups/view reloads can
+stall a frame; run maintenance before admitting players. The existing bounded
+NQ views remain: 32 levels, 32,768 admins, 1,024 bans, 1,024 mutes and 64 custom
+commands. Player profiles are disk-bounded, not limited to the admin array.
+A failed admin-view save rolls back SQLite and restores the previous views,
+then locks access until `dbload`; already delivered live effects (a kick,
+warning or gameplay action) cannot be rolled back. Watch console/storage
+health. This is tested in native fake-engine harnesses, not production-certified
+or a complete Jaymod migration tool.

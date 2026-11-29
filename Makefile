@@ -316,7 +316,7 @@ ifeq ($(WITH_AUTO_GUID),1)
   CGAME_SRC += src/cgame/cg_uid.c src/cgame/md5.c
 endif
 
-GAME_SRC += src/game/g_oz_security.c src/security/oz_crypto.cpp src/security/oz_platform.cpp
+GAME_SRC += src/game/g_playerdb.c src/sqlite/sqlite3.c src/game/g_oz_security.c src/security/oz_crypto.cpp src/security/oz_platform.cpp
 CGAME_SRC += src/cgame/cg_oz_security.c src/security/oz_crypto.cpp src/security/oz_platform.cpp src/security/oz_device.cpp
 
 obj = $(addprefix $(OUT)/$(1)/,$(addsuffix .o,$(basename $(2))))
@@ -377,6 +377,11 @@ $(OUT)/game/src/game/etpro_mdx.o: src/game/etpro_mdx.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(COMMON_FLAGS) -DGAMEDLL $(GAME_DEFS) -MMD -MP -c $< -o $@
 endif
+
+# SQLite is C, unlike the inherited game sources built as C++.
+$(OUT)/game/src/sqlite/sqlite3.o: src/sqlite/sqlite3.c src/sqlite/sqlite3.h | $(ZIG_BOOTSTRAP_DEP)
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(COMMON_FLAGS) -x c -std=gnu11 -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_MAX_MMAP_SIZE=0 -MMD -MP -c $< -o $@
 
 $(OUT)/game/%.o: %.c | $(ZIG_BOOTSTRAP_DEP)
 	@mkdir -p $(@D)

@@ -1,0 +1,511 @@
+/* Overzealous / Arena.ai, 2026-11-28. Jaymod-inspired management on NQ.
+ * SQLite is authoritative; shrubbot arrays are bounded compatibility views.
+ * No SQL console, no VFS database, no raw credentials or hardware identifiers.
+ */
+#include "g_local.h"
+#include "../sqlite/sqlite3.h"
+#include "../security/oz_crypto.h"
+#include <stdint.h>
+#include <limits.h>
+#include <errno.h>
+#include <math.h>
+
+static sqlite3 *db;
+static int enabled, ready, failed, importing, storeIP, nextFrame, schemaVersion;
+static char dbPath[2304];
+struct db_slot { char guid[33]; int tick, kills, deaths, damage; };
+static db_slot slots[MAX_CLIENTS];
+static int bootstrapping;
+
+qboolean G_DB_Enabled(void) { return enabled?qtrue:qfalse; }
+qboolean G_DB_Healthy(void) { return !enabled||(db&&ready&&!failed)?qtrue:qfalse; }
+qboolean G_DB_Importing(void) { return importing?qtrue:qfalse; }
+static int sql(const char *text) { return db&&sqlite3_exec(db,text,NULL,NULL,NULL)==SQLITE_OK; }
+static sqlite3_stmt *prepare(const char *text) {
+  sqlite3_stmt *s=NULL;
+  if(!db||sqlite3_prepare_v2(db,text,-1,&s,NULL)!=SQLITE_OK)return NULL;
+  return s;
+}
+static void bind(sqlite3_stmt *s,int index,const char *text) { sqlite3_bind_text(s,index,text?text:"",-1,SQLITE_TRANSIENT); }
+static int done(sqlite3_stmt *s) { if(!s)return 0;int ok=sqlite3_step(s)==SQLITE_DONE;sqlite3_finalize(s);return ok; }
+static void fault(void) {
+  if(!failed)G_Printf("PlayerDB: operation failed; privileged access disabled. Check disk/permissions, then use dbload. No legacy fallback.\n");
+  failed=1;
+}
+static int guid(const char *in,char out[33]) {
+  if(!in||strlen(in)!=32)return 0;
+  for(int i=0;i<32;++i){char c=in[i];out[i]=c>='A'&&c<='F'?c+32:c;}out[32]=0;
+  return OZ_HexValid(out,32);
+}
+static void clean(const char *in,char *out,size_t size) {
+  size_t i=0;while(in&&*in&&i+1<size){unsigned char c=*in++;out[i++]=(c<32||c==127||c=='"'||c=='\\')?' ':(char)c;}out[i]=0;
+}
+static int integer(const char *in,int *out,int max=INT_MAX) {
+  if(!in||!*in)return 0;
+  errno=0;char *end;long n=strtol(in,&end,10);
+  if(errno||*end||n<0||n>max)return 0;*out=(int)n;return 1;
+}
+static int textcol(sqlite3_stmt *s,int col,char *out,size_t cap) {
+  const char *p=(const char *)sqlite3_column_text(s,col);int n=sqlite3_column_bytes(s,col);
+  if(!p||n<0||(size_t)n>=cap||memchr(p,0,n))return 0;
+  memcpy(out,p,n);out[n]=0;return 1;
+}
+static int intcol(sqlite3_stmt *s,int col,int *out) {
+  sqlite3_int64 n=sqlite3_column_int64(s,col);
+  if(sqlite3_column_type(s,col)!=SQLITE_INTEGER||n<INT_MIN||n>INT_MAX)return 0;
+  *out=(int)n;return 1;
+}
+static sqlite3_int64 now(void) { time_t t=time(NULL);return t==(time_t)-1?0:(sqlite3_int64)t; }
+static int touch(const char *key,const char *name) {
+  sqlite3_stmt *s=prepare("INSERT INTO players(guid,name,first_seen,last_seen) VALUES(?,?,?,?) ON CONFLICT(guid) DO UPDATE SET name=excluded.name,first_seen=CASE WHEN players.first_seen=0 THEN excluded.first_seen ELSE players.first_seen END,last_seen=excluded.last_seen");
+  if(!s)return 0;bind(s,1,key);bind(s,2,name);sqlite3_bind_int64(s,3,now());sqlite3_bind_int64(s,4,now());return done(s);
+}
+static int ensure_profile(const char *key,const char *name) {
+  /* Changing a role must not pretend an offline admin was just seen playing. */
+  sqlite3_stmt *s=prepare("INSERT INTO players(guid,name,first_seen,last_seen) VALUES(?,?,0,0) ON CONFLICT(guid) DO NOTHING");
+  if(!s)return 0;bind(s,1,key);bind(s,2,name);return done(s);
+}
+static void audit(const char *target,const char *actor,const char *kind,const char *detail) {
+  if(!db||!ready||failed)return;
+  char safe[256];clean(detail,safe,sizeof(safe));
+  sqlite3_stmt *s=prepare("INSERT INTO events(guid,actor,kind,detail,at) VALUES(?,?,?,?,?)");
+  if(!s){fault();return;}bind(s,1,target);bind(s,2,actor);bind(s,3,kind);bind(s,4,safe);sqlite3_bind_int64(s,5,now());
+  if(!done(s)||!sql("DELETE FROM events WHERE id <= (SELECT coalesce(max(id),0)-10000 FROM events)"))fault();
+}
+void G_DB_Warning(gentity_t *ent,int slot,const char *detail) {
+  if(slot>=0&&slot<MAX_CLIENTS&&slots[slot].guid[0])audit(slots[slot].guid,ent?ent->client->pers.cl_guid:"console","warning",detail);
+}
+void G_DB_Event(int slot,const char *kind,const char *detail) {
+  if(slot>=0&&slot<MAX_CLIENTS&&slots[slot].guid[0])audit(slots[slot].guid,slots[slot].guid,kind,detail);
+}
+
+static int backup_db(char path[2304]) {
+  unsigned char random[8];char hex[17],name[64];sqlite3 *dest=NULL;
+  if(!OZ_Random(random,sizeof(random)))return 0;
+  OZ_Hex(random,sizeof(random),hex);Com_sprintf(name,sizeof(name),"players-backup-%s",hex);
+  int created=OZ_PrivateDataFile(name,path,2304,1);
+  int ok=created&&sqlite3_open_v2(path,&dest,SQLITE_OPEN_READWRITE|SQLITE_OPEN_NOFOLLOW,NULL)==SQLITE_OK;
+  if(ok){sqlite3_backup *b=sqlite3_backup_init(dest,"main",db,"main");ok=b!=NULL;
+    if(b){ok=sqlite3_backup_step(b,-1)==SQLITE_DONE;ok=sqlite3_backup_finish(b)==SQLITE_OK&&ok;}}
+  if(dest)ok=sqlite3_close(dest)==SQLITE_OK&&ok;
+  if(!ok&&created)remove(path);return ok;
+}
+static const char *schema=
+  "BEGIN IMMEDIATE;"
+  "CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1),initialized INTEGER NOT NULL);INSERT INTO meta VALUES(1,0);"
+  "CREATE TABLE players(id INTEGER PRIMARY KEY AUTOINCREMENT,guid TEXT UNIQUE NOT NULL COLLATE NOCASE,name TEXT NOT NULL,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,visits INTEGER NOT NULL DEFAULT 0,play_msec INTEGER NOT NULL DEFAULT 0,kills INTEGER NOT NULL DEFAULT 0,deaths INTEGER NOT NULL DEFAULT 0,damage INTEGER NOT NULL DEFAULT 0,last_ip TEXT NOT NULL DEFAULT '',fingerprint TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '');"
+  "CREATE TABLE aliases(guid TEXT NOT NULL REFERENCES players(guid) ON DELETE CASCADE,name TEXT NOT NULL,seen INTEGER NOT NULL,PRIMARY KEY(guid,name));"
+  "CREATE TABLE skills(guid TEXT NOT NULL REFERENCES players(guid) ON DELETE CASCADE,skill INTEGER NOT NULL,xp REAL NOT NULL,PRIMARY KEY(guid,skill));"
+  "CREATE TABLE levels(level INTEGER PRIMARY KEY,name TEXT NOT NULL,flags TEXT NOT NULL);"
+  "CREATE TABLE admins(guid TEXT PRIMARY KEY REFERENCES players(guid) ON DELETE CASCADE,name TEXT NOT NULL,level INTEGER NOT NULL REFERENCES levels(level),flags TEXT NOT NULL);"
+  "CREATE TABLE sanctions(kind INTEGER NOT NULL,ordinal INTEGER NOT NULL,name TEXT NOT NULL,guid TEXT NOT NULL,ip TEXT NOT NULL,reason TEXT NOT NULL,made TEXT NOT NULL,expires INTEGER NOT NULL,banner TEXT NOT NULL,PRIMARY KEY(kind,ordinal));"
+  "CREATE TABLE commands(keyword TEXT PRIMARY KEY,exec TEXT NOT NULL,description TEXT NOT NULL,levels TEXT NOT NULL);"
+  "CREATE TABLE events(id INTEGER PRIMARY KEY,guid TEXT NOT NULL,actor TEXT NOT NULL,kind TEXT NOT NULL,detail TEXT NOT NULL,at INTEGER NOT NULL);"
+  "CREATE INDEX events_guid ON events(guid,id);"
+  "PRAGMA user_version=1;COMMIT;";
+
+void G_DB_Init(void) {
+  if(db)sqlite3_close(db);db=NULL;memset(slots,0,sizeof(slots));ready=failed=importing=nextFrame=schemaVersion=bootstrapping=0;
+  enabled=trap_Cvar_VariableIntegerValue("g_playerDB")!=0;
+  storeIP=trap_Cvar_VariableIntegerValue("g_playerDBStoreIP")!=0;
+  if(!enabled)return;
+  if(!OZ_PrivateDataFile("players",dbPath,sizeof(dbPath),0)||
+     sqlite3_open_v2(dbPath,&db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|SQLITE_OPEN_NOFOLLOW,NULL)!=SQLITE_OK){fault();return;}
+  sqlite3_busy_timeout(db,100);sqlite3_extended_result_codes(db,1);
+  sqlite3_db_config(db,SQLITE_DBCONFIG_DEFENSIVE,1,NULL);
+  sqlite3_limit(db,SQLITE_LIMIT_LENGTH,1024*1024);
+  sqlite3_limit(db,SQLITE_LIMIT_SQL_LENGTH,65536);
+  if(!sql("PRAGMA foreign_keys=ON;PRAGMA trusted_schema=OFF;PRAGMA journal_mode=DELETE;PRAGMA synchronous=FULL;")){fault();return;}
+  sqlite3_stmt *s=prepare("PRAGMA user_version");
+  int version=-1;if(s&&sqlite3_step(s)==SQLITE_ROW)version=sqlite3_column_int(s,0);sqlite3_finalize(s);
+  int fresh=version==0;
+  if(version==0){
+    /* Never reinterpret an unrelated existing database as an empty store. */
+    s=prepare("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'");
+    int empty=s&&sqlite3_step(s)==SQLITE_ROW&&sqlite3_column_int(s,0)==0;sqlite3_finalize(s);
+    if(!empty||!sql(schema)){sql("ROLLBACK");fault();return;}
+    version=1;
+  }
+  if(version==1){
+    char backup[2304];
+    if(!fresh&&!backup_db(backup)){fault();return;}
+    if(!fresh)G_Printf("PlayerDB: pre-migration backup at %s\n",backup);
+    if(!sql("BEGIN IMMEDIATE;ALTER TABLE sanctions ADD COLUMN hwguid TEXT NOT NULL DEFAULT '';CREATE TABLE saved_xp(guid TEXT NOT NULL REFERENCES players(guid) ON DELETE CASCADE,skill INTEGER NOT NULL,xp REAL NOT NULL,saved_at INTEGER NOT NULL,PRIMARY KEY(guid,skill));PRAGMA user_version=2;COMMIT;")){
+      sql("ROLLBACK");fault();return;
+    }
+    version=2;
+  }
+  schemaVersion=version;
+  if(version!=2){G_Printf("PlayerDB: schema %d unsupported (expected 2). Restore a compatible backup; no downgrade attempted.\n",version);fault();return;}
+  s=prepare("PRAGMA quick_check");
+  int ok=s&&sqlite3_step(s)==SQLITE_ROW&&!strcmp((const char *)sqlite3_column_text(s,0),"ok");sqlite3_finalize(s);
+  if(!ok){fault();return;}
+  s=prepare("SELECT initialized FROM meta WHERE id=1");
+  if(!s||sqlite3_step(s)!=SQLITE_ROW){sqlite3_finalize(s);fault();return;}
+  ready=sqlite3_column_int(s,0)==1;sqlite3_finalize(s);
+  G_Printf("PlayerDB: %s (%s). %s\n",dbPath,sqlite3_libversion(),ready?"SQLite is authoritative":"Run dbimport or dbinit from the trusted console before admitting players");
+}
+
+/* Transactionally persist all compatibility views, never a partially written
+ * flat file. A failure locks privileged access until a successful dbload. */
+qboolean G_DB_Save(void) {
+  if(!enabled)return qfalse;
+  if(!db||failed||(!ready&&!bootstrapping)||!sql("BEGIN IMMEDIATE")){fault();return qfalse;}
+  int ok=sql("DELETE FROM admins;DELETE FROM levels;DELETE FROM sanctions;DELETE FROM commands;");
+  for(int i=0;ok&&g_shrubbot_levels[i];++i){
+    g_shrubbot_level_t *v=g_shrubbot_levels[i];
+    sqlite3_stmt *s=prepare("INSERT INTO levels VALUES(?,?,?)");if(!s){ok=0;break;}
+    sqlite3_bind_int(s,1,v->level);bind(s,2,v->name);bind(s,3,v->flags);ok=done(s);
+  }
+  for(int i=0;ok&&g_shrubbot_admins[i];++i){
+    g_shrubbot_admin_t *v=g_shrubbot_admins[i];char key[33];
+    if(!guid(v->guid,key)||!ensure_profile(key,v->name)){ok=0;break;}
+    sqlite3_stmt *s=prepare("INSERT INTO admins VALUES(?,?,?,?)");if(!s){ok=0;break;}
+    bind(s,1,key);bind(s,2,v->name);sqlite3_bind_int(s,3,v->level);bind(s,4,v->flags);ok=done(s);
+  }
+  for(int kind=0;ok&&kind<2;++kind){
+    g_shrubbot_ban_t **list=kind?g_shrubbot_mutes:g_shrubbot_bans;
+    for(int i=0;ok&&list[i];++i){
+      g_shrubbot_ban_t *v=list[i];sqlite3_stmt *s=prepare("INSERT INTO sanctions VALUES(?,?,?,?,?,?,?,?,?,?)");if(!s){ok=0;break;}
+      sqlite3_bind_int(s,1,kind);sqlite3_bind_int(s,2,i);bind(s,3,v->name);bind(s,4,v->guid);bind(s,5,v->ip);bind(s,6,v->reason);bind(s,7,v->made);sqlite3_bind_int(s,8,v->expires);bind(s,9,v->banner);bind(s,10,v->hwguid);ok=done(s);
+    }
+  }
+  for(int i=0;ok&&g_shrubbot_commands[i];++i){
+    g_shrubbot_command_t *v=g_shrubbot_commands[i];char levels[512]="";
+    for(int j=0;j<MAX_SHRUBBOT_LEVELS&&v->levels[j]!=-1;++j)Q_strcat(levels,sizeof(levels),va("%d ",v->levels[j]));
+    sqlite3_stmt *s=prepare("INSERT INTO commands VALUES(?,?,?,?)");if(!s){ok=0;break;}
+    bind(s,1,v->command);bind(s,2,v->exec);bind(s,3,v->desc);bind(s,4,levels);ok=done(s);
+  }
+  if(ok)ok=sql("UPDATE meta SET initialized=1 WHERE id=1;COMMIT;");
+  if(!ok){sql("ROLLBACK");if(ready)(void)G_DB_Load();fault();return qfalse;}
+  ready=1;return qtrue;
+}
+
+struct snapshot {
+  g_shrubbot_level_t *levels[MAX_SHRUBBOT_LEVELS+1];
+  g_shrubbot_admin_t *admins[MAX_SHRUBBOT_ADMINS+1];
+  g_shrubbot_ban_t *bans[2][MAX_SHRUBBOT_BANS+1];
+  g_shrubbot_command_t *commands[MAX_SHRUBBOT_COMMANDS+1];
+};
+static void free_snapshot(snapshot *p) {
+  if(!p)return;
+  for(int i=0;i<MAX_SHRUBBOT_LEVELS;++i)free(p->levels[i]);
+  for(int i=0;i<MAX_SHRUBBOT_ADMINS;++i)free(p->admins[i]);
+  for(int k=0;k<2;++k)for(int i=0;i<MAX_SHRUBBOT_BANS;++i)free(p->bans[k][i]);
+  for(int i=0;i<MAX_SHRUBBOT_COMMANDS;++i)free(p->commands[i]);free(p);
+}
+qboolean G_DB_Load(void) {
+  if(!db||!ready)return qfalse;
+  sqlite3_stmt *fk=prepare("PRAGMA foreign_key_check");
+  int valid=fk&&sqlite3_step(fk)==SQLITE_DONE;sqlite3_finalize(fk);
+  if(!valid){fault();return qfalse;}
+  snapshot *p=(snapshot *)calloc(1,sizeof(*p));if(!p){fault();return qfalse;}
+  sqlite3_stmt *s=NULL;int ok=sql("BEGIN"),r=SQLITE_ERROR,n=0;
+  if(ok){s=prepare("SELECT level,name,flags FROM levels ORDER BY level");ok=s!=NULL;}
+  while(ok&&(r=sqlite3_step(s))==SQLITE_ROW){
+    if(n==MAX_SHRUBBOT_LEVELS){ok=0;break;}
+    g_shrubbot_level_t *v=p->levels[n++]=(g_shrubbot_level_t *)calloc(1,sizeof(*v));
+    ok=v&&intcol(s,0,&v->level)&&v->level>=0&&textcol(s,1,v->name,sizeof(v->name))&&textcol(s,2,v->flags,sizeof(v->flags));
+  }
+  ok=ok&&r==SQLITE_DONE&&n>0;sqlite3_finalize(s);s=NULL;n=0;
+  if(ok){s=prepare("SELECT guid,name,level,flags FROM admins ORDER BY guid");ok=s!=NULL;}
+  while(ok&&(r=sqlite3_step(s))==SQLITE_ROW){
+    if(n==MAX_SHRUBBOT_ADMINS){ok=0;break;}
+    g_shrubbot_admin_t *v=p->admins[n++]=(g_shrubbot_admin_t *)calloc(1,sizeof(*v));char normalized[33];
+    ok=v&&textcol(s,0,v->guid,sizeof(v->guid))&&guid(v->guid,normalized)&&textcol(s,1,v->name,sizeof(v->name))&&intcol(s,2,&v->level)&&textcol(s,3,v->flags,sizeof(v->flags));
+  }
+  ok=ok&&r==SQLITE_DONE;sqlite3_finalize(s);s=NULL;
+  for(int k=0;ok&&k<2;++k){
+    n=0;s=prepare("SELECT name,guid,ip,reason,made,expires,banner,hwguid FROM sanctions WHERE kind=? ORDER BY ordinal");ok=s!=NULL;if(s)sqlite3_bind_int(s,1,k);
+    while(ok&&(r=sqlite3_step(s))==SQLITE_ROW){
+      if(n==MAX_SHRUBBOT_BANS){ok=0;break;}
+      g_shrubbot_ban_t *v=p->bans[k][n++]=(g_shrubbot_ban_t *)calloc(1,sizeof(*v));
+      ok=v&&textcol(s,0,v->name,sizeof(v->name))&&textcol(s,1,v->guid,sizeof(v->guid))&&textcol(s,2,v->ip,sizeof(v->ip))&&textcol(s,3,v->reason,sizeof(v->reason))&&textcol(s,4,v->made,sizeof(v->made))&&intcol(s,5,&v->expires)&&textcol(s,6,v->banner,sizeof(v->banner))&&textcol(s,7,v->hwguid,sizeof(v->hwguid));
+    }
+    ok=ok&&r==SQLITE_DONE;sqlite3_finalize(s);s=NULL;
+  }
+  n=0;if(ok){s=prepare("SELECT keyword,exec,description,levels FROM commands ORDER BY keyword");ok=s!=NULL;}
+  while(ok&&(r=sqlite3_step(s))==SQLITE_ROW){
+    if(n==MAX_SHRUBBOT_COMMANDS){ok=0;break;}
+    g_shrubbot_command_t *v=p->commands[n++]=(g_shrubbot_command_t *)calloc(1,sizeof(*v));char levels[512];
+    ok=v&&textcol(s,0,v->command,sizeof(v->command))&&textcol(s,1,v->exec,sizeof(v->exec))&&textcol(s,2,v->desc,sizeof(v->desc))&&textcol(s,3,levels,sizeof(levels));
+    if(!ok)break;for(int j=0;j<=MAX_SHRUBBOT_LEVELS;++j)v->levels[j]=-1;
+    char *token=strtok(levels," ");int j=0;
+    while(ok&&token){if(j==MAX_SHRUBBOT_LEVELS||!integer(token,&v->levels[j++])){ok=0;break;}token=strtok(NULL," ");}
+  }
+  ok=ok&&r==SQLITE_DONE;sqlite3_finalize(s);
+  if(ok)ok=sql("COMMIT");
+  if(!ok){sql("ROLLBACK");free_snapshot(p);fault();return qfalse;}
+  G_shrubbot_cleanup();
+  memcpy(g_shrubbot_levels,p->levels,sizeof(p->levels));memcpy(g_shrubbot_admins,p->admins,sizeof(p->admins));
+  memcpy(g_shrubbot_bans,p->bans[0],sizeof(p->bans[0]));memcpy(g_shrubbot_mutes,p->bans[1],sizeof(p->bans[1]));
+  memcpy(g_shrubbot_commands,p->commands,sizeof(p->commands));free(p);failed=0;G_shrubbot_restore_mutes();return qtrue;
+}
+
+static void checkpoint(int slot) {
+  db_slot *v=&slots[slot];gclient_t *c=&level.clients[slot];
+  if(!v->guid[0]||!G_DB_Healthy()||!db)return;
+  char key[33],name[MAX_NAME_LENGTH];
+  if(!guid(c->pers.cl_guid,key)||strcmp(key,v->guid))return;
+  clean(c->pers.netname,name,sizeof(name));
+  sqlite3_int64 elapsed=(sqlite3_int64)level.time-v->tick;if(elapsed<0)elapsed=0;
+  int k=c->sess.kills<0?0:c->sess.kills,d=c->sess.deaths<0?0:c->sess.deaths,damage=c->sess.damage_given<0?0:c->sess.damage_given;
+  int ok=sql("BEGIN IMMEDIATE")&&touch(key,name);
+  sqlite3_stmt *s=ok?prepare("UPDATE players SET play_msec=play_msec+?,kills=kills+?,deaths=deaths+?,damage=damage+?,last_ip=? WHERE guid=?"):NULL;
+  if(!s)ok=0;
+  if(ok){
+    sqlite3_bind_int64(s,1,elapsed);sqlite3_bind_int(s,2,k>v->kills?k-v->kills:0);sqlite3_bind_int(s,3,d>v->deaths?d-v->deaths:0);sqlite3_bind_int(s,4,damage>v->damage?damage-v->damage:0);
+    bind(s,5,storeIP?c->pers.client_ip:"");bind(s,6,key);ok=done(s);
+  }
+  if(ok){s=prepare("INSERT INTO aliases VALUES(?,?,?) ON CONFLICT(guid,name) DO UPDATE SET seen=excluded.seen");ok=s!=NULL;
+    if(s){bind(s,1,key);bind(s,2,name);sqlite3_bind_int64(s,3,now());ok=done(s);}}
+  if(ok){s=prepare("DELETE FROM aliases WHERE guid=? AND name NOT IN (SELECT name FROM aliases WHERE guid=? ORDER BY seen DESC,name LIMIT 8)");ok=s!=NULL;
+    if(s){bind(s,1,key);bind(s,2,key);ok=done(s);}}
+  for(int i=0;ok&&i<SK_NUM_SKILLS;++i){
+    double xp=c->sess.skillpoints[i];if(!isfinite(xp))xp=0;if(xp>1000000000)xp=1000000000;if(xp< -1000000000)xp= -1000000000;
+    s=prepare("INSERT INTO skills VALUES(?,?,?) ON CONFLICT(guid,skill) DO UPDATE SET xp=excluded.xp");ok=s!=NULL;
+    if(s){bind(s,1,key);sqlite3_bind_int(s,2,i);sqlite3_bind_double(s,3,xp);ok=done(s);}
+  }
+  if(ok)ok=sql("COMMIT");
+  if(!ok){sql("ROLLBACK");fault();return;}
+  v->tick=level.time;v->kills=k;v->deaths=d;v->damage=damage;
+}
+void G_DB_Begin(int slot) {
+  if(!db||!G_DB_Healthy()||slot<0||slot>=MAX_CLIENTS||slots[slot].guid[0]||!g_entities[slot].client||g_entities[slot].r.svFlags&SVF_BOT)return;
+  gclient_t *c=&level.clients[slot];char key[33],name[MAX_NAME_LENGTH];
+  if(c->pers.connected!=CON_CONNECTED||!guid(c->pers.cl_guid,key))return;
+  clean(c->pers.netname,name,sizeof(name));
+  if(!touch(key,name)){fault();return;}
+  sqlite3_stmt *s=prepare("UPDATE players SET visits=visits+1 WHERE guid=?");
+  if(!s){fault();return;}bind(s,1,key);if(!done(s)){fault();return;}
+  Q_strncpyz(slots[slot].guid,key,sizeof(slots[slot].guid));slots[slot].tick=level.time;
+  slots[slot].kills=c->sess.kills;slots[slot].deaths=c->sess.deaths;slots[slot].damage=c->sess.damage_given;
+  audit(key,key,"connect","connection/map session began");checkpoint(slot);
+}
+void G_DB_End(int slot) { if(slot>=0&&slot<MAX_CLIENTS){checkpoint(slot);G_DB_Event(slot,"disconnect","connection/map session ended");memset(&slots[slot],0,sizeof(slots[slot]));} }
+void G_DB_ResetSlot(int slot) { if(slot>=0&&slot<MAX_CLIENTS)memset(&slots[slot],0,sizeof(slots[slot])); }
+void G_DB_Frame(void) {
+  if(!db||!G_DB_Healthy()||level.time<nextFrame)return;
+  nextFrame=level.time>INT_MAX-30000?INT_MAX:level.time+30000;
+  for(int i=0;i<level.maxclients&&i<MAX_CLIENTS;++i)if(level.clients[i].pers.connected==CON_CONNECTED){G_DB_Begin(i);checkpoint(i);}
+}
+void G_DB_Close(void) {
+  if(!db)return;
+  for(int i=0;i<MAX_CLIENTS;++i)G_DB_End(i);
+  sqlite3_close(db);db=NULL;ready=0;
+}
+void G_DB_Fingerprint(int slot,const char *value) {
+  if(!db||!G_DB_Healthy()||slot<0||slot>=MAX_CLIENTS)return;
+  G_DB_Begin(slot);if(!slots[slot].guid[0]||(*value&&!OZ_HexValid(value,64)))return;
+  sqlite3_stmt *s=prepare("UPDATE players SET fingerprint=? WHERE guid=?");
+  if(!s){fault();return;}bind(s,1,value);bind(s,2,slots[slot].guid);if(!done(s))fault();
+  G_DB_Event(slot,*value?"fingerprint-consent":"fingerprint-clear",*value?"scoped hash stored by explicit request":"scoped hash removed");
+}
+
+/* Maintenance is trusted-console only, before Lua hooks. No arbitrary paths
+ * or SQL are accepted. Backup uses SQLite's consistent online-backup API. */
+qboolean G_DB_Console(const char *cmd) {
+  int status=!Q_stricmp(cmd,"dbstatus"),init=!Q_stricmp(cmd,"dbinit"),imp=!Q_stricmp(cmd,"dbimport"),backup=!Q_stricmp(cmd,"dbbackup"),load=!Q_stricmp(cmd,"dbload"),save=!Q_stricmp(cmd,"dbsave");
+  if(!status&&!init&&!imp&&!backup&&!load&&!save)return qfalse;
+  if(trap_Argc()!=1){G_Printf("PlayerDB: maintenance commands accept no arguments.\n");return qtrue;}
+  if(!enabled||!db){G_Printf("PlayerDB: disabled or unavailable; no legacy fallback while enabled.\n");return qtrue;}
+  if(status){
+    G_Printf("PlayerDB: path=%s initialized=%d healthy=%d schema=%d sqlite=%s\n",dbPath,ready,!failed,schemaVersion,sqlite3_libversion());
+    sqlite3_stmt *s=prepare("SELECT (SELECT count(*) FROM players),(SELECT count(*) FROM admins),(SELECT count(*) FROM levels),(SELECT count(*) FROM events)");
+    if(s&&sqlite3_step(s)==SQLITE_ROW)G_Printf("PlayerDB: players=%d admins=%d levels=%d audit=%d\n",sqlite3_column_int(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2),sqlite3_column_int(s,3));sqlite3_finalize(s);return qtrue;
+  }
+  if(init||imp){
+    if(ready||failed){G_Printf("PlayerDB: initialization/import requires a healthy, uninitialized store; existing data is never overwritten.\n");return qtrue;}
+    if(imp&&nq_noq.integer){G_Printf("PlayerDB: import requires nq_noq=0 so no legacy sections are silently skipped.\n");return qtrue;}
+    if(imp){importing=1;int ok=G_shrubbot_readconfig(NULL,0);importing=0;if(!ok){G_Printf("PlayerDB: legacy import parse failed; SQLite unchanged.\n");return qtrue;}}
+    else {
+      G_shrubbot_cleanup();
+      g_shrubbot_levels[0]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
+      g_shrubbot_levels[1]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
+      if(!g_shrubbot_levels[0]||!g_shrubbot_levels[1]){G_shrubbot_cleanup();fault();return qtrue;}
+      Q_strncpyz(g_shrubbot_levels[0]->name,"Player",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[0]->flags,"iahC",MAX_SHRUBBOT_FLAGS);
+      g_shrubbot_levels[1]->level=5;Q_strncpyz(g_shrubbot_levels[1]->name,"Owner",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[1]->flags,"*",MAX_SHRUBBOT_FLAGS);
+    }
+    bootstrapping=1;int saved=G_DB_Save();bootstrapping=0;
+    if(!saved){G_shrubbot_cleanup();G_Printf("PlayerDB: initialization failed; SQLite transaction rolled back.\n");}
+    else {G_Printf("PlayerDB: initialized. SQLite now owns levels, admins, bans, mutes and custom commands. Back up the legacy file; do not edit it for live permissions.\n");audit("","console",imp?"legacy-import":"initialize","unified store initialized");}
+    return qtrue;
+  }
+  if(load){if(G_DB_Load())G_Printf("PlayerDB: authoritative views reloaded.\n");else G_Printf("PlayerDB: reload failed; existing views retained, privileged access stays disabled.\n");return qtrue;}
+  if(save){if(!ready){G_Printf("PlayerDB: initialize with dbinit/dbimport first.\n");return qtrue;}if(G_DB_Save())G_Printf("PlayerDB: transaction committed.\n");return qtrue;}
+  if(backup){
+    char path[2304];
+    if(backup_db(path))G_Printf("PlayerDB: consistent private backup at %s\n",path);
+    else G_Printf("PlayerDB: backup failed (no existing backup overwritten).\n");return qtrue;
+  }
+  return qtrue;
+}
+
+/* New management commands use the existing single shrubbot registry/help,
+ * syntax, stealth/chat dispatch and authenticated permission model. */
+static void response(gentity_t *ent,const char *text) {
+  char safe[900];clean(text,safe,sizeof(safe));
+  if(ent)trap_SendServerCommand((int)(ent-g_entities),va("print \"%s\n\"",safe));else G_Printf("%s\n",safe);
+}
+static int access(gentity_t *ent,char flag) {
+  return !ent||(G_OZ_AdminTrusted(ent)&&G_shrubbot_level(ent)>0&&G_shrubbot_permission(ent,flag));
+}
+static const char *actor(gentity_t *ent) {return ent?ent->client->pers.cl_guid:"console";}
+static int target(const char *input,char key[33]) {
+  int id;
+  if(input[0]=='#'&&integer(input+1,&id)){
+    sqlite3_stmt *s=prepare("SELECT guid FROM players WHERE id=?");if(!s)return 0;sqlite3_bind_int(s,1,id);
+    int ok=sqlite3_step(s)==SQLITE_ROW&&textcol(s,0,key,33);sqlite3_finalize(s);return ok;
+  }
+  if(guid(input,key))return 1;
+  int slots_[MAX_CLIENT_MATCHES];int count=ClientNumbersFromString((char *)input,slots_);
+  return count==1&&slots_[0]>=0&&slots_[0]<MAX_CLIENTS&&guid(level.clients[slots_[0]].pers.cl_guid,key);
+}
+static int target_level(const char *key) {
+  sqlite3_stmt *s=prepare("SELECT level FROM admins WHERE guid=?");if(!s)return INT_MAX;bind(s,1,key);
+  int r=sqlite3_step(s),n=r==SQLITE_ROW?sqlite3_column_int(s,0):(r==SQLITE_DONE?0:INT_MAX);sqlite3_finalize(s);return n;
+}
+static int visible(gentity_t *ent,const char *key) {
+  if(!ent)return 1;
+  int l=target_level(key);if(l>G_shrubbot_level(ent))return 0;
+  if(G_shrubbot_stored_permission(key,SBF_INCOGNITO))return !Q_stricmp(key,ent->client->pers.cl_guid);
+  return 1;
+}
+qboolean G_DB_Reserved(const char *cmd) {
+  const char *names[]={"userlist","userinfo","useredit","userdelete","userhistory","levlist","levinfo","levadd","levedit","levdelete","seen",NULL};
+  if(!enabled)return qfalse;
+  for(int i=0;names[i];++i)if(!Q_stricmp(cmd,names[i]))return qtrue;
+  return qfalse;
+}
+qboolean G_DB_Command(gentity_t *ent,int skiparg) {
+  if(!enabled){response(ent,"PlayerDB is disabled; new management commands require SQLite.");return qfalse;}
+  if(!db||!G_DB_Healthy()){response(ent,"PlayerDB unavailable/uninitialized; contact the owner (dbimport/dbinit/dbload).");return qfalse;}
+  char cmd[32],a[128],b[128],c[MAX_STRING_CHARS];int argc=Q_SayArgc()-skiparg;
+  Q_SayArgv(skiparg,cmd,sizeof(cmd));if(cmd[0]=='!')memmove(cmd,cmd+1,strlen(cmd));
+  Q_SayArgv(skiparg+1,a,sizeof(a));Q_SayArgv(skiparg+2,b,sizeof(b));Q_SayArgv(skiparg+3,c,sizeof(c));
+  int listing=!Q_stricmp(cmd,"userlist")||!Q_stricmp(cmd,"seen"),info=!Q_stricmp(cmd,"userinfo"),history=!Q_stricmp(cmd,"userhistory");
+  if(!access(ent,(info||history)?'e':!Q_stricmp(cmd,"seen")?'i':'s')||(ent&&(info||history)&&!NM_FineGrainedAllowed(ent,SBF_CAN_VIEW_USERINFO))){response(ent,"PlayerDB: authenticated admin permission required.");return qfalse;}
+  if(listing){
+    int page=1;const char *filter="";
+    if(!Q_stricmp(cmd,"seen")){if(argc!=2)goto usage;filter=a;}
+    else if(argc==3&&!Q_stricmp(a,"-name"))filter=b;
+    else if(argc>2||(argc==2&&!integer(a,&page,100000))||page<1)goto usage;
+    /* Scan a bounded database page; hidden rows can make a page sparse. */
+    sqlite3_stmt *s=prepare("SELECT id,guid,name,visits,last_seen FROM players WHERE instr(lower(name),lower(?))>0 ORDER BY id LIMIT 12 OFFSET ?");
+    if(!s)return qfalse;bind(s,1,filter);sqlite3_bind_int(s,2,(page-1)*12);int r;
+    response(ent,"id / level / visits / last-seen Unix time / name (claimed GUID profiles, not authenticated identities)");
+    while((r=sqlite3_step(s))==SQLITE_ROW){const char *key=(const char *)sqlite3_column_text(s,1);if(!visible(ent,key))continue;
+      response(ent,va("#%d level=%d visits=%lld last=%lld %s",sqlite3_column_int(s,0),target_level(key),(long long)sqlite3_column_int64(s,3),(long long)sqlite3_column_int64(s,4),sqlite3_column_text(s,2)));}
+    sqlite3_finalize(s);response(ent,va("Page %d; !userlist <page> or !userlist -name <substring>.",page));return r==SQLITE_DONE?qtrue:qfalse;
+  }
+  if(info||history){
+    char key[33];if(argc!=2||!target(a,key)||!visible(ent,key))goto usage;
+    if(history){sqlite3_stmt *s=prepare("SELECT at,actor,kind,detail FROM events WHERE guid=? ORDER BY id DESC LIMIT 12");if(!s)return qfalse;bind(s,1,key);
+      while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("%lld actor=%s %s %s",(long long)sqlite3_column_int64(s,0),ent?(const unsigned char *)"admin":sqlite3_column_text(s,1),sqlite3_column_text(s,2),sqlite3_column_text(s,3)));sqlite3_finalize(s);return qtrue;}
+    sqlite3_stmt *s=prepare("SELECT id,name,first_seen,last_seen,visits,play_msec,kills,deaths,damage,last_ip,fingerprint,note FROM players WHERE guid=?");if(!s)return qfalse;bind(s,1,key);
+    if(sqlite3_step(s)!=SQLITE_ROW){sqlite3_finalize(s);response(ent,"PlayerDB: no matching stored profile.");return qfalse;}
+    int identifiers=!ent||G_shrubbot_permission(ent,'f');
+    response(ent,va("#%d %s GUID=%s level=%d (GUID is not authentication)",sqlite3_column_int(s,0),sqlite3_column_text(s,1),identifiers?key:"hidden (requires f)",target_level(key)));
+    response(ent,va("first=%lld last=%lld visits=%lld observed-play-ms=%lld",(long long)sqlite3_column_int64(s,2),(long long)sqlite3_column_int64(s,3),(long long)sqlite3_column_int64(s,4),(long long)sqlite3_column_int64(s,5)));
+    response(ent,va("observed kills=%lld deaths=%lld damage=%lld last-IP=%s",(long long)sqlite3_column_int64(s,6),(long long)sqlite3_column_int64(s,7),(long long)sqlite3_column_int64(s,8),identifiers?sqlite3_column_text(s,9):(const unsigned char *)"hidden (requires f)"));
+    response(ent,va("optional fingerprint=%s note=%s",identifiers?sqlite3_column_text(s,10):(const unsigned char *)"hidden (requires f)",sqlite3_column_text(s,11)));sqlite3_finalize(s);
+    s=prepare("SELECT name FROM aliases WHERE guid=? ORDER BY seen DESC LIMIT 8");if(s){bind(s,1,key);while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("alias: %s",sqlite3_column_text(s,0)));sqlite3_finalize(s);}
+    s=prepare("SELECT skill,xp FROM skills WHERE guid=? ORDER BY skill");if(s){bind(s,1,key);while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("last observed skill %d XP=%.2f",sqlite3_column_int(s,0),sqlite3_column_double(s,1)));sqlite3_finalize(s);}return qtrue;
+  }
+  if(!Q_stricmp(cmd,"levlist")||!Q_stricmp(cmd,"levinfo")){
+    int n=-1;if(!Q_stricmp(cmd,"levinfo")&&(argc!=2||!integer(a,&n)))goto usage;
+    if(!Q_stricmp(cmd,"levlist")&&argc!=1)goto usage;
+    for(int i=0;g_shrubbot_levels[i];++i){g_shrubbot_level_t *v=g_shrubbot_levels[i];if(n>=0&&n!=v->level)continue;if(ent&&v->level>G_shrubbot_level(ent))continue;response(ent,va("level=%d name=%s flags=%s",v->level,v->name,v->flags));}return qtrue;
+  }
+  if(!Q_stricmp(cmd,"useredit")||!Q_stricmp(cmd,"userdelete")){
+    char key[33];if(!target(a,key))goto usage;
+    int old=target_level(key);
+    if(ent&&(old>=G_shrubbot_level(ent)||G_shrubbot_stored_permission(key,SBF_IMMUTABLE)||!NM_FineGrainedAllowed(ent,SBF_CAN_SETLEVEL))){response(ent,"PlayerDB: target hierarchy/permission denied.");return qfalse;}
+    int remove=!Q_stricmp(cmd,"userdelete"),lev=0;
+    sqlite3_stmt *s=NULL;
+    if(remove){
+      if(argc!=2)goto usage;
+      for(int i=0;i<MAX_CLIENTS;++i)if(slots[i].guid[0]&&!strcmp(slots[i].guid,key)){response(ent,"PlayerDB: disconnect this profile's live sessions before deleting it.");return qfalse;}
+      s=prepare("DELETE FROM players WHERE guid=?");if(s)bind(s,1,key);
+    } else {
+      if(argc<4)goto usage;
+      if(!Q_stricmp(b,"-level")){
+        if(argc!=4)goto usage;
+        if(!integer(c,&lev)|| (ent&&lev>=G_shrubbot_level(ent)))goto usage;
+        int exists=0,count=0;for(int i=0;g_shrubbot_levels[i];++i)if(g_shrubbot_levels[i]->level==lev)exists=1;
+        for(int i=0;g_shrubbot_admins[i];++i)++count;
+        if(!exists||(!old&&count>=MAX_SHRUBBOT_ADMINS))goto usage;
+        s=prepare("INSERT INTO admins(guid,name,level,flags) SELECT guid,name,?,'' FROM players WHERE guid=? ON CONFLICT(guid) DO UPDATE SET level=excluded.level");
+        if(s){sqlite3_bind_int(s,1,lev);bind(s,2,key);}
+      } else if(!Q_stricmp(b,"-note")){
+        const char *note=Q_SayConcatArgs(skiparg+3);
+        if(strlen(note)>255)goto usage;s=prepare("UPDATE players SET note=? WHERE guid=?");if(s){bind(s,1,note);bind(s,2,key);}
+      } else if(!Q_stricmp(b,"-flags")){
+        if(ent||argc!=4||strlen(c)>=MAX_SHRUBBOT_FLAGS)goto usage;s=prepare("UPDATE admins SET flags=? WHERE guid=?");if(s){bind(s,1,c);bind(s,2,key);}
+      } else goto usage;
+    }
+    if(!done(s)){response(ent,"PlayerDB: update rejected; database unchanged.");return qfalse;}
+    if(sqlite3_changes(db)==0){response(ent,"PlayerDB: no matching record changed.");return qfalse;}
+    if(!G_DB_Load())return qfalse;
+    audit(key,actor(ent),cmd,remove?"stored profile deleted":(!Q_stricmp(b,"-flags")?"per-user flags changed":!Q_stricmp(b,"-level")?"admin level changed":"note changed"));response(ent,"PlayerDB: committed. Credentials are separate; assigning a level never bypasses login.");return qtrue;
+  }
+  if(!Q_stricmp(cmd,"levadd")||!Q_stricmp(cmd,"levedit")||!Q_stricmp(cmd,"levdelete")){
+    if(ent){response(ent,"PlayerDB: level definition/flag changes require the trusted server console.");return qfalse;}
+    int n;if(!integer(a,&n))goto usage;sqlite3_stmt *s=NULL;
+    if(!Q_stricmp(cmd,"levdelete")){
+      if(argc!=2||n==0)goto usage;
+      for(int i=0;g_shrubbot_commands[i];++i)for(int j=0;j<MAX_SHRUBBOT_LEVELS&&g_shrubbot_commands[i]->levels[j]!=-1;++j)if(g_shrubbot_commands[i]->levels[j]==n){response(ent,"PlayerDB: level is referenced by a custom command.");return qfalse;}
+      s=prepare("DELETE FROM levels WHERE level=?");if(s)sqlite3_bind_int(s,1,n);
+    } else if(!Q_stricmp(cmd,"levadd")){
+      int count=0;while(g_shrubbot_levels[count])++count;
+      if(argc!=4||count>=MAX_SHRUBBOT_LEVELS||strlen(b)>=MAX_NAME_LENGTH||strlen(c)>=MAX_SHRUBBOT_FLAGS)goto usage;
+      s=prepare("INSERT INTO levels VALUES(?,?,?)");if(s){sqlite3_bind_int(s,1,n);bind(s,2,b);bind(s,3,c);}
+    } else {
+      if(argc!=4)goto usage;
+      if(!Q_stricmp(b,"-name")&&strlen(c)<MAX_NAME_LENGTH)s=prepare("UPDATE levels SET name=? WHERE level=?");
+      else if(!Q_stricmp(b,"-flags")&&strlen(c)<MAX_SHRUBBOT_FLAGS)s=prepare("UPDATE levels SET flags=? WHERE level=?");else goto usage;
+      if(s){bind(s,1,c);sqlite3_bind_int(s,2,n);}
+    }
+    if(!done(s)){response(ent,"PlayerDB: rejected (duplicate/missing level or level still used by admins).");return qfalse;}
+    if(!sqlite3_changes(db)){response(ent,"PlayerDB: no matching level changed.");return qfalse;}
+    if(!G_DB_Load())return qfalse;audit("","console",cmd,"level definitions changed");response(ent,"PlayerDB: level change committed.");return qtrue;
+  }
+usage:
+  response(ent,"Usage: !userlist [page|-name text], !userinfo/!userhistory <slot|name|#record|GUID>, !useredit <target> <-level|-note|-flags> <value>, !userdelete <target>");
+  response(ent,"Owner: levadd <level> <name> <flags>, levedit <level> <-name|-flags> <value>, levdelete <level>; dbstatus/dbinit/dbimport/dbload/dbsave/dbbackup.");return qfalse;
+}
+
+qboolean G_DB_ReadXP(gentity_t *ent,time_t *saved,float *xp) {
+  char key[33];
+  if(!db||!G_DB_Healthy()||!ent||!ent->client||!guid(ent->client->pers.cl_guid,key))return qfalse;
+  sqlite3_stmt *s=prepare("SELECT skill,xp,saved_at FROM saved_xp WHERE guid=? ORDER BY skill");
+  if(!s){fault();return qfalse;}bind(s,1,key);int count=0,r;sqlite3_int64 stamp=0;double total=0;
+  while((r=sqlite3_step(s))==SQLITE_ROW){
+    int i=sqlite3_column_int(s,0);double n=sqlite3_column_double(s,1);sqlite3_int64 t=sqlite3_column_int64(s,2);
+    if(i!=count||i>=SK_NUM_SKILLS||!isfinite(n)||n< -1000000000||n>1000000000||t<0||(count&&stamp!=t))break;
+    total+=n;if(total>INT_MAX||total<INT_MIN)break;stamp=t;xp[count++]=(float)n;
+  }
+  sqlite3_finalize(s);
+  if(r!=SQLITE_DONE||count!=SK_NUM_SKILLS)return qfalse;
+  *saved=(time_t)stamp;return (sqlite3_int64)*saved==stamp?qtrue:qfalse;
+}
+qboolean G_DB_WriteXP(gentity_t *ent) {
+  char key[33],name[MAX_NAME_LENGTH];
+  if(!db||!G_DB_Healthy()||!ent||!ent->client||!guid(ent->client->pers.cl_guid,key))return qfalse;
+  clean(ent->client->pers.netname,name,sizeof(name));
+  int ok=sql("BEGIN IMMEDIATE")&&touch(key,name);sqlite3_int64 stamp=now();double total=0;
+  for(int i=0;ok&&i<SK_NUM_SKILLS;++i){
+    double n=ent->client->sess.skillpoints[i];total+=n;if(!isfinite(n)||n< -1000000000||n>1000000000||total>INT_MAX||total<INT_MIN){ok=0;break;}
+    sqlite3_stmt *s=prepare("INSERT INTO saved_xp VALUES(?,?,?,?) ON CONFLICT(guid,skill) DO UPDATE SET xp=excluded.xp,saved_at=excluded.saved_at");
+    if(!s){ok=0;break;}bind(s,1,key);sqlite3_bind_int(s,2,i);sqlite3_bind_double(s,3,n);sqlite3_bind_int64(s,4,stamp);ok=done(s);
+  }
+  if(ok)ok=sql("COMMIT");if(!ok){sql("ROLLBACK");fault();return qfalse;}return qtrue;
+}
+void G_DB_ResetXP(void) {
+  if(db&&G_DB_Healthy()){if(!sql("DELETE FROM saved_xp"))fault();else audit("","console","xp-reset","saved XP cleared (observed skill snapshots retained)");}
+}
+void G_DB_AdminEvent(gentity_t *ent,const char *command) {
+  /* Do not copy arbitrary command arguments, report text or credentials. */
+  if(ent&&G_shrubbot_level(ent)<=0)return;
+  if(command&&Q_stricmp(command,"report"))audit("",ent?ent->client->pers.cl_guid:"console","admin-command",command);
+}

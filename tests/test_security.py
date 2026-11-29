@@ -21,6 +21,7 @@ class SecurityTests(unittest.TestCase):
         cls.lib = ctypes.CDLL(str(MODDIR / f"qagame.mp.{ARCH}.so"))
         cls.lib.OZ_SHA256.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
         cls.lib.OZ_HMAC256.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
+        cls.lib.OZ_PrivateDataFile.argtypes = [ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
         cls.lib.OZ_PrivateKey.argtypes = [ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int]
 
     def test_sha256_known_answers_and_boundaries(self):
@@ -48,6 +49,32 @@ class SecurityTests(unittest.TestCase):
         self.assertNotEqual(fp.value, first)
         self.lib.OZ_MakeFingerprint(scope, bytes(32), mac, fp)
         self.assertNotEqual(fp.value, first)
+
+    def test_private_database_file_rejects_links_and_unsafe_modes(self):
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
+            with patch.dict(os.environ, OZ_SECURITY_PROFILE="db-path-fixture"):
+                out = ctypes.create_string_buffer(2304)
+                path_for = self.lib.OZ_PrivateDataFile
+                self.assertEqual(path_for(b"players", out, len(out), 1), 1)
+                path = Path(out.value.decode())
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                path.write_bytes(b"existing data must survive")
+                self.assertEqual(path_for(b"players", out, len(out), 1), 0)
+                self.assertEqual(path_for(b"players", out, len(out), 0), 1)
+                self.assertEqual(path.read_bytes(), b"existing data must survive")
+                for name in (b"../escape", b"UPPER", b"players.sqlite3", b"", b"a/b"):
+                    self.assertEqual(path_for(name, out, len(out), 0), 0)
+                path.chmod(0o644)
+                self.assertEqual(path_for(b"players", out, len(out), 0), 0)
+                path.chmod(0o600)
+                link = path.with_name("alias.sqlite3")
+                link.symlink_to(path)
+                self.assertEqual(path_for(b"alias", out, len(out), 0), 0)
+                link.unlink()
+                os.link(path, link)
+                self.assertEqual(path_for(b"players", out, len(out), 0), 0)
+                link.unlink()
+                self.assertEqual(path_for(b"players", out, len(out), 0), 1)
 
     def test_key_store_exclusive_private_and_no_traversal(self):
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):

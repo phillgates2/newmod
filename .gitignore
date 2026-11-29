@@ -16,3 +16,7 @@ __pycache__/
 # Private identity credentials must never enter releases or source control.
 *.key
 .overzealous-private*/
+
+# Runtime player/admin data and journals are never distributable assets.
+*.sqlite3
+*.sqlite3-*

@@ -23,7 +23,7 @@
 #define VM_END ((intptr_t)-1337)
 
 static void *module;
-static int require_admin_auth, oz_observe;
+static int require_admin_auth, oz_observe, player_db;
 static level_locals_t *lev;
 static gentity_t *ents;
 static gclient_t *clients;
@@ -126,6 +126,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case G_CVAR_VARIABLE_INTEGER_VALUE:
         CHECK(n == 1);
         if (!strcmp((char *)args[0], "g_requireAdminAuth")) return require_admin_auth;
+        if (!strcmp((char *)args[0], "g_playerDB")) return player_db;
+        if (!strcmp((char *)args[0], "g_playerDBStoreIP")) return 0;
         if (!strcmp((char *)args[0], "g_ozObserve")) return oz_observe;
         if (!strcmp((char *)args[0], "nq_War")) return war_mask;
         if (!strcmp((char *)args[0], "g_gravity")) return gravity_value;
@@ -1976,7 +1978,7 @@ static void test_information_and_news(void) {
     setargs(2, "say", "!about"); CHECK(check_command(&ents[1]));
     CHECK(message_contains(1, "parity is incomplete"));
     reset_messages(); setargs(2, "say", "!status -all"); CHECK(check_command(&ents[0]));
-    CHECK(message_contains(0, "players 4/64") && message_contains(0, "database statistics are not available"));
+    CHECK(message_contains(0, "players 4/64") && message_contains(0, "Unified SQLite"));
     snprintf(clients[1].pers.netname, sizeof(clients[1].pers.netname), "Bad\"\\\nName");
     clients[1].sess.killingSpree = 3; clients[2].sess.killingSpree = 8;
     setargs(2, "say", "!spree"); reset_messages(); CHECK(check_command(&ents[1]));
@@ -2950,6 +2952,7 @@ static void test_server_check(void) {
 }
 
 #include "game_security.inc"
+#include "game_playerdb.inc"
 
 int main(int argc, char **argv) {
     char home[] = "/tmp/oz-native-security-XXXXXX";
@@ -2993,6 +2996,7 @@ int main(int argc, char **argv) {
 #endif
     test_shutdown_gravity();
     test_oz_security();
+    test_playerdb();
     snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private/server-scope.key", home); unlink(cleanup);
     snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private", home); rmdir(cleanup); rmdir(home);
     puts("game command/permission/report/packet/XP/Lua tests passed");

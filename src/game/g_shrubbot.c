@@ -133,12 +133,18 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"crybaby",     G_nm_fun_sound,          'W', 0, "play the crybaby sound for an eligible player", "[name|slot#]"},
 	{"banlist",     G_nm_banlist,            'B', 0, "list active NQ bans", "(start ban#)"},
 	{"baninfo",     G_nm_baninfo,            'B', 0, "show an NQ ban's details", "[ban#]"},
-	{"levlist",     G_nm_levlist,            's', 0, "list NQ shrubbot levels", ""},
-	{"levinfo",     G_nm_levinfo,            's', 0, "show an NQ level's name and flags", "[level]"},
-	{"userinfo",    G_nm_userinfo,           'e', 0, "show information about a connected player", "[name|slot#]"},
-	{"userlist",    G_nm_userlist,           's', 0, "list visible NQ admin records", "(-name name) (-level level)"},
+	{"levlist",     G_nm_levlist,            's', 0, "list unified/legacy admin levels", ""},
+	{"levinfo",     G_nm_levinfo,            's', 0, "show a level's name and flags", "[level]"},
+	{"userinfo",    G_nm_userinfo,           'e', 0, "show a player profile (SQLite) or connected player", "[name|slot#|#record|GUID]"},
+	{"userlist",    G_nm_userlist,           's', 0, "list visible SQLite profiles (legacy: admin records)", "(page|-name text; legacy: -level N)"},
 	{"page",        G_nm_page,               'h', 0, "view a page from the latest long report", "(number)"},
-	{"seen",        G_nm_seen,               'i', 0, "find a visible admin online or recently disconnected", "[name]"},
+	{"seen",        G_nm_seen,               'i', 0, "search stored profiles (legacy: recent admins)", "[name]"},
+	{"useredit", G_DB_Command, 's', 0, "edit unified profile level/note (flags console-only)", "[target] [-level|-note|-flags] [value]"},
+	{"userdelete", G_DB_Command, 's', 0, "delete an offline profile (not sanctions or credentials)", "[target]"},
+	{"userhistory", G_DB_Command, 'e', 0, "show private persistent profile history", "[target]"},
+	{"levadd", G_DB_Command, 's', 0, "console-only: add an admin level", "[level] [name] [flags]"},
+	{"levedit", G_DB_Command, 's', 0, "console-only: edit an admin level", "[level] [-name|-flags] [value]"},
+	{"levdelete", G_DB_Command, 's', 0, "console-only: delete an unused admin level", "[level]"},
 	{"",			NULL,					'\0', 0}
 };
 
@@ -256,12 +262,8 @@ qboolean NM_FineGrainedAllowed(gentity_t *ent, char flag) {
 	}
 	return qtrue; /* not set: allow */
 }
-qboolean G_shrubbot_permission(gentity_t *ent, char flag) {
+qboolean G_shrubbot_stored_permission(const char *guid, char flag) {
 	int i, l = 0, decision;
-	const char *guid;
-	if (!ent) return qtrue; /* console always wins */
-	guid = level.clients[ent - g_entities].pers.cl_guid;
-	if (!G_OZ_AdminTrusted(ent)) guid = "";
 	if (G_shrubbot_usable_guid(guid)) {
 		for (i = 0; g_shrubbot_admins[i]; ++i) {
 			if (Q_stricmp(guid, g_shrubbot_admins[i]->guid)) continue;
@@ -276,6 +278,12 @@ qboolean G_shrubbot_permission(gentity_t *ent, char flag) {
 		if (decision >= 0) return decision ? qtrue : qfalse;
 	}
 	return qfalse;
+}
+
+qboolean G_shrubbot_permission(gentity_t *ent, char flag) {
+	if (!ent) return qtrue; /* console always wins */
+	const char *guid = G_OZ_AdminTrusted(ent) ? level.clients[ent-g_entities].pers.cl_guid : "";
+	return G_shrubbot_stored_permission(guid, flag);
 }
 
 qboolean _shrubbot_admin_higher(gentity_t *admin, gentity_t *victim) {
@@ -375,6 +383,7 @@ void G_shrubbot_writeconfig_float(float v, fileHandle_t f)
 // Note: since 1.3.0 levels are not permitted if a user has 'NO_GUID'
 // TODO: don't write unknown guid entries !
 extern "C" void _shrubbot_writeconfig() {
+	if (G_DB_Enabled()) { G_DB_Save(); return; }
 	fileHandle_t f;
 	int len, i, j;
 	time_t t;
@@ -956,6 +965,8 @@ char *G_shrubbot_mute_name(char const *ip, char const *guid) {
 }
 
 qboolean G_shrubbot_native_cmd_check( gentity_t *ent, char *cmd, int skip ) {
+	if (G_DB_Reserved(cmd)) return G_DB_Command(ent, skip);
+	if (G_DB_Enabled() && !G_DB_Healthy()) return qfalse;
 	int i;
 	// commands that are native shrub-cmds..
 	// Note: These commands are -NOT- the [command] secions in the shrub config file..
@@ -970,7 +981,8 @@ qboolean G_shrubbot_native_cmd_check( gentity_t *ent, char *cmd, int skip ) {
 			return qfalse;
 		}
 		if(G_shrubbot_permission(ent, g_shrubbot_cmds[i].flag)) {
-			g_shrubbot_cmds[i].handler(ent, skip);
+			qboolean success = g_shrubbot_cmds[i].handler(ent, skip);
+			if (success) G_DB_AdminEvent(ent, cmd);
 			/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): reports have a dedicated private
 			 * log; do not copy their text into the general admin log. */
 			if (Q_stricmp(cmd, "report")) _shrubbot_log(ent, cmd, skip);
@@ -1107,7 +1119,7 @@ qboolean G_shrubbot_cmd_check(gentity_t *ent) {
 	char *cmd;
 	int skip = 0;
 
-	if(g_shrubbot.string[0] == '\0') {
+	if(!G_DB_Enabled() && g_shrubbot.string[0] == '\0') {
 		return qfalse;
 	}
 
@@ -1135,6 +1147,8 @@ qboolean G_shrubbot_cmd_check(gentity_t *ent) {
 		return qfalse;
 	}
 
+	if (G_DB_Reserved(cmd)) return G_DB_Command(ent, skip);
+	if (G_DB_Enabled() && !G_DB_Healthy()) return qfalse;
 	// Custom shrub commands that people can create. These are the [command] sections in the shrub config file.
 	for(i=0; g_shrubbot_commands[i]; i++) {
 		if(Q_stricmp(cmd, g_shrubbot_commands[i]->command)) {
@@ -1221,7 +1235,30 @@ static qboolean NM_ReadCommandLevels(char **cnf, g_shrubbot_command_t *command) 
 	return qtrue;
 }
 
+void G_shrubbot_restore_mutes(void) {
+	/* Restore only active GUID-matched mutes to connected clients. A
+	 * successful reload that removed a purely shrub-owned mute clears it;
+	 * other or combined mute sources are not cleared by this path. */
+	time_t now = time(NULL);
+	if (now != (time_t)-1) {
+		for (int i = 0; i < level.maxclients && i < MAX_CLIENTS; ++i) {
+			gentity_t *player = &g_entities[i];
+			if (!player->client || player->client->pers.connected != CON_CONNECTED) continue;
+			if (!NM_RestoreMuteAt(player, now) && player->client->sess.muted &&
+			    player->client->sess.muted_by == MUTED_BY_SHRUB) {
+				player->client->sess.muted = qfalse;
+				player->client->sess.auto_mute_time = -1;
+				player->client->sess.muted_by = UNMUTED;
+				ClientConfigStringChanged(player);
+			}
+		}
+	} else {
+		G_Printf("readconfig: clock unavailable; client mute states retained\n");
+	}
+}
+
 qboolean G_shrubbot_readconfig(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled() && !G_DB_Importing()) return G_DB_Load();
 	g_shrubbot_level_t		*L = NULL;
 	g_shrubbot_admin_t		*a = NULL;
 	g_shrubbot_ban_t		*b = NULL;
@@ -1508,25 +1545,7 @@ qboolean G_shrubbot_readconfig(gentity_t *ent, int skiparg) {
 	free(config); /* ownership of its records has moved to the live lists */
 	free(cnf2);
 
-	/* Restore only active GUID-matched mutes to connected clients. A
-	 * successful reload that removed a purely shrub-owned mute clears it;
-	 * other or combined mute sources are not cleared by this path. */
-	now = time(NULL);
-	if (now != (time_t)-1) {
-		for (i = 0; i < level.maxclients && i < MAX_CLIENTS; ++i) {
-			gentity_t *player = &g_entities[i];
-			if (!player->client || player->client->pers.connected != CON_CONNECTED) continue;
-			if (!NM_RestoreMuteAt(player, now) && player->client->sess.muted &&
-			    player->client->sess.muted_by == MUTED_BY_SHRUB) {
-				player->client->sess.muted = qfalse;
-				player->client->sess.auto_mute_time = -1;
-				player->client->sess.muted_by = UNMUTED;
-				ClientConfigStringChanged(player);
-			}
-		}
-	} else {
-		G_Printf("readconfig: clock unavailable; client mute states retained\n");
-	}
+	G_shrubbot_restore_mutes();
 	SP(va("readconfig: loaded %d levels, %d admins, %d bans, %d mutes, %d commands\n", lc, ac, bc, mc, cc));
 	return qtrue;
 

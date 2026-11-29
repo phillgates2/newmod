@@ -117,3 +117,25 @@ int OZ_DeleteKey(const char *name) {
   return unlink(path)==0;
 #endif
 }
+
+int OZ_PrivateDataFile(const char *name,char *out,size_t size,int exclusive) {
+  char dir[2048];
+  if(!valid_name(name)||!directory(dir,sizeof(dir),1))return 0;
+  int n=snprintf(out,size,"%s/%s.sqlite3",dir,name);
+  if(n<0||(size_t)n>=size)return 0;
+#ifdef _WIN32
+  HANDLE f=CreateFileA(out,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,
+                      exclusive?CREATE_NEW:OPEN_ALWAYS,FILE_FLAG_OPEN_REPARSE_POINT,NULL);
+  if(f==INVALID_HANDLE_VALUE)return 0;
+  BY_HANDLE_FILE_INFORMATION info;
+  int ok=GetFileInformationByHandle(f,&info)&&!(info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))&&info.nNumberOfLinks==1;
+  CloseHandle(f);return ok;
+#else
+  int flags=O_RDWR|O_CREAT|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK;
+  if(exclusive)flags|=O_EXCL;
+  int f=open(out,flags,0600);if(f<0)return 0;
+  struct stat st;
+  int ok=fstat(f,&st)==0&&S_ISREG(st.st_mode)&&st.st_uid==geteuid()&&!(st.st_mode&077)&&st.st_nlink==1;
+  close(f);return ok;
+#endif
+}

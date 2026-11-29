@@ -140,6 +140,7 @@ qboolean G_nm_warn(gentity_t *ent, int skiparg) {
 	if (slot < 0) return qfalse;
 	victim = &g_entities[slot];
 	state = &nmWarnings[slot];
+	G_DB_Warning(ent, slot, reason);
 	if (state->count < NM_WARNING_LIMIT) {
 		Q_strncpyz(state->reason[state->count++], reason, NM_WARNING_REASON_SIZE);
 	} else {
@@ -684,7 +685,7 @@ qboolean G_nm_status(gentity_t *ent, int skiparg) {
 	      level.maxclients, entities, ENTITYNUM_MAX_NORMAL - MAX_CLIENTS));
 	SP(va("^dstatus: ^9configstrings %d/%d, estimated gamestate %d/%d bytes\n",
 	      active, MAX_CONFIGSTRINGS, strings, MAX_GAMESTATE_CHARS));
-	if (argc == 2) SP("^dstatus: ^9Jaymod database statistics are not available\n");
+	if (argc == 2) SP("^dstatus: ^9Unified SQLite: use dbstatus in the trusted console for database statistics\n");
 	return qtrue;
 }
 
@@ -1053,6 +1054,7 @@ static qboolean NM_SeenOnline(const char *guid) {
 }
 
 qboolean G_nm_seen(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled()) return G_DB_Command(ent, skiparg);
 	char input[MAX_STRING_CHARS], needle[MAX_NAME_LENGTH], normalized[MAX_NAME_LENGTH], safe[MAX_NAME_LENGTH];
 	int i, matches = 0, actorLevel = ent ? G_shrubbot_level(ent) : INT_MAX;
 	time_t now = time(NULL);
@@ -1300,6 +1302,7 @@ usage:
 }
 
 qboolean G_nm_levlist(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled()) return G_DB_Command(ent, skiparg);
 	nm_report_query_t query;
 	char option[32], name[MAX_STRING_CHARS];
 	int argc = Q_SayArgc() - skiparg;
@@ -1321,6 +1324,7 @@ usage:
 /* NQ records contain admin assignments, not Jaymod's complete user history.
  * Limit the supported filters to fields NQ actually stores. */
 qboolean G_nm_userlist(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled()) return G_DB_Command(ent, skiparg);
 	nm_report_query_t query;
 	char option[32], value[MAX_STRING_CHARS];
 	int argc = Q_SayArgc() - skiparg, i;
@@ -1348,6 +1352,7 @@ usage:
 }
 
 qboolean G_nm_levinfo(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled()) return G_DB_Command(ent, skiparg);
 	char arg[32], name[MAX_NAME_LENGTH], flags[MAX_SHRUBBOT_FLAGS];
 	int i, number;
 	if (Q_SayArgc() != 2 + skiparg) goto usage;
@@ -1373,6 +1378,7 @@ usage:
  * Jaymod's offline user database. Do not expose identifiers to callers
  * who lack NQ's finger flag, and never mutate the cached IP string. */
 qboolean G_nm_userinfo(gentity_t *ent, int skiparg) {
+	if (G_DB_Enabled()) return G_DB_Command(ent, skiparg);
 	/* NewMod, Arena.ai: check fine-grained userinfo permission first */
 	if (ent && !NM_FineGrainedAllowed(ent, SBF_CAN_VIEW_USERINFO)) {
 		SP("^duserinfo: ^9you do not have permission to view user info\n");
