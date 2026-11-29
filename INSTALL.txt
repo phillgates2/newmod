@@ -1,0 +1,92 @@
+OVERZEALOUS — INSTALLATION (ALL SUPPORTED PLATFORMS)
+===================================================
+
+Experimental ET: Legacy mod. Read README.md, LEGAL and the retained licenses
+before deployment/distribution. Engine executables, a separate Omni-Bot library
+and complete ET/map/media files are not included. Obtain required media and
+permissions separately. Windows/macOS are cross-built, not runtime-certified.
+
+PACKAGE CONTENTS
+----------------
+overzealous-all.pk3 is a ZIP-format archive containing:
+  * Mod assets and all 15 deployable native modules listed below.
+  * README.md, this INSTALL.txt, security setup and license/provenance notices.
+  * SHA256SUMS, covering every other file inside the PK3.
+
+Platform / engine architecture   Server module          Client / UI modules
+Linux 32-bit (i386)              qagame.mp.i386.so       cgame.mp.i386.so, ui.mp.i386.so
+Linux 64-bit (x86_64)            qagame.mp.x86_64.so     cgame.mp.x86_64.so, ui.mp.x86_64.so
+Windows 32-bit (x86)             qagame_mp_x86.dll       cgame_mp_x86.dll, ui_mp_x86.dll
+Windows 64-bit (x64)             qagame_mp_x64.dll       cgame_mp_x64.dll, ui_mp_x64.dll
+macOS Intel / Apple Silicon     qagame_mac              cgame_mac, ui_mac
+
+All three macOS modules are universal x86_64 + arm64 binaries. The archive
+contains release modules, not compiler object files, temporary builds or
+additional thin macOS copies. Client ELF debug information may be stripped;
+server files match the loose copies in deployment bundles byte-for-byte.
+
+INSTALL FROM THE PK3
+--------------------
+1. Stop the game/server. Back up its existing mod files, config and private
+   credentials. Do not delete map/media PK3s or unrelated mods.
+2. Create a mod directory such as ozmod under the engine's fs_homepath or
+   fs_basepath. Do not install as etmain. Copy overzealous-all.pk3 into ozmod.
+   Remove older OVERZEALOUS PK3s from active search paths to avoid stale code.
+3. SERVER / LISTEN SERVER: use a ZIP utility to extract the matching qagame
+   file from INSIDE the PK3 to the SAME ozmod directory, beside the PK3.
+   Overwrite the old server module while the server is stopped. Pick the
+   architecture of the ENGINE, not just the OS. LinuxGSM commonly uses i386.
+
+   Example Linux 32-bit server (from inside ozmod):
+     unzip -o overzealous-all.pk3 qagame.mp.i386.so
+
+   Expected layout for that example:
+     ozmod/overzealous-all.pk3
+     ozmod/qagame.mp.i386.so
+
+   Windows: open the PK3 as a ZIP in 7-Zip or another ZIP utility and extract
+   qagame_mp_x86.dll or qagame_mp_x64.dll. macOS: extract qagame_mac.
+
+   IMPORTANT: dedicated/listen servers DO NOT load qagame directly from a PK3.
+   Including it in the archive makes distribution self-contained, not server
+   loading automatic. A PK3-only server install will still fail to load.
+   Remote clients normally use their cgame/ui from the PK3 without manually
+   extracting the server module. Ensure the engine can read installed files.
+4. Launch a compatible engine with +set fs_game ozmod (plus your existing
+   map, network and server settings). Inspect the startup log and test with a
+   matching client. Existing NQ/Jaymod/Oz client binaries are not substitutes.
+5. IMPORTANT: g_requireAdminAuth defaults to 1. Independently verify admins
+   and provision their private credentials before relying on in-game access.
+   Read docs/security-identity.md inside the PK3 or source repository. Never
+   put credential .key files in ozmod, a PK3, Git or a game download folder.
+   Fingerprinting requires explicit consent; declining permits play. Timing
+   detection is observe-only and never automatically kicks/bans players.
+6. Verify extracted files against the PK3's SHA256SUMS. For example, extract
+   the PK3 to an empty temporary folder and run sha256sum -c SHA256SUMS there
+   (or use an equivalent SHA-256 verification tool). Never extract all assets
+   over a live server just to verify them. Retain credentials outside the
+   downloadable/searchable game filesystem.
+
+INSTALL FROM THE ALL-OS ZIP / LINUX SERVER TARBALL
+------------------------------------------------
+The all-OS ZIP already has all five qagame modules LOOSE in ozmod alongside
+the PK3. Copy the ozmod directory into the game home/base directory, retain the
+qagame matching your engine and follow the checks/admin setup above. The ZIP
+has its own root SHA256SUMS, distinct from the manifest inside the PK3.
+
+The Linux server tarball has the PK3 and both loose Linux server modules.
+Extract it into your existing ozmod directory while the server is stopped.
+The other server modules remain available inside the all-platform PK3.
+
+BUILD FROM SOURCE
+-----------------
+  make -j8 pk3-all       All platforms, 15 modules + docs inside one PK3;
+                        also stages loose server modules in build/overzealous.
+  make -j8 all-dist      Same PK3 plus loose servers/docs in one deployment ZIP.
+  make -j8 server-dist   Same PK3 plus loose Linux servers in a .tar.gz.
+  make -j8 pk3           Current target only: its 3 modules + docs inside a PK3.
+  make -j8 test          Native regression tests (not live multiplayer testing).
+
+Required live multiplayer, platform runtime and independent security review
+remain outstanding. Fingerprints are spoofable, shared credentials can be
+stolen, and challenge-response is not TLS or protection from active relay.

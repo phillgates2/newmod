@@ -3,6 +3,7 @@
 These tests load the built libraries in fake engine/display harnesses. They
 exercise selected behavior, not a complete ET: Legacy multiplayer session.
 """
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -176,9 +177,22 @@ class NativeRegressionTests(unittest.TestCase):
                     "cgame_mp_x64.dll", "ui_mp_x64.dll",
                     "cgame_mp_x86.dll", "ui_mp_x86.dll",
                     "cgame_mac", "ui_mac", "gameinfo.txt",
+                    "qagame.mp.x86_64.so", "qagame.mp.i386.so",
+                    "qagame_mp_x64.dll", "qagame_mp_x86.dll", "qagame_mac",
+                    "README.md", "INSTALL.txt", "SHA256SUMS",
                 ):
                     self.assertIn(req, names)
-                self.assertFalse([n for n in names if "qagame" in n])
+                self.assertIsNone(zf.testzip())
+                self.assertEqual(len(zf.namelist()), len(names))
+                self.assertFalse([n for n in names if n.lower().endswith(".key")])
+                for document in ("README.md", "INSTALL.txt"):
+                    self.assertEqual(zf.read(document), (ROOT / document).read_bytes())
+                manifest = zf.read("SHA256SUMS").decode().splitlines()
+                self.assertEqual({line.split("  ", 1)[1] for line in manifest}, names - {"SHA256SUMS"})
+                self.assertEqual(len(manifest), len(names) - 1)
+                for line in manifest:
+                    digest, name = line.split("  ", 1)
+                    self.assertEqual(hashlib.sha256(zf.read(name)).hexdigest(), digest, name)
 
     @unittest.skipUnless(platform.machine() == "x86_64" and ARCH == "x86_64", "x86_64 ET: Legacy 2.86.2 ABI baseline")
     def test_selected_etlegacy_abi_values_and_layouts(self):
