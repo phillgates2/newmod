@@ -411,19 +411,15 @@ test-matrix:
 	done; done
 	@$(MAKE) --no-print-directory all WITH_LUA="$(WITH_LUA)" WITH_OMNIBOT="$(WITH_OMNIBOT)" WITH_AUTO_GUID="$(WITH_AUTO_GUID)" ARCH="$(ARCH)"
 
-# Pack pak/ contents and built client modules (cgame + ui) into a single-target
-# pk3 archive (zip format). Dedicated and listen servers never extract qagame
-# from a pk3 (ET/ET: Legacy require qagame loose in <fs_game>/), so omitting
-# qagame keeps client downloads lean.
+# Include every deployable module for the target, documentation and checksums.
+# qagame is included for distribution but still requires manual extraction
+# (or the deployment bundle's loose copy) before a server can load it.
 PK3 := build/overzealous-$(PLATFORM)-$(ARCH).pk3
 pk3: all
-	$(PYTHON) tools/package_pk3.py $(PK3) pak $(VARIANT_DIR)/$(CGAME_MOD_NAME) $(VARIANT_DIR)/$(UI_MOD_NAME)
+	$(PYTHON) tools/package_pk3.py --documents . $(PK3) pak $(VARIANT_DIR)/$(GAME_MOD_NAME) $(VARIANT_DIR)/$(CGAME_MOD_NAME) $(VARIANT_DIR)/$(UI_MOD_NAME)
 
-# Build ALL supported platforms and architectures (Linux x86_64 + i386,
-# Windows x64 + x86, macOS universal x86_64 + arm64) into one universal client
-# pk3, and stage loose server qagame binaries alongside it in build/overzealous/
-# because dedicated servers (etlded) load qagame directly from the mod folder
-# on disk rather than extracting it from a pk3.
+# Build all supported targets into one PK3 (15 modules, including universal
+# macOS binaries). Stage loose server copies for direct server installation.
 VARIANT_SUFFIX := lua$(WITH_LUA)-bot$(WITH_OMNIBOT)-uid$(WITH_AUTO_GUID)
 PK3_ALL := build/overzealous-all.pk3
 pk3-all:
@@ -433,12 +429,17 @@ pk3-all:
 	$(MAKE) --no-print-directory all PLATFORM=windows ARCH=x86_64
 	$(MAKE) --no-print-directory all PLATFORM=windows ARCH=i386
 	$(MAKE) --no-print-directory all PLATFORM=macos ARCH=universal
-	$(PYTHON) tools/package_pk3.py $(PK3_ALL) pak \
+	$(PYTHON) tools/package_pk3.py --documents . $(PK3_ALL) pak \
 		build/variant-linux-x86_64-$(VARIANT_SUFFIX)/cgame.mp.x86_64.so build/variant-linux-x86_64-$(VARIANT_SUFFIX)/ui.mp.x86_64.so \
 		build/variant-linux-i386-$(VARIANT_SUFFIX)/cgame.mp.i386.so build/variant-linux-i386-$(VARIANT_SUFFIX)/ui.mp.i386.so \
 		build/variant-windows-x86_64-$(VARIANT_SUFFIX)/cgame_mp_x64.dll build/variant-windows-x86_64-$(VARIANT_SUFFIX)/ui_mp_x64.dll \
 		build/variant-windows-i386-$(VARIANT_SUFFIX)/cgame_mp_x86.dll build/variant-windows-i386-$(VARIANT_SUFFIX)/ui_mp_x86.dll \
-		build/variant-macos-universal-$(VARIANT_SUFFIX)/cgame_mac build/variant-macos-universal-$(VARIANT_SUFFIX)/ui_mac
+		build/variant-macos-universal-$(VARIANT_SUFFIX)/cgame_mac build/variant-macos-universal-$(VARIANT_SUFFIX)/ui_mac \
+		build/variant-linux-x86_64-$(VARIANT_SUFFIX)/qagame.mp.x86_64.so \
+		build/variant-linux-i386-$(VARIANT_SUFFIX)/qagame.mp.i386.so \
+		build/variant-windows-x86_64-$(VARIANT_SUFFIX)/qagame_mp_x64.dll \
+		build/variant-windows-i386-$(VARIANT_SUFFIX)/qagame_mp_x86.dll \
+		build/variant-macos-universal-$(VARIANT_SUFFIX)/qagame_mac
 	@cp -f build/variant-linux-x86_64-$(VARIANT_SUFFIX)/*.so $(MODDIR)/
 	@cp -f build/variant-linux-i386-$(VARIANT_SUFFIX)/*.so $(MODDIR)/
 	@cp -f build/variant-windows-x86_64-$(VARIANT_SUFFIX)/*.dll $(MODDIR)/

@@ -196,7 +196,9 @@ harness, and native qagame fake-engine checks for spoofed GUID denial,
 cross-slot rejection, proof replay/expiry/single-use, revocation, independent
 fingerprints, normal command timing and observe-only anomaly evidence.
 
-Completed validation for this revision:
+Historical validation of the security implementation (before the later
+all-module PK3 repack; packaging test counts and archive inventories have since
+expanded):
 
 * Eight Linux x86-64 Lua/Omni-Bot/AUTO_GUID configurations: **248 passed,
   8 expected skips** across 256 test executions. Default: 31 passed, 1 skip.
@@ -211,7 +213,8 @@ Completed validation for this revision:
   needs GLIBC 2.16, cgame 2.7, UI 2.3. Cross-build success is not native runtime
   validation.
 
-Current artifact SHA-256:
+Historical pre-all-module artifact SHA-256 (not the current download; use the
+`SHA256SUMS` supplied with each newly generated archive):
 
 ```text
 56e7b52678689036ba4e191199e8b71cfb8953e65dcc26a94006ae60c9d3c044  overzealous-server-linux.tar.gz

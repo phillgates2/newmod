@@ -33,6 +33,8 @@ class ReleasePackagingTests(unittest.TestCase):
         packer.package(self.output, self.staged, ROOT)
         with zipfile.ZipFile(self.output) as z:
             self.assertIsNone(z.testzip())
+            self.assertEqual(z.read("INSTALL.txt"), (ROOT / "INSTALL.txt").read_bytes())
+            self.assertEqual(z.read("README.md"), (ROOT / "README.md").read_bytes())
             self.assertEqual(set(z.namelist()), {
                 "INSTALL.txt", "SHA256SUMS", *packer.DOCUMENTS,
                 "ozmod/overzealous-all.pk3", *(f"ozmod/{n}" for n in packer.SERVERS),

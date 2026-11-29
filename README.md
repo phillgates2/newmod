@@ -104,14 +104,22 @@ make -j8 PLATFORM=linux ARCH=i386        # 32-bit Linux server/client (.mp.i386.
 make -j8 PLATFORM=windows ARCH=x86_64    # 64-bit Windows (_mp_x64.dll)
 make -j8 PLATFORM=windows ARCH=i386      # 32-bit Windows (_mp_x86.dll)
 make -j8 PLATFORM=macos ARCH=universal   # Universal macOS x86_64+arm64 (_mac)
-make -j8 pk3-all                         # Universal client pk3 + loose server VMs
+make -j8 pk3-all                         # All 15 modules + docs in PK3; loose servers too
 make -j8 server-dist                     # build/overzealous-server-linux.tar.gz
 ```
 
-`make pk3-all` builds all five targets, packs all 10 client binaries (`cgame*`
-and `ui*` for Linux x86_64/i386, Windows x64/x86, and macOS universal) plus
-`pak/` assets into `build/overzealous-all.pk3`, and stages all loose `qagame*`
-server modules into `build/overzealous/`. `make server-dist` bundles
+`make pk3-all` builds all five deployment targets and packs **all 15 native
+modules** (`qagame*`, `cgame*`, and `ui*`) for Linux x86_64/i386, Windows
+x64/x86, and universal macOS into `build/overzealous-all.pk3`. The PK3 also
+contains `pak/` assets, `README.md`, [INSTALL.txt](INSTALL.txt), security setup,
+license/provenance notices, and a `SHA256SUMS` manifest. The three macOS modules
+each contain Intel and Apple Silicon slices; temporary object files and
+redundant thin builds are not release modules. `make pk3` includes the current
+target's three modules and the same documentation/checksum manifest.
+
+Server binaries inside the PK3 are distribution copies: **extract the matching
+`qagame*` beside the PK3 before starting a server**. The build also stages all
+five loose server modules in `build/overzealous/`. `make server-dist` bundles
 `overzealous-all.pk3`, `qagame.mp.i386.so`, and `qagame.mp.x86_64.so` into
 `build/overzealous-server-linux.tar.gz`.
 
@@ -166,8 +174,9 @@ media. Use `--show-log` to inspect output and `--port` to select a port.
 
 Run `make -j8 all-dist` to compile all supported platforms and create
 `build/overzealous-all-os.zip`. It contains `ozmod/overzealous-all.pk3` with
-all ten client modules, five loose server modules (Linux 32/64-bit, Windows
-32/64-bit, and universal macOS Intel/Apple Silicon), installation instructions,
+all 15 compiled server/client/UI modules and embedded documentation/checksums,
+plus five loose server modules (Linux 32/64-bit, Windows 32/64-bit, and
+universal macOS Intel/Apple Silicon), installation instructions,
 security setup, license/provenance notices, and per-file SHA-256 checksums.
 Engine executables and complete game/map media are not included. Read
 `INSTALL.txt` and provision admin credentials before deployment.
@@ -178,7 +187,8 @@ For dedicated-server deployment (including LinuxGSM `etserver`, which runs the
 32-bit `linux-i386` `etlded` binary by default, as well as 64-bit `etlded`),
 note two ET / ET: Legacy engine rules:
 
-1. **Dedicated servers never extract `qagame` from `.pk3` archives.** `etlded`
+1. **Dedicated servers never automatically extract `qagame` from `.pk3`
+   archives.** Although the PK3 now includes every server module, `etlded`
    loads `qagame` directly from the mod directory on disk (`<fs_homepath>/<fs_game>/`
    or `<fs_basepath>/<fs_game>/`). Placing only `.pk3` files in the mod folder
    causes `Sys_LoadDll(.../qagame.mp.i386.so)... failed: cannot open shared object file`.
@@ -190,8 +200,28 @@ note two ET / ET: Legacy engine rules:
    (Intel/Apple Silicon) extract their matching `cgame`/`ui` modules from
    `overzealous-all.pk3`.
 
-Example Linux dedicated-server deployment into a mod folder (such as
-`overzealous` or `ozmod`; `etmain` is rejected):
+### Installing directly from the PK3
+
+Copy `overzealous-all.pk3` into your `ozmod` directory. With the server stopped,
+extract **only the matching server module** from the archive into that same
+directory. For example, from inside `ozmod` on a Linux 32-bit server:
+
+```sh
+unzip -o overzealous-all.pk3 qagame.mp.i386.so
+# Use qagame.mp.x86_64.so for a 64-bit Linux engine instead.
+```
+
+Windows server engines use `qagame_mp_x86.dll` or `qagame_mp_x64.dll`; macOS
+uses `qagame_mac`. A ZIP utility can open `.pk3` files directly. Remote clients
+normally do not need to extract server modules. Follow [INSTALL.txt](INSTALL.txt)
+for the full platform table, checksum verification and required admin setup.
+All 15 modules are also inside the PK3 when using the deployment bundles; the
+bundles simply save server operators this manual extraction step.
+
+### Installing the Linux server tarball
+
+Example deployment into a mod folder (such as `overzealous` or `ozmod`;
+`etmain` is rejected):
 
 ```sh
 tar -xzf build/overzealous-server-linux.tar.gz -C /path/to/server/ozmod/

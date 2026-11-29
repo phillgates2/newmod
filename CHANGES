@@ -3,6 +3,15 @@ NewMod change log
 
 2026-11-28 — Arena.ai Agent Mode
 --------------------------------
+All compiled modules and installation documentation inside the PK3
+* Package all 15 deployable server/client/UI modules in pk3-all, with the
+  current target's three modules in pk3. Retain loose server copies because
+  engines cannot load qagame directly from a PK3; document manual extraction.
+* Track INSTALL.txt in the repository and use it unchanged in both PK3 and
+  deployment ZIP. Embed README, security/license notices and per-file SHA-256
+  checksums in PK3s. Reject credential files and case-insensitive collisions;
+  keep server copies byte-identical and preserve checked atomic replacement.
+
 Single all-OS deployment archive
 * Add make all-dist: compile every supported target and atomically package
   one ZIP with the universal client PK3 and all five loose server modules.
