@@ -436,6 +436,8 @@ vmCvar_t nq_security; // controls different security related settings
 
 cvarTable_t		gameCvarTable[] =
 {
+	{ NULL, "g_requireAdminAuth", "1", CVAR_ARCHIVE },
+	{ NULL, "g_ozObserve", "1", CVAR_ARCHIVE },
 	//--- don't override the cheat state set by the system
 	{ &g_cheats,							"sv_cheats",							"",										0,															qfalse },
 
@@ -1438,7 +1440,7 @@ void G_CheckForCursorHints( gentity_t *ent ) {
 									}
 
 									if( !canPickup ) {
-										canPickup = G_CanPickupWeapon( (weapon_t)it->giTag, ent );
+										canPickup = G_CanPickupWeapon( it->giTag, ent );
 									}
 
 									if( canPickup ) {
@@ -2132,7 +2134,7 @@ qboolean G_ReadWeaponRestrictions(void) {
 		// read the file into memory..
 		len = trap_FS_FOpenFile("nq_weapons.cfg", &f, FS_READ);
 		if(len < 0)	{
-			G_Printf(va("^3Warning: could not open weapon restrictions config files \"nq_weapons.cfg\" or \"nq_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
+			G_Printf("%s", va("^3Warning: could not open weapon restrictions config files \"nq_weapons.cfg\" or \"nq_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
 			return qfalse;
 		}
 		else {
@@ -2140,7 +2142,7 @@ qboolean G_ReadWeaponRestrictions(void) {
 		}
 	}
 	else {
-		G_Printf(va("Reading restrictions from file \"nq_weapons_%s.cfg\"\n", mapname));
+		G_Printf("%s", va("Reading restrictions from file \"nq_weapons_%s.cfg\"\n", mapname));
 	}
 
 	cfg = (char*)malloc(len+1);
@@ -2895,7 +2897,7 @@ extern "C" void ServerCheck( void ) {
 		trap_Cvar_VariableStringBuffer( level.config.setl[i].name, versionStr, sizeof(versionStr) );
 
 		if ( Q_stricmp( versionStr, level.config.setl[i].value ) != 0) {
-			G_Printf(va("^1Warning: Server admin changed locked cvar, reload config! ('%s' should be %s not %s)\n", level.config.setl[i].name, level.config.setl[i].value, versionStr) );
+			G_Printf("%s", va("^1Warning: Server admin changed locked cvar, reload config! ('%s' should be %s not %s)\n", level.config.setl[i].name, level.config.setl[i].value, versionStr) );
 			msgWhine = qtrue;
 		}
 	}
@@ -2984,6 +2986,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	char	cs[MAX_INFO_STRING];
 	char	mapConfig[MAX_STRING_CHARS];
 
+	G_OZ_Reset(-1);
 	G_nm_clear_reports(-1); /* NewMod: clear client and console report queries on map init */
 	G_nm_clear_warnings(-1); /* NewMod: warning reasons do not survive map initialization */
 	G_shrubbot_clear_ban_pages(-1);
@@ -3250,7 +3253,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 			trap_Cvar_Update( &csMethod );
 			// IRATA: log file is not open here
 			// G_LogPrintf( va("csMethod changed to %i\n", csMethod.integer) );
-			G_Printf( va("csMethod changed to %i\n", csMethod.integer) );
+			G_Printf( "%s", va("csMethod changed to %i\n", csMethod.integer) );
 		}
 	}
 
@@ -3258,7 +3261,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	if ( g_ForceCvarFile.string[0] ) {
 		char str[MAX_STRING_CHARS];
 
-		G_Printf( va("Executing g_ForceCvarFile %s\n", g_ForceCvarFile.string) );
+		G_Printf( "%s", va("Executing g_ForceCvarFile %s\n", g_ForceCvarFile.string) );
 		Q_strncpyz(str, "exec /", sizeof(str));
 		Q_strcat(str, sizeof(str), g_ForceCvarFile.string);
 		Q_strcat(str, sizeof(str), "\n");
@@ -6778,7 +6781,7 @@ void Cmd_ClearFlag_f(void) {
 		// todo: if (this cvar is no bitflagged cvar) continue..
 		value = gameCvarTable[i].vmCvar->integer & ~value;	// note: don't do this when the cvar is a floatingpoint value.. results will be erratic.
 		trap_Cvar_Set( cvarName, va("%i",value) );
-		G_LogPrintf(va("^9clearFlag: ^7new value for %s = %i\n",cvarName,value));
+		G_LogPrintf("%s", va("^9clearFlag: ^7new value for %s = %i\n",cvarName,value));
 		return;
 	}
 	G_LogPrintf("^9clearFlag: ^7Cvar was not found. Nothing is cleared!\n");
@@ -6831,7 +6834,7 @@ void Cmd_SetFlag_f(void) {
 		// todo: if (this cvar is no bitflagged cvar) continue..
 		value |= gameCvarTable[i].vmCvar->integer;	// note: don't do this when the cvar is a floatingpoint value.. results will be erratic.
 		trap_Cvar_Set( cvarName, va("%i",value) );
-		G_LogPrintf(va("^9setFlag: ^7new value for %s = %i\n",cvarName,value));
+		G_LogPrintf("%s", va("^9setFlag: ^7new value for %s = %i\n",cvarName,value));
 		return;
 	}
 	G_LogPrintf("^9setFlag: ^7Cvar was not found. Nothing is set!\n");

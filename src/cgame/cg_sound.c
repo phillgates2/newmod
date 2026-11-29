@@ -384,7 +384,7 @@ static void CG_SoundLoadSoundFiles( void ) {
 	char soundFiles[MAX_SOUND_FILES][MAX_QPATH];
 	char *text;
 	char filename[MAX_QPATH];
-	fileHandle_t	f;
+	fileHandle_t	f = 0;
 	int numSounds;
 	int i, len;
 	char *token;
@@ -393,10 +393,12 @@ static void CG_SoundLoadSoundFiles( void ) {
 	Com_sprintf( filename, MAX_QPATH, "sound/scripts/filelist.txt" );
 	len = trap_FS_FOpenFile( filename, &f, FS_READ );
 	if ( len <= 0 ) {
+		if( f ) trap_FS_FCloseFile( f );
 		CG_Printf( S_COLOR_RED "WARNING: no sound files found (filelist.txt not found in sound/scripts)\n" );
 		return;
 	}
-	if ( len > sizeof(bigTextBuffer) ) {
+	if ( len >= sizeof(bigTextBuffer) ) {
+		trap_FS_FCloseFile( f );
 		CG_Error( S_COLOR_RED "%s is too big, make it smaller (max = %i bytes)\n", filename, sizeof(bigTextBuffer) );
 	}
 	// load the file into memory
@@ -411,9 +413,11 @@ static void CG_SoundLoadSoundFiles( void ) {
 		if (!token[0]) {
 			break;
 		}
-		Com_sprintf( soundFiles[numSounds++], MAX_QPATH, token );
-
-		// FIXME: sanity check MAX_SOUND_FILES limit
+		/* Reserve one slot for the automatically appended map sound file. */
+		if( numSounds >= MAX_SOUND_FILES - 1 ) {
+			CG_Error( "Too many sound files in filelist.txt (maximum %i)", MAX_SOUND_FILES - 1 );
+		}
+		Q_strncpyz( soundFiles[numSounds++], token, MAX_QPATH );
 	}
 
 	// add the map specific soundfile
@@ -430,11 +434,13 @@ static void CG_SoundLoadSoundFiles( void ) {
 		// CG_Printf( "... loading '%s'\n", filename );
 		len = trap_FS_FOpenFile( filename, &f, FS_READ );
 		if( len <= 0 ) {
+			if( f ) trap_FS_FCloseFile( f );
 			if( i != (numSounds - 1) )
 				CG_Error( S_COLOR_RED "Couldn't load %s", filename );
 			continue;
 		}
-		if( len > sizeof(bigTextBuffer) ) {
+		if( len >= sizeof(bigTextBuffer) ) {
+			trap_FS_FCloseFile( f );
 			CG_Error( S_COLOR_RED "%s is too big, make it smaller (max = %i bytes)\n", filename, sizeof(bigTextBuffer) );
 		}
 		memset( bigTextBuffer, 0, sizeof(bigTextBuffer) );

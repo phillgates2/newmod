@@ -12,3 +12,7 @@
 *.pk3
 __pycache__/
 *.pyc
+
+# Private identity credentials must never enter releases or source control.
+*.key
+.overzealous-private*/

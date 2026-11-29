@@ -3,6 +3,71 @@ NewMod change log
 
 2026-11-28 — Arena.ai Agent Mode
 --------------------------------
+Single all-OS deployment archive
+* Add make all-dist: compile every supported target and atomically package
+  one ZIP with the universal client PK3 and all five loose server modules.
+  Include install/security instructions, retained license texts and per-file
+  SHA-256 checksums. Explicit inputs exclude local credentials and stale files;
+  validate CRCs/inventory and preserve an existing archive on failure.
+
+Opt-in identity, shrubbot credentials, and observe-only detection
+(see docs/security-identity.md; this is experimental, not a security audit)
+* Require a private per-GUID HMAC-SHA-256 challenge/response before using
+  GUID-associated shrubbot privileges by default (g_requireAdminAuth=1).
+  Add trusted-console enrollment/revocation/status and explicit local ozauth.
+  Bind proofs to scope/GUID/fresh connection nonce; expire and consume them;
+  clear connection/map state; gate hierarchy, effective levels, custom
+  templates, per-record flags and admin displays. Leave existing referee,
+  RCON and trusted server-console/Lua authority separate.
+* Store random binary credentials outside downloadable engine VFS paths,
+  with exclusive enrollment, OS CSPRNGs, restricted POSIX files, scope/profile
+  separation and no raw secret command/log transport. Include SHA/HMAC,
+  key-store, consent and native authorization/replay regression tests.
+* Add explicitly opt-in, per-connection/map network-MAC fingerprinting for
+  Linux/Windows/macOS clients. Transmit only a keyed, server-scoped hash;
+  never treat it as authentication or a ban trigger. Declining allows play.
+* Add bounded server-side command timing/clock-budget evidence, an eight-entry
+  connection-local review ring and rate-limited authenticated-admin alerts
+  (g_ozObserve=1). Observe-only: no heuristic punishment. No claim of reliable
+  aimbot, wallhack, kernel/process or comprehensive speedhack detection.
+
+Bug sweep and checked repack (see docs/bug-sweep-2026-11-28.md)
+* Fix pointer-sized memset calls in animation command/model and XP-save
+  initialization; size the distant artillery sound array for all three sounds.
+* Bound campaign-save counts and reads, enforce the packed version, and hash
+  profiles consistently with legacy 32-bit saves. Reject truncated character
+  and animation-group files, brace-as-filename values and animation overflow;
+  clamp invalid character classes before indexing class arrays.
+* Terminate six animation condition lookup tables, limit condition counts,
+  remove a missing printf argument from animation EOF errors, and reject
+  negative accumulator indexes in preparsed and legacy map-script paths.
+* Treat preformatted/logged/translated text as data, not a second format
+  string, including client sound filenames and server connection UI text.
+  Bound sound file lists (reserving the map slot), reject full-buffer reads,
+  and close empty/oversized sound file handles.
+* Keep signed item/weapon-count/award sentinels out of unsigned enum
+  comparisons; reject invalid pickup/limbo weapon slots. Check the content
+  of empty tag/lightstyle arrays rather than their always-non-NULL address.
+* Enumerate relocated ELF objects with dl_iterate_phdr for Linux crash
+  diagnostics instead of dereferencing a fixed i386 executable address.
+* Fix the optional AUTO_GUID regression's C++ symbol lookups. Add malformed
+  asset/save/list/index and packaging failure regressions. All eight native
+  Lua/Omni-Bot/AUTO_GUID build/test combinations pass.
+* Pin Zig bootstrap to 0.17.1; stop universal assembly on any slice failure.
+  Package PK3s in unique staging directories, check CRC/inventory and replace
+  the previous archive only on success. Preserve the old server tarball until
+  a new tar completes. Rebuild all supported platform binaries and repack.
+
+Character-file startup compatibility
+* src/game/bg_character.c: consume the Jaymod-only undressedModel filename
+  in the shared game/cgame parser without replacing NQ's separate
+  undressedCorpseModel. The bundled class files contain both fields; rejecting
+  the former aborted G_RegisterPlayerClasses at map startup. This does not
+  implement Jaymod's live-player undressed-model feature.
+* tests/character_parser.c: exercise all ten packaged class files in both
+  native modules, preserve corpse settings, and check optional/mixed-case
+  compatibility fields, missing values and unknown-token rejection.
+
 Multi-architecture / cross-platform builds and dedicated-server compatibility
 * Makefile and tools/lipo_universal.py: support Linux x86_64 and i386
   (<mod>.mp.x86_64.so, <mod>.mp.i386.so), Windows x64 and x86 (<mod>_mp_x64.dll,

@@ -588,7 +588,7 @@ void G_DropDogTag( gentity_t *ent ) {
 	ent2 = LaunchDogTag( item, org, velocity, client->ps.clientNum );
 }
 
-qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent ) {
+qboolean G_CanPickupWeapon( int weapon, gentity_t* ent ) {
 	if ( weapon == WP_KNIFE || weapon == WP_KNIFE_KABAR ) {
 		return qtrue;
 	}
@@ -600,8 +600,12 @@ qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent ) {
 		return (jp_insanity.integer & JP_INSANITY_DOGTAGS)? qtrue : qfalse;
 	}
 
+	/* giTag also carries the signed ITEM_DOGTAGS sentinel. Only real,
+	 * bounded weapon slots may reach weapon restriction tables. */
+	if ( weapon < WP_NONE || weapon >= WP_NUM_WEAPONS ) return qfalse;
+
 	// tjw: check heavy weapon restrictions
-	if ( G_IsWeaponDisabled(ent, weapon, qfalse) )
+	if ( G_IsWeaponDisabled(ent, (weapon_t)weapon, qfalse) )
 		return qfalse;
 
 	switch (ent->client->sess.playerType) {
@@ -641,7 +645,7 @@ qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent ) {
 			return qfalse;
 	}
 
-	return BG_WeaponIsPrimaryForClassAndTeam( ent->client->sess.playerType, ent->client->sess.sessionTeam, weapon );
+	return BG_WeaponIsPrimaryForClassAndTeam( ent->client->sess.playerType, ent->client->sess.sessionTeam, (weapon_t)weapon );
 }
 
 
@@ -775,7 +779,7 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 
 
 		// See if we can pick it up
-		if( G_CanPickupWeapon( (weapon_t)ent->item->giTag, other )) {
+		if( G_CanPickupWeapon( ent->item->giTag, other )) {
 			qboolean soldier4			= (other->client->sess.playerType == PC_SOLDIER && other->client->sess.skillBits[SK_SOLDIER] & (1<<4));
 			qboolean soldier8			= (other->client->sess.playerType == PC_SOLDIER && other->client->sess.skillBits[SK_SOLDIER] & (1<<8));
 			weapon_t primaryWeapon		= G_GetPrimaryWeaponForClient( other->client );

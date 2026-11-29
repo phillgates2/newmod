@@ -23,6 +23,7 @@
 #define VM_END ((intptr_t)-1337)
 
 static void *module;
+static int require_admin_auth, oz_observe;
 static level_locals_t *lev;
 static gentity_t *ents;
 static gclient_t *clients;
@@ -124,6 +125,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     }
     case G_CVAR_VARIABLE_INTEGER_VALUE:
         CHECK(n == 1);
+        if (!strcmp((char *)args[0], "g_requireAdminAuth")) return require_admin_auth;
+        if (!strcmp((char *)args[0], "g_ozObserve")) return oz_observe;
         if (!strcmp((char *)args[0], "nq_War")) return war_mask;
         if (!strcmp((char *)args[0], "g_gravity")) return gravity_value;
         fprintf(stderr, "unexpected cvar read %s\n", (char *)args[0]); exit(1);
@@ -1566,6 +1569,18 @@ static void test_game_packet_envelope(void) {
 #endif
 }
 
+static void test_pickup_item_sentinel(void) {
+    qboolean (*pickup)(int, gentity_t *) = sym("G_CanPickupWeapon");
+    vmCvar_t *insanity = sym("jp_insanity");
+    int saved = insanity->integer;
+    insanity->integer = 0;
+    CHECK(!pickup(ITEM_DOGTAGS, NULL));
+    insanity->integer = JP_INSANITY_DOGTAGS;
+    CHECK(pickup(ITEM_DOGTAGS, NULL));
+    CHECK(!pickup(-2, NULL) && !pickup(WP_NUM_WEAPONS, NULL));
+    insanity->integer = saved;
+}
+
 static void test_xpsave_paths(void) {
     qboolean (*save)(gentity_t *) = sym("G_xpsave_add");
     qboolean (*load)(gentity_t *) = sym("G_xpsave_load");
@@ -2934,7 +2949,13 @@ static void test_server_check(void) {
     snprintf(fake_fs_game, sizeof(fake_fs_game), "%s", "newmod");
 }
 
+#include "game_security.inc"
+
 int main(int argc, char **argv) {
+    char home[] = "/tmp/oz-native-security-XXXXXX";
+    char cleanup[256];
+    CHECK(mkdtemp(home) && setenv("HOME", home, 1) == 0);
+    unsetenv("OZ_SECURITY_PROFILE");
     void (*entry)(intptr_t (*)(intptr_t, ...));
     CHECK(argc == 2);
     module = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
@@ -2950,7 +2971,7 @@ int main(int argc, char **argv) {
     check_command = sym("G_shrubbot_cmd_check"); say_command = sym("Cmd_Say_f");
     client_command = sym("ClientCommand"); find_clients = sym("ClientNumbersFromString");
     bit_set = sym("COM_BitSet"); bit_clear = sym("COM_BitClear"); bit_check = sym("COM_BitCheck");
-    if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); return 0; }
+    if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); rmdir(home); return 0; }
     test_server_check();
     test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_showbans_paging(); test_mute_commands();
     test_ban_creation();
@@ -2958,7 +2979,7 @@ int main(int argc, char **argv) {
     test_campaign_fallback_separator();
     test_bits(); test_matches(); test_wars(); test_mass_and_spec(); test_spawn_rejections();
     test_console_print_safety(); test_safe_formatting_and_client_input();
-    test_session_data(); test_team_packets(); test_game_packet_envelope(); test_xpsave_paths();
+    test_pickup_item_sentinel(); test_session_data(); test_team_packets(); test_game_packet_envelope(); test_xpsave_paths();
     test_crazy_gravity(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
     test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
@@ -2971,6 +2992,9 @@ int main(int argc, char **argv) {
     test_lua_module_loading();
 #endif
     test_shutdown_gravity();
+    test_oz_security();
+    snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private/server-scope.key", home); unlink(cleanup);
+    snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private", home); rmdir(cleanup); rmdir(home);
     puts("game command/permission/report/packet/XP/Lua tests passed");
     dlclose(module);
     return 0;

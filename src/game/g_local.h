@@ -2878,7 +2878,7 @@ void G_ResetTempTraceIgnoreEnts( void );
 void G_TempTraceIgnoreEntity( gentity_t* ent );
 void G_TempTraceIgnorePlayersAndBodies( void );
 
-qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent );
+qboolean G_CanPickupWeapon( int weapon, gentity_t* ent );
 
 qboolean G_LandmineSnapshotCallback( int entityNum, int clientNum );
 
@@ -3160,6 +3160,13 @@ qboolean G_WriteWeaponRestrictions( qboolean mapSpecific );
 // clear/set a bit in a bitflagged cvar..
 void Cmd_ClearFlag_f(void);
 void Cmd_SetFlag_f(void);
+
+/* Connection security; console enrollment only, fingerprints never authorize. */
+void G_OZ_Reset(int slot);
+qboolean G_OZ_AdminTrusted(gentity_t *ent);
+qboolean G_OZ_ClientCommand(int slot, const char *cmd);
+qboolean G_OZ_ConsoleCommand(const char *cmd);
+void G_OZ_Observe(int slot, const usercmd_t *cmd);
 
 #ifdef __cplusplus
 }

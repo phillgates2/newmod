@@ -185,6 +185,10 @@ static qboolean BG_RAG_ParseAnimFile( int handle, animModelInfo_t *animModelInfo
 			return BG_RAG_ParseError( handle, "out of animation storage space" );
 		}
 
+		if( animModelInfo->numAnimations >= MAX_MODEL_ANIMATIONS ) {
+			return BG_RAG_ParseError( handle, "too many animations (maximum %d)", MAX_MODEL_ANIMATIONS );
+		}
+
 		Q_strncpyz( animation->name, token.string, sizeof(animation->name) );
 		Q_strlwr( animation->name );
 
@@ -226,7 +230,7 @@ qboolean BG_R_RegisterAnimationGroup( const char *filename, animModelInfo_t *ani
 
 	while( 1 ) {
 		if( !trap_PC_ReadToken( handle, &token ) ) {
-			break;
+			return BG_RAG_ParseError( handle, "unexpected EOF" );
 		}
 
 		if( token.string[0] == '}' ) {

@@ -113,6 +113,10 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case PRINT: CHECK(n == 1); return 0;
     case ERROR: CHECK(n == 1); fprintf(stderr, "module error: %s\n", (char *)a[0]); exit(1);
 #ifdef GAMEDLL
+    case G_CVAR_VARIABLE_INTEGER_VALUE:
+        CHECK(n == 1);
+        CHECK(!strcmp((char *)a[0], "g_requireAdminAuth") || !strcmp((char *)a[0], "g_ozObserve"));
+        return 0; /* legacy permission fixture; security has its own tests */
     case G_ARGC: CHECK(n == 0); return command_argc;
     case G_ARGV:
         CHECK(n == 3 && a[2] > 0);

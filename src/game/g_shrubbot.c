@@ -238,6 +238,7 @@ qboolean NM_FineGrainedAllowed(gentity_t *ent, char flag) {
 
 	if (!ent) return qtrue; /* console always wins */
 	guid = level.clients[ent - g_entities].pers.cl_guid;
+	if (!G_OZ_AdminTrusted(ent)) guid = "";
 	if (G_shrubbot_usable_guid(guid)) {
 		for (i = 0; g_shrubbot_admins[i]; ++i) {
 			if (Q_stricmp(guid, g_shrubbot_admins[i]->guid)) continue;
@@ -260,6 +261,7 @@ qboolean G_shrubbot_permission(gentity_t *ent, char flag) {
 	const char *guid;
 	if (!ent) return qtrue; /* console always wins */
 	guid = level.clients[ent - g_entities].pers.cl_guid;
+	if (!G_OZ_AdminTrusted(ent)) guid = "";
 	if (G_shrubbot_usable_guid(guid)) {
 		for (i = 0; g_shrubbot_admins[i]; ++i) {
 			if (Q_stricmp(guid, g_shrubbot_admins[i]->guid)) continue;
@@ -283,6 +285,7 @@ qboolean _shrubbot_admin_higher(gentity_t *admin, gentity_t *victim) {
 
 	// console always wins
 	if(!admin) return qtrue;
+	if (!G_OZ_AdminTrusted(admin)) return qfalse;
 	// just in case
 	if(!victim) return qtrue;
 
@@ -293,6 +296,7 @@ qboolean _shrubbot_admin_higher(gentity_t *admin, gentity_t *victim) {
 		}
 	}
 	guid = level.clients[victim-g_entities].pers.cl_guid;
+	if (!G_OZ_AdminTrusted(victim)) guid = "";
 	for(i=0; g_shrubbot_admins[i]; i++) {
 		if(G_shrubbot_usable_guid(guid) && !Q_stricmp(guid, g_shrubbot_admins[i]->guid)) {
 			if(alevel < g_shrubbot_admins[i]->level)
@@ -581,6 +585,7 @@ int G_shrubbot_level(gentity_t *ent) {
 	}
 
 	guid = level.clients[ent-g_entities].pers.cl_guid;
+	if (!G_OZ_AdminTrusted(ent)) return 0;
 
 	// note: if there is no guid, the level should be 0
 
@@ -609,6 +614,8 @@ static qboolean _shrubbot_command_permission(gentity_t *ent, char *command) {
 	if (!ent) {
 		return qtrue;
 	}
+	if (!G_OZ_AdminTrusted(ent)) return qfalse;
+
 	for (i=0; g_shrubbot_commands[i]; i++) {
 		if (!Q_stricmp(command, g_shrubbot_commands[i]->command)) {
 			for (j = 0; g_shrubbot_commands[i]->levels[j] != -1; j++) {
@@ -661,7 +668,7 @@ void _shrubbot_log(gentity_t *admin, char *cmd, int skiparg) {
 	if(admin) {
 		int i,j;
 		for(i=0; g_shrubbot_admins[i]; i++) {
-			if(G_shrubbot_usable_guid(admin->client->pers.cl_guid) &&
+			if(G_OZ_AdminTrusted(admin) && G_shrubbot_usable_guid(admin->client->pers.cl_guid) &&
 			   !Q_stricmp(g_shrubbot_admins[i]->guid, admin->client->pers.cl_guid)) {
 
 				a = g_shrubbot_admins[i];
@@ -3164,7 +3171,7 @@ qboolean G_shrubbot_listplayers(gentity_t *ent, int skiparg) {
 		SanitizeString(p->pers.netname, n2, qtrue);
 		n[0] = '\0';
 		for(j=0; g_shrubbot_admins[j]; j++) {
-			if(G_shrubbot_usable_guid(guid) && !Q_stricmp(g_shrubbot_admins[j]->guid, guid)) {
+			if(G_OZ_AdminTrusted(&g_entities[i]) && G_shrubbot_usable_guid(guid) && !Q_stricmp(g_shrubbot_admins[j]->guid, guid)) {
 				// tjw: don't gather aka or level info if
 				//      the admin is incognito
 				if(G_shrubbot_permission(&g_entities[i],
@@ -3569,6 +3576,7 @@ qboolean G_shrubbot_admintest(gentity_t *ent, int skiparg) {
 	}
 
 	guid = level.clients[ent-g_entities].pers.cl_guid;
+	if (!G_OZ_AdminTrusted(ent)) guid = "";
 	for(i=0; g_shrubbot_admins[i]; i++) {
 		if(G_shrubbot_usable_guid(guid) && !Q_stricmp(g_shrubbot_admins[i]->guid, guid)) {
 			found = qtrue;
@@ -5424,6 +5432,7 @@ static int G_shrubbot_adminlevel( gentity_t *ent ) {
 	// Get GUID and hash
 	char *guid = level.clients[ent-g_entities].pers.cl_guid;
 	long hash;
+	if (!G_OZ_AdminTrusted(ent)) return 0;
 
 // TODO
 	// Do not run if no GUID

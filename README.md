@@ -56,6 +56,11 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
 
 ## Build and test
 
+See the [2026-11-28 bug-sweep and repack report](docs/bug-sweep-2026-11-28.md)
+for that pass's fixes, build/test results, artifact verification, runtime
+requirements and deployment instructions. Automated tests are not a substitute
+for live startup and multiplayer validation.
+
 All modules compile as **C++** (g++, `-std=gnu++11`): every `.c` source is
 compiled with `$(CXX) $(CXXFLAGS)` and linked with `$(CXX)`. The codebase
 uses `-fpermissive` to absorb implicit enum/pointer conversions inherited
@@ -157,6 +162,16 @@ custom-command reload, warnings and restart. No real clients join either
 test. Their empty map and placeholder assets are **not playable** or release
 media. Use `--show-log` to inspect output and `--port` to select a port.
 
+## Single all-OS deployment bundle
+
+Run `make -j8 all-dist` to compile all supported platforms and create
+`build/overzealous-all-os.zip`. It contains `ozmod/overzealous-all.pk3` with
+all ten client modules, five loose server modules (Linux 32/64-bit, Windows
+32/64-bit, and universal macOS Intel/Apple Silicon), installation instructions,
+security setup, license/provenance notices, and per-file SHA-256 checksums.
+Engine executables and complete game/map media are not included. Read
+`INSTALL.txt` and provision admin credentials before deployment.
+
 ## Deployment prerequisites
 
 For dedicated-server deployment (including LinuxGSM `etserver`, which runs the
@@ -222,6 +237,28 @@ are combined with the server's existing settings; these numbers intentionally
 * `/knives` reports the caller's current NQ team-specific throwing-knife clip;
   it is unavailable while spectating, following or in limbo. It is not Oz's
   full throwing-knife implementation.
+
+## Identity, admin authentication, and detection
+
+**New default:** `g_requireAdminAuth 1`. A copied ET GUID no longer unlocks
+its shrubbot admin level/flags without a privately provisioned credential.
+Owners must enroll existing admins before deployment; otherwise they retain
+only public level-zero access. See the complete
+[setup, privacy notice and threat model](docs/security-identity.md).
+
+* Owner console: `oz_security`, `oz_enroll <GUID>`, `oz_revoke <GUID>`.
+* Client: `/ozauth <verified-server-scope>` after secure key provisioning.
+* Optional: `/ozfingerprint <verified-server-scope>` explicitly consents to
+  reading a network MAC and sending/logging **only a server-scoped keyed hash**.
+  No automatic collection; declining does not prevent play. `/ozfingerprint off`
+  clears connection state, not already written server logs.
+* `g_ozObserve 1` enables bounded, server-side command-clock anomaly evidence
+  and authenticated-admin alerts. **Observe-only: no heuristic kicks/bans.**
+
+MACs/fingerprints are spoofable correlation, **not authentication**. The new
+challenge/response resists GUID-only impersonation and passive proof replay,
+not active relay/MITM or key theft. This is not complete aimbot/wallhack
+detection or a production-audited security product.
 
 ## Admin system
 

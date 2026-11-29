@@ -2290,6 +2290,7 @@ void ClientThink( int clientNum )
 	usercmd_t newcmd;
 
 	trap_GetUsercmd( clientNum, &newcmd );
+	G_OZ_Observe(clientNum, &newcmd); /* inspect arrival before clamps/antiwarp */
 
 #ifdef ALLOW_GSYNC
 	if ( !g_synchronousClients.integer )
