@@ -9,6 +9,33 @@
 NewMod change log
 =================
 
+2026-11-30 — Arena.ai Agent Mode
+--------------------------------
+Animation script startup crash (BG_IndexForString: unknown token 'StenMkII')
+* pak/animations/scripts/human_base.script (and the noquarter_b1.0.2 baseline
+  copy) referenced two weapon tokens that are not registered in the build's
+  weapon table, so BG_InitWeaponStrings / BG_ParseConditionBits aborted server
+  init with ERR_DROP: "BG_IndexForString: unknown token 'StenMkII'
+  (animations/scripts/human_base.script, line 20)". The same parse would then
+  have failed again on 'Firebolt' at the throwables define / fireweapon entry.
+* Removed the unregistered 'StenMkII' references from every weapon define
+  (Stens, SMGs, machineguns, two_handed_weapons, all,
+  all_two_handed_weapons) and removed the direct 'weapons Firebolt' fireweapon
+  entry; 'Firebolt' was also dropped from the throwables define. Neither token
+  corresponds to a weapon registered in bg_itemlist (pickup_name), so no
+  gameplay data is lost: the animation condition groups now resolve exclusively
+  to weapons the engine actually knows about.
+* Added tests/test_anim_script_weapons.py: a unittest that parses every
+  animations/scripts/*.script and asserts each weapon token resolves against the
+  bg_itemlist pickup-name set that BG_InitWeaponStrings builds. It fails on any
+  future stray token (verified to fail on the original StenMkII input and to
+  pass after the fix), so the dedicated-server crash cannot silently regress.
+* Note: the orphan pak/weapons/stenMk2.weap asset is left in place; it is
+  harmless while no WP_STENMKII weapon is registered. Adding a real StenMkII
+  weapon (enum, itemlist, stats, .weap mapping) is a separate feature and is
+  not required to stop the crash. Rebuild overzealous-all.pk3 (make pk3-all)
+  and redeploy after this change.
+
 2026-11-28 — Arena.ai Agent Mode
 --------------------------------
 All compiled modules and installation documentation inside the PK3
