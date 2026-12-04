@@ -42,7 +42,7 @@ void G_OZ_Reset(int slot) {
   unsigned char key[32],hash[32];char hex[65];
   if(OZ_PrivateKey("server-scope",key,1)){
     OZ_SHA256(key,32,hash);OZ_Hex(hash,32,hex);memcpy(serverScope,hex,32);serverScope[32]=0;scopeReady=1;
-  } else G_Printf("OZ security: private scope key unavailable; admin authentication fails closed.\n");
+  } else G_Printf("OZ security: private scope key unavailable (%s); admin authentication fails closed.\n",OZ_PrivateError());
   OZ_Erase(key,32);OZ_Erase(hash,32);
 }
 qboolean G_OZ_AdminTrusted(gentity_t *ent) {

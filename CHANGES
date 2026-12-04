@@ -9,6 +9,39 @@
 NewMod change log
 =================
 
+2026-12-04 (later) — Arena.ai Agent Mode
+----------------------------------------
+Private key store / PlayerDB refused on the i386 LinuxGSM server
+* Every start logged "OZ security: private scope key unavailable" and
+  "PlayerDB: operation failed", even after a restart. Both use
+  $HOME/.overzealous-private and its owner/mode checks
+  (src/security/oz_platform.cpp).
+* Probable cause (not reproduced; it needs a 32-bit host on a 64-bit-inode
+  filesystem): the 32-bit Linux modules were built without large-file
+  support, so they linked the old 32-bit lstat/fstat/open. The kernel and
+  glibc return EOVERFLOW for those calls when an inode number exceeds 2^32,
+  which is normal on XFS and btrfs and can happen on large ext4. The
+  directory check then failed regardless of permissions. 64-bit modules were
+  never affected.
+* Makefile: every Linux build now uses -D_FILE_OFFSET_BITS=64
+  -D_LARGEFILE64_SOURCE (LFS_FLAGS). oz_platform.cpp also defines
+  _FILE_OFFSET_BITS 64 itself as a fallback. The i386 object now links
+  lstat64/fstat64/open64; checked with nm. This also covers g_osfile.c,
+  g_client.c and cg_osfile.c. No off_t or struct stat crosses the engine ABI,
+  and SQLite already enabled LFS internally. No change on x86_64.
+* Diagnostics: OZ_PrivateError() records why the last private-storage call
+  was refused. It holds the path plus the reason: errno text, owning uid vs
+  server uid, octal mode, link count, key size, symlink, HOME, or an invalid
+  OZ_SECURITY_PROFILE. Key material is never logged. Both log lines now print
+  it in parentheses; PlayerDB prints the SQLite error when the database is
+  open. The checks themselves are unchanged: storage still fails closed and
+  nothing is repaired or overwritten.
+* tests/test_security.py: added tests for the reason strings (directory mode
+  755, key mode 644 with "never overwritten", 64-byte hex key, database mode
+  640, invalid profile, symlinked directory, relative HOME). It also checks
+  that the generated Linux i386 and x86_64 compile lines carry
+  -D_FILE_OFFSET_BITS=64.
+
 2026-12-04 — Arena.ai Agent Mode
 --------------------------------
 Animation script startup crash (BG_IndexForString: unknown token 'anim_mt_revive')

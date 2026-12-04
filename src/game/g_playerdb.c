@@ -29,7 +29,11 @@ static sqlite3_stmt *prepare(const char *text) {
 static void bind(sqlite3_stmt *s,int index,const char *text) { sqlite3_bind_text(s,index,text?text:"",-1,SQLITE_TRANSIENT); }
 static int done(sqlite3_stmt *s) { if(!s)return 0;int ok=sqlite3_step(s)==SQLITE_DONE;sqlite3_finalize(s);return ok; }
 static void fault(void) {
-  if(!failed)G_Printf("PlayerDB: operation failed; privileged access disabled. Check disk/permissions, then use dbload. No legacy fallback.\n");
+  /* Overzealous, Arena.ai, 2026-12-04: say why, so operators need not guess. */
+  if(!failed){
+    const char *why=db?sqlite3_errmsg(db):OZ_PrivateError();
+    G_Printf("PlayerDB: operation failed (%s); privileged access disabled. Check disk/permissions, then use dbload. No legacy fallback.\n",why?why:"unknown");
+  }
   failed=1;
 }
 static int guid(const char *in,char out[33]) {

@@ -21,6 +21,9 @@ int OZ_DeleteKey(const char *name);
 /* Create/validate a restricted native SQLite file outside game VFS. */
 int OZ_PrivateDataFile(const char *name, char *out, size_t size, int exclusive);
 int OZ_KeyPath(const char *name, char *out, size_t size);
+/* Why the last OZ_PrivateKey/OZ_PrivateDataFile call failed: paths, uids and
+ * modes for operator logs; never key material. */
+const char *OZ_PrivateError(void);
 void OZ_MakeFingerprint(const char scope[33], const unsigned char key[32], const unsigned char mac[6], char out[65]);
 /* Called ONLY after an explicit local player consent action. */
 int OZ_DeviceFingerprint(const char scope[33], char out[65]);

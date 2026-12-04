@@ -89,8 +89,14 @@ ifeq ($(PLATFORM),linux)
   GAME_MOD_NAME := qagame.mp.$(ARCH).so
   CGAME_MOD_NAME := cgame.mp.$(ARCH).so
   UI_MOD_NAME := ui.mp.$(ARCH).so
+  # Overzealous, Arena.ai, 2026-12-04: large-file/64-bit-inode stat/open on
+  # 32-bit Linux. Without it i386 lstat()/fstat() fail with EOVERFLOW on XFS,
+  # btrfs or large ext4 (inode > 2^32), which made the private key/PlayerDB
+  # directory check fail regardless of permissions. No off_t crosses the
+  # engine ABI; SQLite already enables this internally. No-op on x86_64.
+  LFS_FLAGS := -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
   ifeq ($(HOST_UNAME)-$(HOST_ARCH),Linux-$(ARCH))
-    COMMON_FLAGS := -O2 -g -fPIC -fcommon -fno-strict-aliasing -D_GNU_SOURCE -DLUA_USE_POSIX
+    COMMON_FLAGS := -O2 -g -fPIC -fcommon -fno-strict-aliasing -D_GNU_SOURCE $(LFS_FLAGS) -DLUA_USE_POSIX
     CROSS :=
   else
     # Portable glibc 2.17 baseline + static libc++ so 32-bit/cross Linux
@@ -101,7 +107,7 @@ ifeq ($(PLATFORM),linux)
       CROSS_TARGET := x86_64-linux-gnu.2.17
     endif
     CROSS := $(ZIG) c++ -target $(CROSS_TARGET)
-    COMMON_FLAGS := -O2 -fPIC -fcommon -fno-strict-aliasing -D_GNU_SOURCE -DLUA_USE_POSIX $(CROSS_PERMISSIVE_FLAGS)
+    COMMON_FLAGS := -O2 -fPIC -fcommon -fno-strict-aliasing -D_GNU_SOURCE $(LFS_FLAGS) -DLUA_USE_POSIX $(CROSS_PERMISSIVE_FLAGS)
   endif
 else ifeq ($(PLATFORM),macos)
   SHLIB_FLAG := -dynamiclib
