@@ -135,6 +135,33 @@ static void test_playerdb(void) {
     CHECK(db_number(db,"SELECT last_seen FROM players")==0);
     CHECK(db_number(db,"SELECT count(*) FROM sanctions")==2);
     CHECK(dbclose(db)==SQLITE_OK);
-    close_db();cleanup();cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
+    close_db();cleanup();
+    /* First start fills a new store automatically (g_main calls AutoInit). */
+    void (*auto_init)(void)=sym("G_DB_AutoInit");
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-fresh",1)==0);
+    cfg_missing=1;init();CHECK(!healthy());reset_messages();auto_init();CHECK(healthy()&&load());
+    CHECK(strstr(console_output,"creating a new store")&&strstr(console_output,"PlayerDB: initialized"));
+    CHECK(levels[0]&&levels[0]->level==0&&levels[1]&&levels[1]->level==5&&!levels[2]&&!admins[0]);
+    close_db();cleanup();init();CHECK(healthy());reset_messages();auto_init(); /* existing store untouched */
+    CHECK(!strstr(console_output,"first start")&&load()&&levels[1]&&levels[1]->level==5);
+    close_db();cleanup();
+    /* An existing legacy shrubbot file is imported, never discarded. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-import",1)==0);
+    cfg_missing=0;cfg_data=(const unsigned char *)legacy;cfg_len=strlen(legacy);
+    init();reset_messages();auto_init();CHECK(healthy()&&load()&&admins[0]&&admins[0]->level==5&&bans[0]);
+    CHECK(strstr(console_output,"importing legacy shrubbot.cfg automatically"));
+    close_db();cleanup();
+    /* A broken legacy file keeps the store uninitialized: no silent fresh start. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-broken",1)==0);
+    { static const char broken[]="[level]\nlevel = 0\0[admin]\n";
+      cfg_data=(const unsigned char *)broken;cfg_len=sizeof(broken)-1; }
+    init();reset_messages();auto_init();CHECK(!healthy()&&strstr(console_output,"automatic import failed"));
+    close_db();cleanup();init();CHECK(!healthy());close_db();cleanup(); /* still uninitialized next start */
+    /* g_playerDBAutoInit 0 restores the manual step. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-off",1)==0);
+    db_auto_init=0;cfg_missing=1;init();reset_messages();auto_init();
+    CHECK(!healthy()&&strstr(console_output,"g_playerDBAutoInit is 0"));
+    db_auto_init=1;close_db();cleanup();
+    cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
 }

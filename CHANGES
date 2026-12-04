@@ -9,6 +9,36 @@
 NewMod change log
 =================
 
+2026-12-04 (evening) — Arena.ai Agent Mode
+-----------------------------------------
+First start creates what the server needs
+* PlayerDB: new G_DB_AutoInit(), called from G_InitGame right after G_DB_Init.
+  A healthy but uninitialized store is filled once, without a console step:
+  a non-empty g_shrubbot file is imported (same code path as dbimport),
+  otherwise levels 0 Player / 5 Owner are created (same as dbinit). A failed
+  import leaves the store uninitialized and logs why. Players stay refused
+  rather than losing admins/bans to a silent fresh start. An initialized
+  store is never touched. New cvar g_playerDBAutoInit (default 1, archive);
+  0 restores the manual dbinit/dbimport requirement. The console commands
+  share the same db_initialize() helper; the audit log records the actor
+  ("startup" or "console").
+* nq_weapons.cfg: when neither nq_weapons_<map>.cfg nor nq_weapons.cfg
+  exists, G_CreateDefaultWeaponRestrictions() writes a commented template
+  with empty [minplayers]/[maxweap]/[percentage] sections and the list of
+  restrictable weapons. It restricts nothing, so gameplay is unchanged, and
+  existing files are never rewritten. If the mod folder is read-only, the old
+  warning is printed.
+* GeoIP: the missing-database message now names GeoIP.dat and how to silence
+  it. The file is a third-party database and cannot be generated.
+* The private directory, server-scope.key and players.sqlite3 were already
+  created automatically. Their permission checks are unchanged.
+* Tests (tests/game_commands.c, tests/game_playerdb.inc): fresh store,
+  existing store untouched, automatic legacy import, broken legacy file stays
+  uninitialized across restarts, opt-out, template contents, template
+  read-back restricts nothing, no rewrite, read-only fallback.
+  G_ReadWeaponRestrictions is now declared in g_local.h (C linkage) so the
+  harness can call it.
+
 2026-12-04 (later) — Arena.ai Agent Mode
 ----------------------------------------
 Private key store / PlayerDB refused on the i386 LinuxGSM server

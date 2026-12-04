@@ -44,8 +44,10 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
 * **Unified SQLite player/admin storage** now replaces live shrubbot-file
   authority by default, with explicit legacy import, persistent profiles/XP,
   levels, sanctions, custom commands, bounded history and Jaymod-style user/level
-  management. **Initialize with console `dbimport` or `dbinit` before admitting
-  players.** See [database setup and commands](docs/player-database.md). This
+  management. **The first start fills the store automatically**: it imports an
+  existing `shrubbot.cfg`, or else creates Player/Owner levels with no admins
+  (`g_playerDBAutoInit 0` restores the manual `dbimport`/`dbinit` step). See
+  [database setup and commands](docs/player-database.md). This
   is not Jaymod database-format/ACL compatibility.
 * Synthetic ET: Legacy 2.86.2 dedicated-server fixtures have exercised map
   restart and selected bot-protocol/client-command paths using placeholder

@@ -12,9 +12,29 @@ Jaymod source; implementation here uses NQ gameplay and permissions.
 
 `g_playerDB` defaults to **1**, latched; restart the game/server after changing
 it. An uninitialized, incompatible, inaccessible or failed enabled database
-**rejects new player connections and disables client admin trust**. No automatic
-legacy import or fallback occurs. Initialize from the trusted server console
-before opening the server:
+**rejects new player connections and disables client admin trust**. There is
+never a fallback to the legacy files.
+
+**First start (automatic, `g_playerDBAutoInit 1`, the default).** The server
+creates its private directory, key and `players.sqlite3`, then fills the new
+store once:
+
+* If a non-empty `g_shrubbot` file (default `shrubbot.cfg`) exists, it is
+  imported exactly like `dbimport`. If the import fails (a parse error, an
+  invalid record, or `nq_noq 1`), the store **stays uninitialized** and new
+  players are refused, so admins and bans are never dropped silently. The log
+  says why. Fix the file and restart, or move it aside and restart to start
+  fresh.
+* Otherwise it is initialized like `dbinit`: level 0 `Player`, level 5
+  `Owner`, no admins.
+
+An initialized store is never touched again by startup. Set
+`g_playerDBAutoInit 0` to require the manual steps below instead. You still
+create admins yourself (see the `dbinit` notes below and
+[security-identity.md](security-identity.md)).
+
+**Manual initialization.** From the trusted server console, before opening
+the server:
 
 ```
 set g_playerDB 1
@@ -80,7 +100,8 @@ Schema versions are tracked with `PRAGMA user_version`. Version 1 holds
 profiles/admin data; the transactional 1→2 migration adds structured saved XP
 and legacy sanction hashes. Existing version-1 stores receive a private
 pre-migration backup. Unknown future versions are refused, not downgraded.
-Initialization and migrations never automatically import old files.
+Migrations never import old files. Only the first-start initialization above
+reads the legacy file, and only into an empty store.
 
 **Restore:** stop the server; preserve the current database and any journal
 sidecars as a set for investigation; copy a verified backup to `players.sqlite3`

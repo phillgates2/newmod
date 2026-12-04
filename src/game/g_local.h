@@ -3150,6 +3150,8 @@ void G_SendWeaponRestrictions( gentity_t *ent );
 void G_WeaponRestrictions_set( int weapNum, int value, qboolean isDefault, qboolean isMinPlayers, qboolean isMaxWeap, qboolean isPercentage);
 // write the weapon restrictions file..
 qboolean G_WriteWeaponRestrictions( qboolean mapSpecific );
+qboolean G_CreateDefaultWeaponRestrictions( void );
+qboolean G_ReadWeaponRestrictions( void );
 
 // credits
 #define CREDITS_KILLBONUS	1

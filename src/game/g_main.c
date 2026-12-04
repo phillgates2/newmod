@@ -439,6 +439,7 @@ cvarTable_t		gameCvarTable[] =
 	{ NULL, "g_requireAdminAuth", "1", CVAR_ARCHIVE },
 	{ NULL, "g_playerDB", "1", CVAR_ARCHIVE | CVAR_LATCH },
 	{ NULL, "g_playerDBStoreIP", "0", CVAR_ARCHIVE | CVAR_LATCH },
+	{ NULL, "g_playerDBAutoInit", "1", CVAR_ARCHIVE },
 	{ NULL, "g_ozObserve", "1", CVAR_ARCHIVE },
 	//--- don't override the cheat state set by the system
 	{ &g_cheats,							"sv_cheats",							"",										0,															qfalse },
@@ -2101,6 +2102,46 @@ void G_WeaponRestrictions_set( int weapNum, int value, qboolean isDefault, qbool
 }
 
 // core: read the weapon restrictions from the config file..
+// Write a commented, empty nq_weapons.cfg template. Called only when neither
+// the map-specific nor the default file exists, so nothing is overwritten.
+qboolean G_CreateDefaultWeaponRestrictions(void) {
+	static const char *header =
+		"// nq_weapons.cfg - weapon restrictions, created automatically on first start.\n"
+		"// Used for every map unless nq_weapons_<mapname>.cfg exists.\n"
+		"// Nothing is restricted until you add entries below a section, one per line:\n"
+		"//   WEAPON_NAME = value\n"
+		"//\n"
+		"// [minplayers]  players needed on the server before the weapon can be taken\n"
+		"// [maxweap]     maximum number of that weapon in play (0 disables it)\n"
+		"// [percentage]  maximum percentage of playing clients carrying it (0 disables it)\n"
+		"//\n"
+		"// Example:\n"
+		"//   [maxweap]\n"
+		"//   WP_PANZERFAUST = 2\n"
+		"//\n"
+		"// Changes apply on the next map load. The server console command\n"
+		"//   weap <name> <minplayers> <maxweap> <percentage>\n"
+		"// changes them live and rewrites this file (without these comments).\n"
+		"//\n"
+		"// Weapons that can be restricted:\n";
+	static const char *body = "\n[minplayers]\n\n[maxweap]\n\n[percentage]\n";
+	fileHandle_t f;
+	int i;
+	if (trap_FS_FOpenFile("nq_weapons.cfg", &f, FS_WRITE) < 0 || !f) {
+		return qfalse;
+	}
+	trap_FS_Write(header, strlen(header), f);
+	for (i = 0; i < WP_NUM_CAN_RESTRICT; ++i) {
+		const char *line;
+		if (weaponCanRestrict[i] <= WP_NONE || weaponCanRestrict[i] >= WP_NUM_WEAPONS) continue;
+		line = va("//   %s\n", WP_names[weaponCanRestrict[i]]);
+		trap_FS_Write(line, strlen(line), f);
+	}
+	trap_FS_Write(body, strlen(body), f);
+	trap_FS_FCloseFile(f);
+	return qtrue;
+}
+
 qboolean G_ReadWeaponRestrictions(void) {
 	fileHandle_t	f;
 	int				len, i, j, ReadInt, WeaponIndex;
@@ -2136,7 +2177,13 @@ qboolean G_ReadWeaponRestrictions(void) {
 		// read the file into memory..
 		len = trap_FS_FOpenFile("nq_weapons.cfg", &f, FS_READ);
 		if(len < 0)	{
-			G_Printf("%s", va("^3Warning: could not open weapon restrictions config files \"nq_weapons.cfg\" or \"nq_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
+			// First start: leave an editable template behind. It contains only
+			// comments and empty sections, so the result is still "no restrictions".
+			if (G_CreateDefaultWeaponRestrictions()) {
+				G_Printf("Created default weapon restrictions config \"nq_weapons.cfg\" (no restrictions set; edit it to add some).\n");
+			} else {
+				G_Printf("%s", va("^3Warning: could not open weapon restrictions config files \"nq_weapons.cfg\" or \"nq_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
+			}
 			return qfalse;
 		}
 		else {
@@ -3498,6 +3545,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	ServerCheck();
 
 	G_DB_Init();
+	G_DB_AutoInit();
 	if (G_DB_Enabled()) {
 		if (G_DB_Healthy()) G_DB_Load();
 	} else if (g_shrubbot.string[0]) {

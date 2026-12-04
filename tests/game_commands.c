@@ -24,6 +24,11 @@
 
 static void *module;
 static int require_admin_auth, oz_observe, player_db;
+static int db_auto_init = 1;
+/* In-memory nq_weapons.cfg for the first-start template test. */
+static int weapons_fixture, weapons_write_fail, weapons_creates;
+static const char *weapons_cfg;
+static char weapons_written[8192];
 static level_locals_t *lev;
 static gentity_t *ents;
 static gclient_t *clients;
@@ -128,6 +133,7 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         if (!strcmp((char *)args[0], "g_requireAdminAuth")) return require_admin_auth;
         if (!strcmp((char *)args[0], "g_playerDB")) return player_db;
         if (!strcmp((char *)args[0], "g_playerDBStoreIP")) return 0;
+        if (!strcmp((char *)args[0], "g_playerDBAutoInit")) return db_auto_init;
         if (!strcmp((char *)args[0], "g_ozObserve")) return oz_observe;
         if (!strcmp((char *)args[0], "nq_War")) return war_mask;
         if (!strcmp((char *)args[0], "g_gravity")) return gravity_value;
@@ -238,6 +244,17 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     case G_FS_FOPEN_FILE:
         CHECK(n == 3);
+        if (weapons_fixture && !strncmp((char *)args[0], "nq_weapons", 10)) {
+            if ((int)args[2] == FS_READ) {
+                int present = weapons_cfg && !strcmp((char *)args[0], "nq_weapons.cfg");
+                *(fileHandle_t *)args[1] = present ? 5 : 0;
+                return present ? (intptr_t)strlen(weapons_cfg) : -1;
+            }
+            CHECK((int)args[2] == FS_WRITE && !strcmp((char *)args[0], "nq_weapons.cfg"));
+            ++weapons_creates; weapons_written[0] = '\0';
+            *(fileHandle_t *)args[1] = weapons_write_fail ? 0 : 5;
+            return weapons_write_fail ? -1 : 0;
+        }
         if (cfg_fixture && !strcmp((char *)args[0], cfg_mapvote ? "mapvoteinfo.txt" : "shrubbot.cfg")) {
             if ((int)args[2] == FS_READ) {
                 *(fileHandle_t *)args[1] = cfg_missing ? 0 : 4;
@@ -279,6 +296,11 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         *(fileHandle_t *)args[1] = open_fail ? 0 : 1;
         return open_fail ? -1 : 0;
     case G_FS_READ:
+        if (weapons_fixture && n == 3 && args[2] == 5) {
+            CHECK(weapons_cfg && (size_t)args[1] == strlen(weapons_cfg));
+            memcpy((void *)args[0], weapons_cfg, (size_t)args[1]);
+            return 0;
+        }
         if (cfg_fixture && n == 3 && args[2] == 4) {
             size_t amount = (size_t)args[1];
             CHECK(amount == cfg_len);
@@ -299,6 +321,11 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     case G_FS_WRITE: {
         int len = (int)args[1];
+        if (weapons_fixture && n == 3 && args[2] == 5) {
+            CHECK(len >= 0 && strlen(weapons_written) + (size_t)len < sizeof(weapons_written));
+            strncat(weapons_written, (const char *)args[0], (size_t)len);
+            return len;
+        }
         if (cfg_fixture && n == 3 && args[2] == 4) {
             size_t need = cfg_written_len + (size_t)len + 1;
             CHECK(len >= 0 && need >= cfg_written_len);
@@ -323,7 +350,7 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return len;
     }
     case G_FS_FCLOSE_FILE:
-        CHECK(n == 1 && (args[0] == 1 || args[0] == 2 || (cfg_fixture && args[0] == 4)
+        CHECK(n == 1 && (args[0] == 1 || args[0] == 2 || (cfg_fixture && args[0] == 4) || (weapons_fixture && args[0] == 5)
 #ifdef ET_LUA
                          || (lua_fixture_active && args[0] == 3)
 #endif
@@ -2951,6 +2978,30 @@ static void test_server_check(void) {
     snprintf(fake_fs_game, sizeof(fake_fs_game), "%s", "newmod");
 }
 
+/* First start leaves an editable, comment-only nq_weapons.cfg; reading it
+ * back restricts nothing, and an existing file is never rewritten. */
+static void test_default_weapon_restrictions(void) {
+    qboolean (*read_restrictions)(void) = sym("G_ReadWeaponRestrictions");
+    weapon_restriction_t *wr = sym("weapon_restrictions");
+    static char copy[sizeof(weapons_written)];
+    int i;
+    weapons_fixture = 1; weapons_cfg = NULL; weapons_creates = weapons_write_fail = 0;
+    reset_messages(); CHECK(!read_restrictions());
+    CHECK(weapons_creates == 1 && strstr(console_output, "Created default weapon restrictions config"));
+    CHECK(!strstr(console_output, "could not open weapon restrictions"));
+    CHECK(strstr(weapons_written, "\n[minplayers]\n") && strstr(weapons_written, "\n[maxweap]\n") &&
+          strstr(weapons_written, "\n[percentage]\n") && strstr(weapons_written, "//   WP_PANZERFAUST\n"));
+    snprintf(copy, sizeof(copy), "%s", weapons_written); weapons_cfg = copy;
+    reset_messages(); CHECK(read_restrictions()); CHECK(weapons_creates == 1);
+    CHECK(strstr(console_output, "Reading restrictions from file \"nq_weapons.cfg\""));
+    CHECK(!strstr(console_output, "warning missing"));
+    for (i = 0; i < WP_NUM_WEAPONS; ++i) CHECK(!wr[i].restricted && !wr[i].disabled);
+    weapons_cfg = NULL; weapons_write_fail = 1;   /* read-only mod folder: old warning */
+    reset_messages(); CHECK(!read_restrictions());
+    CHECK(strstr(console_output, "could not open weapon restrictions"));
+    weapons_fixture = weapons_write_fail = 0; weapons_cfg = NULL;
+}
+
 #include "game_security.inc"
 #include "game_playerdb.inc"
 
@@ -2976,6 +3027,7 @@ int main(int argc, char **argv) {
     bit_set = sym("COM_BitSet"); bit_clear = sym("COM_BitClear"); bit_check = sym("COM_BitCheck");
     if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); rmdir(home); return 0; }
     test_server_check();
+    test_default_weapon_restrictions();
     test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_showbans_paging(); test_mute_commands();
     test_ban_creation();
     test_vectors(); test_shrub_chat_tokenization(); test_string_replacement(); test_custom_command_dispatch();

@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 void G_DB_Init(void);
+void G_DB_AutoInit(void);
 void G_DB_Close(void);
 void G_DB_Frame(void);
 void G_DB_Begin(int slot);

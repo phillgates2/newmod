@@ -147,7 +147,7 @@ void G_DB_Init(void) {
   s=prepare("SELECT initialized FROM meta WHERE id=1");
   if(!s||sqlite3_step(s)!=SQLITE_ROW){sqlite3_finalize(s);fault();return;}
   ready=sqlite3_column_int(s,0)==1;sqlite3_finalize(s);
-  G_Printf("PlayerDB: %s (%s). %s\n",dbPath,sqlite3_libversion(),ready?"SQLite is authoritative":"Run dbimport or dbinit from the trusted console before admitting players");
+  G_Printf("PlayerDB: %s (%s). %s\n",dbPath,sqlite3_libversion(),ready?"SQLite is authoritative":"Not initialized yet");
 }
 
 /* Transactionally persist all compatibility views, never a partially written
@@ -306,6 +306,50 @@ void G_DB_Fingerprint(int slot,const char *value) {
   G_DB_Event(slot,*value?"fingerprint-consent":"fingerprint-clear",*value?"scoped hash stored by explicit request":"scoped hash removed");
 }
 
+/* One-time initialization shared by the console commands and first start.
+ * imp=1 parses the legacy shrubbot file into one transaction; imp=0 creates
+ * levels 0 (Player) and 5 (Owner) with no admins. Never overwrites a store. */
+static int db_initialize(int imp,const char *actor) {
+  if(ready||failed){G_Printf("PlayerDB: initialization/import requires a healthy, uninitialized store; existing data is never overwritten.\n");return 0;}
+  if(imp&&nq_noq.integer){G_Printf("PlayerDB: import requires nq_noq=0 so no legacy sections are silently skipped.\n");return 0;}
+  if(imp){importing=1;int ok=G_shrubbot_readconfig(NULL,0);importing=0;if(!ok){G_Printf("PlayerDB: legacy import parse failed; SQLite unchanged.\n");return 0;}}
+  else {
+    G_shrubbot_cleanup();
+    g_shrubbot_levels[0]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
+    g_shrubbot_levels[1]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
+    if(!g_shrubbot_levels[0]||!g_shrubbot_levels[1]){G_shrubbot_cleanup();fault();return 0;}
+    Q_strncpyz(g_shrubbot_levels[0]->name,"Player",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[0]->flags,"iahC",MAX_SHRUBBOT_FLAGS);
+    g_shrubbot_levels[1]->level=5;Q_strncpyz(g_shrubbot_levels[1]->name,"Owner",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[1]->flags,"*",MAX_SHRUBBOT_FLAGS);
+  }
+  bootstrapping=1;int saved=G_DB_Save();bootstrapping=0;
+  if(!saved){G_shrubbot_cleanup();G_Printf("PlayerDB: initialization failed; SQLite transaction rolled back.\n");return 0;}
+  G_Printf("PlayerDB: initialized. SQLite now owns levels, admins, bans, mutes and custom commands. Back up the legacy file; do not edit it for live permissions.\n");
+  audit("",actor,imp?"legacy-import":"initialize","unified store initialized");
+  return 1;
+}
+
+/* First start: create the store's contents so the server admits players
+ * without a manual step. An existing non-empty legacy shrubbot file is
+ * imported (never discarded); if that import fails the store stays
+ * uninitialized and players stay locked out, so no admins or bans are lost
+ * silently. g_playerDBAutoInit 0 restores the manual dbinit/dbimport step. */
+void G_DB_AutoInit(void) {
+  if(!enabled||!db||ready||failed)return;
+  if(!trap_Cvar_VariableIntegerValue("g_playerDBAutoInit")){
+    G_Printf("PlayerDB: g_playerDBAutoInit is 0; run dbimport or dbinit from the trusted console before admitting players.\n");return;
+  }
+  fileHandle_t f=0;int len=g_shrubbot.string[0]?trap_FS_FOpenFile(g_shrubbot.string,&f,FS_READ):-1;
+  if(f)trap_FS_FCloseFile(f);
+  if(len>0&&f){
+    G_Printf("PlayerDB: first start; importing legacy %s automatically.\n",g_shrubbot.string);
+    if(!db_initialize(1,"startup"))
+      G_Printf("PlayerDB: automatic import failed; new players are refused so no admins or bans are lost. Fix %s and restart (or run dbimport), or move it aside and restart to start fresh.\n",g_shrubbot.string);
+  } else {
+    G_Printf("PlayerDB: first start; creating a new store (level 0 Player, level 5 Owner, no admins yet).\n");
+    if(!db_initialize(0,"startup"))G_Printf("PlayerDB: automatic initialization failed; run dbstatus, then dbinit from the trusted console.\n");
+  }
+}
+
 /* Maintenance is trusted-console only, before Lua hooks. No arbitrary paths
  * or SQL are accepted. Backup uses SQLite's consistent online-backup API. */
 qboolean G_DB_Console(const char *cmd) {
@@ -318,23 +362,7 @@ qboolean G_DB_Console(const char *cmd) {
     sqlite3_stmt *s=prepare("SELECT (SELECT count(*) FROM players),(SELECT count(*) FROM admins),(SELECT count(*) FROM levels),(SELECT count(*) FROM events)");
     if(s&&sqlite3_step(s)==SQLITE_ROW)G_Printf("PlayerDB: players=%d admins=%d levels=%d audit=%d\n",sqlite3_column_int(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2),sqlite3_column_int(s,3));sqlite3_finalize(s);return qtrue;
   }
-  if(init||imp){
-    if(ready||failed){G_Printf("PlayerDB: initialization/import requires a healthy, uninitialized store; existing data is never overwritten.\n");return qtrue;}
-    if(imp&&nq_noq.integer){G_Printf("PlayerDB: import requires nq_noq=0 so no legacy sections are silently skipped.\n");return qtrue;}
-    if(imp){importing=1;int ok=G_shrubbot_readconfig(NULL,0);importing=0;if(!ok){G_Printf("PlayerDB: legacy import parse failed; SQLite unchanged.\n");return qtrue;}}
-    else {
-      G_shrubbot_cleanup();
-      g_shrubbot_levels[0]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
-      g_shrubbot_levels[1]=(g_shrubbot_level_t *)calloc(1,sizeof(g_shrubbot_level_t));
-      if(!g_shrubbot_levels[0]||!g_shrubbot_levels[1]){G_shrubbot_cleanup();fault();return qtrue;}
-      Q_strncpyz(g_shrubbot_levels[0]->name,"Player",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[0]->flags,"iahC",MAX_SHRUBBOT_FLAGS);
-      g_shrubbot_levels[1]->level=5;Q_strncpyz(g_shrubbot_levels[1]->name,"Owner",MAX_NAME_LENGTH);Q_strncpyz(g_shrubbot_levels[1]->flags,"*",MAX_SHRUBBOT_FLAGS);
-    }
-    bootstrapping=1;int saved=G_DB_Save();bootstrapping=0;
-    if(!saved){G_shrubbot_cleanup();G_Printf("PlayerDB: initialization failed; SQLite transaction rolled back.\n");}
-    else {G_Printf("PlayerDB: initialized. SQLite now owns levels, admins, bans, mutes and custom commands. Back up the legacy file; do not edit it for live permissions.\n");audit("","console",imp?"legacy-import":"initialize","unified store initialized");}
-    return qtrue;
-  }
+  if(init||imp){(void)db_initialize(imp,"console");return qtrue;}
   if(load){if(G_DB_Load())G_Printf("PlayerDB: authoritative views reloaded.\n");else G_Printf("PlayerDB: reload failed; existing views retained, privileged access stays disabled.\n");return qtrue;}
   if(save){if(!ready){G_Printf("PlayerDB: initialize with dbinit/dbimport first.\n");return qtrue;}if(G_DB_Save())G_Printf("PlayerDB: transaction committed.\n");return qtrue;}
   if(backup){
