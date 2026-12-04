@@ -61,7 +61,9 @@ def strip_comment(line):
 
 def weapon_tokens_of(line, defines, valid):
     """Yield unregistered, non-group weapon tokens referenced on a line."""
-    m = re.search(r"\bweapons\s+([^,{]+)", line)
+    # Both ``weapons`` and ``enemy_weapon`` conditions resolve against the same
+    # weapon table (an unregistered ``enemy_weapon firebolt`` crashed too).
+    m = re.search(r"\b(?:enemy_weapon|weapons)\s+([^,{]+)", line)
     if not m:
         return
     part = m.group(1).split(",", 1)[0]

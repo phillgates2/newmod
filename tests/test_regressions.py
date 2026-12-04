@@ -207,6 +207,12 @@ class NativeRegressionTests(unittest.TestCase):
     def test_packaged_character_files(self):
         self.compile_and_run("character_parser.c", MODULES[:2])
 
+    def test_packaged_animation_script(self):
+        # Overzealous, Arena.ai, 2026-12-04: the real BG_AnimParseAnimScript
+        # must accept pak/animations/scripts/human_base.script in both modules
+        # (an unknown movetype/event token is an ERR_DROP at level load).
+        self.compile_and_run("anim_script_parser.c", MODULES[:2])
+
     def test_campaign_save_bounds(self):
         self.compile_and_run("campaign_save.c", MODULES)
 
