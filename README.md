@@ -46,7 +46,9 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   levels, sanctions, custom commands, bounded history and Jaymod-style user/level
   management. **The first start fills the store automatically**: it imports an
   existing `shrubbot.cfg`, or else creates Player/Owner levels with no admins
-  (`g_playerDBAutoInit 0` restores the manual `dbimport`/`dbinit` step). See
+  (`g_playerDBAutoInit 0` restores the manual `dbimport`/`dbinit` step).
+  On a fresh server, `g_ownerGUID` makes that GUID the Owner and creates its
+  login key; see INSTALL.txt "FRESH SERVER". See
   [database setup and commands](docs/player-database.md). This
   is not Jaymod database-format/ACL compatibility.
 * Synthetic ET: Legacy 2.86.2 dedicated-server fixtures have exercised map

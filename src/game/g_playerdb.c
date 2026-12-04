@@ -350,6 +350,43 @@ void G_DB_AutoInit(void) {
   }
 }
 
+/* Fresh server: g_ownerGUID (set in the server config) names the owner. If
+ * nobody holds the top level yet, that GUID gets it and its login key is
+ * created. Never demotes anyone, never replaces an existing owner or key. */
+void G_DB_BootstrapOwner(void) {
+  char raw[64],key[33];int top=-1,owners=0,count=0;const char *topName="";
+  g_shrubbot_admin_t *mine=NULL;
+  if(!enabled||!db||!G_DB_Healthy())return;
+  trap_Cvar_VariableStringBuffer("g_ownerGUID",raw,sizeof(raw));
+  if(!raw[0]){
+    if(!g_shrubbot_admins[0])G_Printf("PlayerDB: no admins yet. Add  set g_ownerGUID \"<your 32-hex ET GUID>\"  to the server config and restart to create the owner and their login key.\n");
+    return;
+  }
+  if(!guid(raw,key)){G_Printf("PlayerDB: g_ownerGUID must be a 32-character hex ET GUID (type cl_guid in the owner's game console); ignored.\n");return;}
+  for(int i=0;g_shrubbot_levels[i];++i)if(g_shrubbot_levels[i]->level>top){top=g_shrubbot_levels[i]->level;topName=g_shrubbot_levels[i]->name;}
+  if(top<=0){G_Printf("PlayerDB: g_ownerGUID ignored: no admin level above 0 exists (create one with levadd).\n");return;}
+  for(int i=0;g_shrubbot_admins[i];++i){
+    ++count;
+    if(!Q_stricmp(g_shrubbot_admins[i]->guid,key))mine=g_shrubbot_admins[i];
+    else if(g_shrubbot_admins[i]->level>=top)++owners;
+  }
+  if(!mine||mine->level<top){
+    if(owners){G_Printf("PlayerDB: g_ownerGUID ignored: another admin already holds level %d. Use setlevel from the console instead.\n",top);return;}
+    if(!mine){
+      if(count>=MAX_SHRUBBOT_ADMINS){G_Printf("PlayerDB: g_ownerGUID ignored: admin list is full.\n");return;}
+      mine=(g_shrubbot_admin_t *)calloc(1,sizeof(*mine));
+      if(!mine){G_Printf("PlayerDB: g_ownerGUID: out of memory.\n");return;}
+      Q_strncpyz(mine->guid,key,sizeof(mine->guid));Q_strncpyz(mine->name,"Owner",sizeof(mine->name));
+      g_shrubbot_admins[count]=mine;
+    }
+    mine->level=top;
+    if(!G_DB_Save()){G_Printf("PlayerDB: could not save the owner from g_ownerGUID; nothing changed.\n");return;}
+    audit(key,"startup","owner-bootstrap",va("g_ownerGUID assigned level %d",top));
+    G_Printf("PlayerDB: owner %s set to level %d (%s) from g_ownerGUID.\n",key,top,topName);
+  }
+  (void)G_OZ_EnsureAdminKey(key);
+}
+
 /* Maintenance is trusted-console only, before Lua hooks. No arbitrary paths
  * or SQL are accepted. Backup uses SQLite's consistent online-backup API. */
 qboolean G_DB_Console(const char *cmd) {

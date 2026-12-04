@@ -28,6 +28,14 @@ store once:
 * Otherwise it is initialized like `dbinit`: level 0 `Player`, level 5
   `Owner`, no admins.
 
+**Owner on a fresh server.** Put `set g_ownerGUID "<32-hex ET GUID>"` in the
+startup config (it must be set before the map loads). While nobody holds the
+top level, startup assigns that GUID the top level (`Owner` after `dbinit`),
+saves it, and creates its login key `admin-<GUID>.key` in the private store
+if none exists, printing the path. It never demotes anyone, never adds a
+second owner, and never replaces a key. Afterwards the setting is harmless
+and can stay. Without it, a store with no admins logs a reminder.
+
 An initialized store is never touched again by startup. Set
 `g_playerDBAutoInit 0` to require the manual steps below instead. You still
 create admins yourself (see the `dbinit` notes below and

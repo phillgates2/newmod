@@ -25,10 +25,23 @@
 static void *module;
 static int require_admin_auth, oz_observe, player_db;
 static int db_auto_init = 1;
-/* In-memory nq_weapons.cfg for the first-start template test. */
-static int weapons_fixture, weapons_write_fail, weapons_creates;
-static const char *weapons_cfg;
-static char weapons_written[8192];
+static char owner_guid[64];
+/* Tiny in-memory mod folder for first-start file creation tests. */
+#define VFS_FILES 8
+static int vfs_active, vfs_write_fail;
+static struct { char name[64]; char data[8192]; int exists, creates; } vfs[VFS_FILES];
+static void vfs_reset(void) { memset(vfs, 0, sizeof(vfs)); vfs_write_fail = 0; }
+static int vfs_find(const char *name, int create) {
+    for (int i = 0; i < VFS_FILES; ++i) if (vfs[i].name[0] && !strcmp(vfs[i].name, name)) return i;
+    if (!create) return -1;
+    for (int i = 0; i < VFS_FILES; ++i) if (!vfs[i].name[0]) { snprintf(vfs[i].name, sizeof(vfs[i].name), "%s", name); return i; }
+    CHECK(0 && "fake mod folder full"); return -1;
+}
+static void vfs_put(const char *name, const char *text) {
+    int i = vfs_find(name, 1); snprintf(vfs[i].data, sizeof(vfs[i].data), "%s", text); vfs[i].exists = 1;
+}
+static const char *vfs_get(const char *name) { int i = vfs_find(name, 0); return i >= 0 && vfs[i].exists ? vfs[i].data : NULL; }
+static int vfs_creates(const char *name) { int i = vfs_find(name, 0); return i >= 0 ? vfs[i].creates : 0; }
 static level_locals_t *lev;
 static gentity_t *ents;
 static gclient_t *clients;
@@ -180,7 +193,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
                  !strcmp((char *)args[0], "sv_pure") ? fake_sv_pure :
                  !strcmp((char *)args[0], "sv_pakNames") ? fake_sv_paknames :
                  !strcmp((char *)args[0], "g_gravity") ? gravity_string :
-                 !strcmp((char *)args[0], "session0") ? fake_session : ".");
+                 !strcmp((char *)args[0], "session0") ? fake_session :
+                 !strcmp((char *)args[0], "g_ownerGUID") ? owner_guid : ".");
         return 0;
     case G_GET_USERINFO:
         CHECK(n == 3 && args[0] >= 0 && args[0] < MAX_CLIENTS && args[2] > 0);
@@ -244,16 +258,18 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     case G_FS_FOPEN_FILE:
         CHECK(n == 3);
-        if (weapons_fixture && !strncmp((char *)args[0], "nq_weapons", 10)) {
+        if (vfs_active && !(cfg_fixture && !strcmp((char *)args[0], cfg_mapvote ? "mapvoteinfo.txt" : "shrubbot.cfg"))) {
             if ((int)args[2] == FS_READ) {
-                int present = weapons_cfg && !strcmp((char *)args[0], "nq_weapons.cfg");
-                *(fileHandle_t *)args[1] = present ? 5 : 0;
-                return present ? (intptr_t)strlen(weapons_cfg) : -1;
+                int i = vfs_find((char *)args[0], 0), present = i >= 0 && vfs[i].exists;
+                *(fileHandle_t *)args[1] = present ? 10 + i : 0;
+                return present ? (intptr_t)strlen(vfs[i].data) : -1;
             }
-            CHECK((int)args[2] == FS_WRITE && !strcmp((char *)args[0], "nq_weapons.cfg"));
-            ++weapons_creates; weapons_written[0] = '\0';
-            *(fileHandle_t *)args[1] = weapons_write_fail ? 0 : 5;
-            return weapons_write_fail ? -1 : 0;
+            CHECK((int)args[2] == FS_WRITE);
+            if (vfs_write_fail) { *(fileHandle_t *)args[1] = 0; return -1; }
+            int i = vfs_find((char *)args[0], 1);
+            ++vfs[i].creates; vfs[i].exists = 1; vfs[i].data[0] = '\0';
+            *(fileHandle_t *)args[1] = 10 + i;
+            return 0;
         }
         if (cfg_fixture && !strcmp((char *)args[0], cfg_mapvote ? "mapvoteinfo.txt" : "shrubbot.cfg")) {
             if ((int)args[2] == FS_READ) {
@@ -296,9 +312,10 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         *(fileHandle_t *)args[1] = open_fail ? 0 : 1;
         return open_fail ? -1 : 0;
     case G_FS_READ:
-        if (weapons_fixture && n == 3 && args[2] == 5) {
-            CHECK(weapons_cfg && (size_t)args[1] == strlen(weapons_cfg));
-            memcpy((void *)args[0], weapons_cfg, (size_t)args[1]);
+        if (vfs_active && n == 3 && args[2] >= 10 && args[2] < 10 + VFS_FILES) {
+            const char *data = vfs[args[2] - 10].data;
+            CHECK((size_t)args[1] == strlen(data));
+            memcpy((void *)args[0], data, (size_t)args[1]);
             return 0;
         }
         if (cfg_fixture && n == 3 && args[2] == 4) {
@@ -321,9 +338,10 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     case G_FS_WRITE: {
         int len = (int)args[1];
-        if (weapons_fixture && n == 3 && args[2] == 5) {
-            CHECK(len >= 0 && strlen(weapons_written) + (size_t)len < sizeof(weapons_written));
-            strncat(weapons_written, (const char *)args[0], (size_t)len);
+        if (vfs_active && n == 3 && args[2] >= 10 && args[2] < 10 + VFS_FILES) {
+            char *data = vfs[args[2] - 10].data;
+            CHECK(len >= 0 && strlen(data) + (size_t)len < sizeof(vfs[0].data));
+            strncat(data, (const char *)args[0], (size_t)len);
             return len;
         }
         if (cfg_fixture && n == 3 && args[2] == 4) {
@@ -350,7 +368,7 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return len;
     }
     case G_FS_FCLOSE_FILE:
-        CHECK(n == 1 && (args[0] == 1 || args[0] == 2 || (cfg_fixture && args[0] == 4) || (weapons_fixture && args[0] == 5)
+        CHECK(n == 1 && (args[0] == 1 || args[0] == 2 || (cfg_fixture && args[0] == 4) || (vfs_active && args[0] >= 10 && args[0] < 10 + VFS_FILES)
 #ifdef ET_LUA
                          || (lua_fixture_active && args[0] == 3)
 #endif
@@ -2983,23 +3001,52 @@ static void test_server_check(void) {
 static void test_default_weapon_restrictions(void) {
     qboolean (*read_restrictions)(void) = sym("G_ReadWeaponRestrictions");
     weapon_restriction_t *wr = sym("weapon_restrictions");
-    static char copy[sizeof(weapons_written)];
+    const char *made;
     int i;
-    weapons_fixture = 1; weapons_cfg = NULL; weapons_creates = weapons_write_fail = 0;
+    vfs_reset(); vfs_active = 1;
     reset_messages(); CHECK(!read_restrictions());
-    CHECK(weapons_creates == 1 && strstr(console_output, "Created default weapon restrictions config"));
+    CHECK(vfs_creates("nq_weapons.cfg") == 1 && strstr(console_output, "Created default weapon restrictions config"));
     CHECK(!strstr(console_output, "could not open weapon restrictions"));
-    CHECK(strstr(weapons_written, "\n[minplayers]\n") && strstr(weapons_written, "\n[maxweap]\n") &&
-          strstr(weapons_written, "\n[percentage]\n") && strstr(weapons_written, "//   WP_PANZERFAUST\n"));
-    snprintf(copy, sizeof(copy), "%s", weapons_written); weapons_cfg = copy;
-    reset_messages(); CHECK(read_restrictions()); CHECK(weapons_creates == 1);
+    CHECK(!vfs_get("nq_weapons_testmap.cfg"));
+    made = vfs_get("nq_weapons.cfg");
+    CHECK(made && strstr(made, "\n[minplayers]\n") && strstr(made, "\n[maxweap]\n") &&
+          strstr(made, "\n[percentage]\n") && strstr(made, "//   WP_PANZERFAUST\n"));
+    reset_messages(); CHECK(read_restrictions()); CHECK(vfs_creates("nq_weapons.cfg") == 1);
     CHECK(strstr(console_output, "Reading restrictions from file \"nq_weapons.cfg\""));
     CHECK(!strstr(console_output, "warning missing"));
     for (i = 0; i < WP_NUM_WEAPONS; ++i) CHECK(!wr[i].restricted && !wr[i].disabled);
-    weapons_cfg = NULL; weapons_write_fail = 1;   /* read-only mod folder: old warning */
+    vfs_reset(); vfs_write_fail = 1;   /* read-only mod folder: old warning */
     reset_messages(); CHECK(!read_restrictions());
     CHECK(strstr(console_output, "could not open weapon restrictions"));
-    weapons_fixture = weapons_write_fail = 0; weapons_cfg = NULL;
+    vfs_reset(); vfs_active = 0;
+}
+
+/* A server with only ET: Legacy gets the guide/vote templates once; files the
+ * owner already has (folder or pk3) are never replaced. */
+static void test_first_start_files(void) {
+    void (*first_start)(void) = sym("G_CreateFirstStartFiles");
+    static const char *names[] = { "overzealous-server.cfg", "default_pub.cfg", "default_comp.cfg" };
+    int i;
+    vfs_reset(); vfs_active = 1;
+    reset_messages(); first_start();
+    for (i = 0; i < 3; ++i) CHECK(vfs_creates(names[i]) == 1 && vfs_get(names[i]) && vfs_get(names[i])[0] == '/');
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_ownerGUID \"\"\n"));
+    CHECK(strstr(console_output, "Created overzealous-server.cfg") && strstr(console_output, "Created default_comp.cfg"));
+    /* Templates are inert: every non-blank line is a comment. */
+    for (i = 0; i < 3; ++i) {
+        const char *line = vfs_get(names[i]);
+        while (*line) { CHECK(*line == '\n' || !strncmp(line, "//", 2)); line = strchr(line, '\n'); CHECK(line); ++line; }
+    }
+    reset_messages(); first_start();
+    for (i = 0; i < 3; ++i) CHECK(vfs_creates(names[i]) == 1);
+    CHECK(!strstr(console_output, "Created"));
+    vfs_reset(); vfs_put("default_pub.cfg", "set g_friendlyFire 0\n");
+    reset_messages(); first_start();
+    CHECK(!strcmp(vfs_get("default_pub.cfg"), "set g_friendlyFire 0\n") && vfs_creates("default_pub.cfg") == 0);
+    CHECK(vfs_creates("default_comp.cfg") == 1);
+    vfs_reset(); vfs_write_fail = 1; reset_messages(); first_start();
+    CHECK(strstr(console_output, "Could not create overzealous-server.cfg"));
+    vfs_reset(); vfs_active = 0;
 }
 
 #include "game_security.inc"
@@ -3027,7 +3074,7 @@ int main(int argc, char **argv) {
     bit_set = sym("COM_BitSet"); bit_clear = sym("COM_BitClear"); bit_check = sym("COM_BitCheck");
     if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); rmdir(home); return 0; }
     test_server_check();
-    test_default_weapon_restrictions();
+    test_default_weapon_restrictions(); test_first_start_files();
     test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_showbans_paging(); test_mute_commands();
     test_ban_creation();
     test_vectors(); test_shrub_chat_tokenization(); test_string_replacement(); test_custom_command_dispatch();

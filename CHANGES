@@ -9,6 +9,34 @@
 NewMod change log
 =================
 
+2026-12-04 (night) — Arena.ai Agent Mode
+---------------------------------------
+Fresh server with only ET: Legacy installed
+* Owner bootstrap: new cvar g_ownerGUID (default empty). After the database
+  loads, G_DB_BootstrapOwner() gives that GUID the top level while nobody
+  holds it, saves the record, and calls the new G_OZ_EnsureAdminKey() to
+  create admin-<GUID>.key if it is missing. The log prints the key path and
+  the client filename/ozauth instructions, never key material. It never
+  demotes anyone, never adds a second owner and never replaces a key. Every
+  assignment is audited. With no admins and no g_ownerGUID, the log prints
+  a reminder.
+* First-start files: G_CreateFirstStartFiles() writes overzealous-server.cfg
+  (commented settings guide, not run automatically) and empty
+  default_pub.cfg/default_comp.cfg (exec'd by the pub/comp votes) when they
+  exist nowhere in the search path. All lines are comments, so gameplay is
+  unchanged. Uses the new G_CreateFileIfMissing(), which never overwrites.
+* Together with the earlier changes, a fresh server now creates the private
+  folder, scope key, database contents, owner login key, nq_weapons.cfg and
+  the templates above on its first start. The map-vote list comes from the
+  installed maps. GeoIP.dat (third-party) is the only optional file not
+  created.
+* INSTALL.txt: new "FRESH SERVER" section; database section updated.
+* Tests: the harness now has a small in-memory mod folder. Added tests for
+  template creation, the comment-only property, no overwrite (including an
+  existing owner file), the read-only folder, and owner bootstrap: no-admin
+  reminder, invalid GUID, assignment and persistence, key created and then
+  never replaced, idempotent restarts, and refusal of a second owner.
+
 2026-12-04 (evening) — Arena.ai Agent Mode
 -----------------------------------------
 First start creates what the server needs

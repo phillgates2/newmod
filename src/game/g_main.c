@@ -440,6 +440,7 @@ cvarTable_t		gameCvarTable[] =
 	{ NULL, "g_playerDB", "1", CVAR_ARCHIVE | CVAR_LATCH },
 	{ NULL, "g_playerDBStoreIP", "0", CVAR_ARCHIVE | CVAR_LATCH },
 	{ NULL, "g_playerDBAutoInit", "1", CVAR_ARCHIVE },
+	{ NULL, "g_ownerGUID", "", 0 },
 	{ NULL, "g_ozObserve", "1", CVAR_ARCHIVE },
 	//--- don't override the cheat state set by the system
 	{ &g_cheats,							"sv_cheats",							"",										0,															qfalse },
@@ -2102,6 +2103,80 @@ void G_WeaponRestrictions_set( int weapNum, int value, qboolean isDefault, qbool
 }
 
 // core: read the weapon restrictions from the config file..
+// Fresh server support: write a file into the mod folder only when it is not
+// already present anywhere in the search path (folder or pk3). Never overwrites.
+qboolean G_CreateFileIfMissing( const char *name, const char *text ) {
+	fileHandle_t f = 0;
+	int len = trap_FS_FOpenFile(name, &f, FS_READ);
+	if (f) trap_FS_FCloseFile(f);
+	if (len >= 0 && f) return qfalse;
+	f = 0;
+	if (trap_FS_FOpenFile(name, &f, FS_WRITE) < 0 || !f) {
+		G_Printf("Could not create %s in the mod folder (read-only?).\n", name);
+		return qfalse;
+	}
+	trap_FS_Write(text, strlen(text), f);
+	trap_FS_FCloseFile(f);
+	return qtrue;
+}
+
+// Everything else a server with only ET: Legacy installed is missing. The
+// private key store, player database and nq_weapons.cfg are created by their
+// own loaders. These files are guides/templates: nothing here is executed
+// automatically or changes gameplay until the owner edits it.
+void G_CreateFirstStartFiles( void ) {
+	static const char *serverGuide =
+		"// overzealous-server.cfg - settings guide, created on first start.\n"
+		"// Not executed automatically. Copy the lines you want into the server\n"
+		"// config your host or LinuxGSM starts with, or add this line to it:\n"
+		"//   exec overzealous-server.cfg\n"
+		"// Lines starting with // are comments. Remove the // to use a setting.\n"
+		"\n"
+		"// --- Owner (fresh server) ---\n"
+		"// Your 32-hex ET GUID (type cl_guid in your game console). It must be set\n"
+		"// before the map loads, i.e. in the startup config. On the next start the\n"
+		"// server makes this GUID the Owner (top level) and writes your login key\n"
+		"// to ~/.overzealous-private/admin-<GUID>.key; copy it to your PC privately.\n"
+		"//set g_ownerGUID \"\"\n"
+		"\n"
+		"// --- Admins and player database (defaults shown) ---\n"
+		"//set g_requireAdminAuth 1     // admins must prove their key with /ozauth\n"
+		"//set g_playerDB 1             // private SQLite player/admin database\n"
+		"//set g_playerDBAutoInit 1     // fill a new database on first start\n"
+		"//set g_playerDBStoreIP 0      // store last IP per player\n"
+		"\n"
+		"// --- Game type ---\n"
+		"//set g_gametype 6             // 6 = map voting (uses every map on the server)\n"
+		"//set g_maxMapsVotedFor 6      // maps offered per vote\n"
+		"\n"
+		"// --- Optional extras ---\n"
+		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"
+		"// Weapon limits live in nq_weapons.cfg (created on first start).\n"
+		"// The pub/comp votes run default_pub.cfg / default_comp.cfg.\n";
+	static const char *pubGuide =
+		"// default_pub.cfg - run when a \"pub\" vote passes. Created on first start.\n"
+		"// Empty by default (the vote changes nothing). Add public-play settings,\n"
+		"// for example:\n"
+		"//   set g_friendlyFire 1\n"
+		"//   set g_doWarmup 0\n";
+	static const char *compGuide =
+		"// default_comp.cfg - run when a \"comp\" vote passes. Created on first start.\n"
+		"// Empty by default (the vote changes nothing). Add competition settings,\n"
+		"// for example:\n"
+		"//   set g_friendlyFire 1\n"
+		"//   set g_doWarmup 1\n"
+		"//   set match_readypercent 100\n";
+	if (G_CreateFileIfMissing("overzealous-server.cfg", serverGuide)) {
+		G_Printf("Created overzealous-server.cfg (settings guide; set g_ownerGUID in your startup config to create the owner).\n");
+	}
+	if (G_CreateFileIfMissing("default_pub.cfg", pubGuide)) {
+		G_Printf("Created default_pub.cfg (empty template for the pub vote).\n");
+	}
+	if (G_CreateFileIfMissing("default_comp.cfg", compGuide)) {
+		G_Printf("Created default_comp.cfg (empty template for the comp vote).\n");
+	}
+}
+
 // Write a commented, empty nq_weapons.cfg template. Called only when neither
 // the map-specific nor the default file exists, so nothing is overwritten.
 qboolean G_CreateDefaultWeaponRestrictions(void) {
@@ -3292,6 +3367,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// core: loading weapons restrictions from file..
 	// note: this must be done after registering the cvars.
 	G_ReadWeaponRestrictions();
+	G_CreateFirstStartFiles();
 
 	// core: check the used csMethod: new "ConfigString" method..
 	// Only "unlatch" the newly set value (copy value to csMethod)
@@ -3547,7 +3623,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_DB_Init();
 	G_DB_AutoInit();
 	if (G_DB_Enabled()) {
-		if (G_DB_Healthy()) G_DB_Load();
+		if (G_DB_Healthy() && G_DB_Load()) G_DB_BootstrapOwner();
 	} else if (g_shrubbot.string[0]) {
 		G_shrubbot_readconfig(NULL, 0);
 	}
