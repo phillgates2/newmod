@@ -238,12 +238,12 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
                     i += 1
                     continue
                 cells = re.split(r"(?<!\\)\|", raw.strip("|"))
-                rows.append([c.strip() for c in cells])
+                rows.append([c.strip().replace("\\|", "|") for c in cells])
                 i += 1
             ncol = max(len(r) for r in rows)
             rows = [r + [""] * (ncol - len(r)) for r in rows]
             lens = [max(len(r[c]) for r in rows) for c in range(ncol)]
-            widths = [min(max(l, 6), 70) for l in lens]
+            widths = [min(max(l, 10), 70) for l in lens]
             flow.append(table(rows, widths))
             flow.append(Spacer(1, 5))
             continue
@@ -545,6 +545,30 @@ def get_wp_enum():
     return re.findall(r'"(WP_\w+)"', blk)
 
 
+def get_weapon_switches():
+    """[(define, cvar, value, [WP_* ids])] from BG_WeaponOffBit() in bg_misc.c, so the
+    table follows the code. Bits that are not a weapon ID (throwing knives) get []."""
+    t = read("src/game/bg_misc.c")
+    blk = t[t.index("int BG_WeaponOffBit("):]
+    blk = blk[:blk.index("\n}\n")]
+    vals = flag_reference.define_values()
+    ids, pending = {}, []
+    for tok in re.finditer(r"case\s+(WP_\w+)\s*:|bit\s*=\s*(WOF2?_\w+)", blk):
+        if tok.group(1):
+            pending.append(tok.group(1))
+        else:
+            ids.setdefault(tok.group(2), []).extend(pending)
+            pending = []
+    out = []
+    for name, v in vals.items():
+        m = re.match(r"WOF(2?)_(\w+)$", name)
+        if not m or m.group(2) in ("ALL", "DEFAULT"):
+            continue
+        out.append((name, "g_weaponsOff2" if m.group(1) else "g_weaponsOff", v, ids.get(name, [])))
+    out.sort(key=lambda r: (r[1], r[2]))
+    return out
+
+
 def get_make_targets():
     mk = read("Makefile").splitlines()
     out = []
@@ -645,6 +669,7 @@ def build(out):
     cgcmds = get_cgame_cmds()
     weapons = get_weapons()
     wp = get_wp_enum()
+    switches = get_weapon_switches()
     targets = get_make_targets()
     ver = version()
     commit = git_info()
@@ -797,13 +822,64 @@ def build(out):
 
     # Weapons
     story.append(H("Weapons", 1))
+    n_inv = min(len(wp), 64)
     story.append(P("%d weapon definition files in <font name='DVM'>pak/weapons</font> (values from the "
-                   "<i>both</i> block: damage per hit and base spread). The game has %d weapon slots in the "
-                   "WP_* enum." % (len(weapons), len(wp))))
+                   "<i>both</i> block: damage per hit and base spread). The WP_* enum has %d IDs: ET: Legacy "
+                   "networks exactly 64 inventory weapons (IDs 0-63, MAX_WEAPONS 64), and IDs 64-%d are "
+                   "entity-only (thrown or placed objects that never sit in an inventory: the M97 merged into "
+                   "the shotgun, the smoke trail, the map mortar, and the Bouncing Betty, poison-gas landmine and "
+                   "molotov types)." % (len(weapons), len(wp), len(wp) - 1)))
     story.append(table([["File", "Name", "Stats name", "Damage", "Spread", "Traits"]] + weapons,
                        [22, 20, 20, 9, 9, 20], mono_cols=(0,)))
     story.append(H("Weapon enum (WP_*)", 2))
-    story.append(P(", ".join("%d&nbsp;<font name='DVM'>%s</font>" % (i, w) for i, w in enumerate(wp))))
+    story.append(P("<b>Inventory (networked):</b> " + ", ".join(
+        "%d&nbsp;<font name='DVM'>%s</font>" % (i, w) for i, w in enumerate(wp[:n_inv]))))
+    if len(wp) > n_inv:
+        story.append(P("<b>Entity-only:</b> " + ", ".join(
+            "%d&nbsp;<font name='DVM'>%s</font>" % (i + n_inv, w) for i, w in enumerate(wp[n_inv:]))))
+
+    # Per-weapon on/off switches (g_weaponsOff / g_weaponsOff2)
+    story.append(H("Switching weapons on and off", 2))
+    story.append(P("Every weapon from ET, No Quarter and Jaymod has its own bit in "
+                   "<font name='DVM'>g_weaponsOff</font> (guns, default 0) or "
+                   "<font name='DVM'>g_weaponsOff2</font> (grenades, explosives, tools and moves, default "
+                   "4096 = molotov off). Add the values of the weapons to switch off and set the total; it takes "
+                   "effect immediately. A switched-off weapon is greyed out in the limbo menu, is not given at "
+                   "spawn, by <font name='DVM'>/give</font>, war modes or level-ups, cannot be picked up, and is "
+                   "taken from anyone holding it. If every primary of a class is off, the class spawns with the "
+                   "next allowed class weapon, or only its pistol. Scoped, deployed, silenced and detonator modes "
+                   "follow the base weapon, as the ID column shows."))
+    rows = [["Value", "Switch", "Weapon IDs it covers"]]
+    for cvar in ("g_weaponsOff", "g_weaponsOff2"):
+        rows.append(["", "-- %s --" % cvar, ""])
+        for name, cv, v, ids in switches:
+            if cv == cvar:
+                rows.append([str(v), name, ", ".join(ids) if ids else "(knife alt-fire throw; not a weapon ID)"])
+    story.append(table(rows, [13, 30, 57], mono_cols=(0, 1, 2)))
+    story.append(Spacer(1, 6))
+    story.append(table([["Example", "Effect"],
+                        ["set g_weaponsOff 98304", "No Panzerfaust (32768) and no Bazooka (65536)."],
+                        ["set g_weaponsOff 29360128", "No covert ops rifles: scoped Garand (4194304) + "
+                         "scoped K43 (8388608) + FG42 (16777216)."],
+                        ["set g_weaponsOff2 0", "Everything on, including the molotov."],
+                        ["set g_weaponsOff2 4099", "Molotov off (default 4096) plus no frag grenades of either "
+                         "team (1 + 2)."],
+                        ["set g_weaponsOff2 2", "Molotov on; Allied frag grenades off, so Allied grenade slots "
+                         "throw only molotovs."],
+                        ["set g_weaponsOff2 4192", "Molotov off plus Bouncing Betty (64) and poison-gas (128) "
+                         "landmines off: engineers keep standard mines only."]], [32, 68], mono_cols=(0,)))
+    story.append(Spacer(1, 6))
+    story.append(P("<b>Molotov.</b> The engine has no free inventory slot, so the molotov is a type of the frag "
+                   "grenade slot and uses the same ammo. With molotovs on, alt-fire while holding grenades, or "
+                   "<font name='DVM'>/nadetype frag|molotov</font> (no argument toggles), switches the type. "
+                   "If the team's frag grenade is off but molotovs are on, the slot throws only molotovs. A "
+                   "landed molotov burns for 8 seconds, doing fire damage around it every half second; "
+                   "clients draw flames, a burn sound and an orange light."))
+    story.append(P("<b>Landmine types.</b> Alt-fire with landmines, or "
+                   "<font name='DVM'>/minetype standard|betty|gas</font>, picks the type of the next mine. "
+                   "Switched-off types are skipped; engineers lose the landmine slot only when all three types "
+                   "(32, 64 and 128) are off. <b>Careful:</b> switching off pliers (4194304), dynamite (16) or "
+                   "the revive syringe (65536) can make objectives or revives impossible."))
     story.append(H("Experimental adrenaline bits", 2))
     story.append(table([["Setting", "Effect"],
                         ["g_medics + 8192", "Enable WP_ADRENALINE_SHARE (shared syringe, slot 63). Needs g_adrenaline 256."],

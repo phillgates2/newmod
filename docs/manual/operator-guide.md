@@ -5,6 +5,24 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in this build
+
+Changes since the last released build (PR #14 and PR #15). Defaults leave the
+existing game the same, except that engineers now carry a tripmine.
+
+| Feature | How to use it | Default |
+| --- | --- | --- |
+| Medics without adrenaline | Add `32768` to `g_medics` (`set g_medics 32833`). | off |
+| No `/kill` during combat | Add `256` to `g_slashKill`; length `g_slashKillCombatTime` seconds. Trip mines, landmines and other explosives count as combat. | off, 5 s |
+| Engineer laser tripmines (Jaymod) | `g_tripmines` = mines each engineer may have placed at once; `0` removes them. The laser is visible to everyone. | 2 |
+| Landmine types (Jaymod) | Alt-fire with landmines, or `/minetype standard\|betty\|gas`: standard, Bouncing Betty, poison gas. | standard |
+| Covert ops poison-gas grenade (Jaymod) | Given to covert ops in its own slot. | on |
+| Underwater landmines | Add `64` to `g_weapons`: mines resting on the floor under water can be armed and defused. | off |
+| Per-weapon switches | `g_weaponsOff` (27 guns) and `g_weaponsOff2` (25 grenades, explosives, tools and moves): one bit per ET, NQ and Jaymod weapon. Works live. | all on |
+| Molotov (Jaymod) | Remove `4096` from `g_weaponsOff2` (e.g. `set g_weaponsOff2 0`). Alt-fire with grenades or `/nadetype frag\|molotov` switches the grenade type. | off |
+| 64-weapon network limit | ET: Legacy networks 64 weapons; the M97 is merged into the shotgun. Clients **must** have the new PK3 (see section 3). | - |
+| Bot fix | Omni-bots no longer hang choosing a primary weapon when all of theirs are switched off. | - |
+
 ## 1. What Overzealous is
 
 Overzealous is an **experimental** Enemy Territory mod for ET: Legacy servers.
@@ -105,6 +123,14 @@ owner and never replaces an existing key. Every action is written to the log.
    * `Overzealous:` (first-start files)
 4. If you still have a `shrubbot.cfg` and the database is empty, the first
    start imports it automatically. Back up the file first. `nq_noq` must be 0.
+5. **Builds from 2026-12-05 on (tripmines and later) change the weapon
+   numbering.** Server and clients must use the same PK3: keep `sv_pure 1`
+   and allow downloads so players get the new `overzealous-all.pk3`
+   automatically, and delete older Overzealous PK3s from the server. Saved
+   `nq_weapons.cfg` limits are by name and keep working.
+6. New cvars keep the old game unless you set them: `g_weaponsOff 0`,
+   `g_weaponsOff2 4096` (only the molotov off) and `g_tripmines 2`. Add them
+   to your server config to make the choice explicit.
 
 ## 4. Managing admins
 
@@ -212,6 +238,12 @@ one database and one scope.
 | `/ozauth` is rate-limited | Wait 5 seconds and try again. |
 | The server does not load the mod | The qagame file is missing next to the PK3, or it is for the wrong architecture (i386 or x86_64). |
 | Old behaviour after an upgrade | An older Overzealous PK3 is still in the search path. Remove it. |
+| Players see wrong weapon models or icons, or predict wrongly | The client still has an Overzealous PK3 from before 2026-12-05. Make sure downloads are on and the old PK3 is gone from the server. |
+| A class spawns with only a pistol | All its primary weapons are switched off in `g_weaponsOff`. Clear the bits for at least one of them. |
+| "... is switched off" when choosing a weapon | That weapon's bit is set in `g_weaponsOff`/`g_weaponsOff2` (Part III, *Switching weapons on and off*). |
+| Grenades come out as molotovs | The player picked molotov (alt-fire with grenades or `/nadetype frag`), or the team's frag grenade is switched off while molotovs are on. |
+| Engineers can't build, repair or defuse | `g_weaponsOff2` contains 4194304 (pliers). |
+| Engineers have no tripmine | `g_tripmines 0` or `g_weaponsOff2` contains 512. |
 
 ## 8. Backups and privacy
 
@@ -229,6 +261,9 @@ one database and one scope.
   clients and Omni-Bot, and an independent security review are still
   outstanding.
 * Windows and macOS modules are cross-compiled and have not been run.
+* Tripmines, landmine types, underwater landmines, the weapon switches and
+  the molotov (including its fire effect) pass the automated tests but have
+  not yet been played on a live server.
 * MAC addresses and fingerprints can be spoofed. The challenge-response login
   is not TLS and does not protect against an active relay or a stolen key.
 * Retail ET media and third-party media are not included. See LEGAL and
