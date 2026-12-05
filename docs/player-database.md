@@ -16,7 +16,7 @@ it. An uninitialized, incompatible, inaccessible or failed enabled database
 never a fallback to the legacy files.
 
 **First start (automatic, `g_playerDBAutoInit 1`, the default).** The server
-creates its private directory, key and `players.sqlite3`, then fills the new
+creates its scope key and `players.sqlite3` in the mod folder, then fills the new
 store once:
 
 * If a non-empty `g_shrubbot` file (default `shrubbot.cfg`) exists, it is
@@ -31,8 +31,9 @@ store once:
 **Owner on a fresh server.** Put `set g_ownerGUID "<32-hex ET GUID>"` in the
 startup config (it must be set before the map loads). While nobody holds the
 top level, startup assigns that GUID the top level (`Owner` after `dbinit`),
-saves it, and creates its login key `admin-<GUID>.key` in the private store
-if none exists, printing the path. It never demotes anyone, never adds a
+saves it, and creates its login key in the database if none exists, plus a
+copy `admin-<scope>-<GUID>.key` in the mod folder for the owner to take to
+their PC (the path is printed; delete the copy from the server afterwards). It never demotes anyone, never adds a
 second owner, and never replaces a key. Afterwards the setting is harmless
 and can stay. Without it, a store with no admins logs a reminder.
 
@@ -79,19 +80,74 @@ old files. It is **not** an export or synchronization operation: the old file
 will be stale. Do not switch modes on a live server expecting equivalent
 permissions. There are never two automatic authorities.
 
+## One database for everything about a player
+
+Since 2026-12-06 (schema version 3) the database is the only place the server
+keeps player data. For each player, keyed by GUID, it holds the profile,
+aliases, play counters, saved XP, admin level and flags, bans and mutes,
+history, the operator note, the fingerprint-consent hash, **reports made by
+and against them**, and **their admin login key**. It also holds the
+**server scope key**. Deleting an offline profile (`!userdelete`) deletes its
+login key with it.
+
+| Table | Contents |
+| --- | --- |
+| `players`, `aliases`, `saved_xp`, `admins`, `sanctions`, `events` | Profiles, names, XP, levels, bans/mutes, history. |
+| `credentials` | One 32-byte admin login key per GUID (deleted with the profile). |
+| `reports` | `!report` reports: time, reporter, target, reason (newest 10,000). |
+| `server` | The server scope key and one-time import markers. |
+| `levels`, `commands`, `meta` | Level definitions, custom commands, initialization state. |
+
+On the first start of this build the database **absorbs the old files**:
+
+* `server-scope.key` and every `admin-<GUID>.key` in the mod folder (and in
+  the old `~/.overzealous-private` folder) are stored in the database and,
+  after the commit, deleted. A file whose key differs from one already stored
+  is left in place and reported; the stored key always wins. The scope stays
+  the same, so admins' existing client keys keep working.
+* Legacy NQ XP save files (`g_XPSaveDirectory/<guid>.xp`) are imported once.
+  XP already in the database wins; the files are left as a backup.
+* New reports go to the database instead of `reports.log`. An existing
+  `reports.log` is not imported (it has no reliable structure); keep or
+  delete it yourself.
+
+Version 1 and 2 stores are backed up before the migration. Secure deletion is
+on, so deleted keys and reports are overwritten inside the file.
+
+**What stays a file.** The admin's own copy of their login key must be on
+their PC to log in, so `oz_enroll`, `oz_exportkey` and the owner bootstrap
+write a copy named `admin-<scope>-<GUID>.key` (mode 600, never overwritten)
+into the mod folder. The server never reads it; move it to the admin's PC
+privately and delete it from the server. Startup reminds you while copies
+remain. Client key files on players' own PCs are, of course, not in the
+server database. NQ configs, map-vote history and the admin log are server
+settings and logs, not player records, and stay files.
+
+With `g_playerDB 0` (legacy mode) none of this applies: keys stay as
+`server-scope.key` and `admin-<GUID>.key`, reports go to `g_ReportFile`.
+
 ## Private location and backups
 
-The database is native OS storage, never `trap_FS`, a PK3 or a download:
+The database is `players.sqlite3` directly in the mod's root folder (the
+folder `qagame` is loaded from, e.g. `ozmod/`). It is opened with native OS
+calls, never `trap_FS`, and is never in a PK3 or offered for download
+(ET: Legacy only serves referenced `.pk3` files):
 
-* Unix: `$HOME/.overzealous-private[-PROFILE]/players.sqlite3`, directory 0700,
-  file 0600, owner/link/symlink checks.
-* Windows: `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\players.sqlite3`;
-  reparse points/hardlinks are rejected. The operator must restrict account
-  and directory ACLs, as for the key store.
+* Unix: file mode 0600, owned by the server user, a single link and not a
+  symlink. The mod folder must be owned by the server user and must not be
+  writable by everyone (group-writable is fine).
+* Windows: reparse points/hardlinks are rejected. The operator must restrict
+  account and folder ACLs, as for the key store.
+* Builds before 2026-12-06 used `$HOME/.overzealous-private[-PROFILE]/`
+  (Windows `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\`). On first start
+  the files there are moved into the mod folder automatically; nothing in the
+  mod folder is overwritten, and the log reports what moved.
+* `dbbackup` copies are `players-backup-<random>.sqlite3` in the same folder.
 
-`PROFILE` is the optional validated `OZ_SECURITY_PROFILE` process environment
-variable. Give every server process its **own profile**. Do not share a live
-store between game processes: compatibility views are process-local caches.
+If several server processes share one mod folder, give each its own optional
+`OZ_SECURITY_PROFILE=<name>` process environment variable: its files are then
+`<name>.players.sqlite3` and so on. Do not share a live store between game
+processes: compatibility views are process-local caches.
 SQLite is statically bundled, so no SQLite server or runtime package is needed.
 
 Trusted-console-only maintenance (no `!` prefix, no arguments):
@@ -103,21 +159,26 @@ Trusted-console-only maintenance (no `!` prefix, no arguments):
 | `dbsave` | Commit all live admin/level/sanction/custom-command views. Normal edits save automatically. |
 | `dbload` | Validate and atomically reload authoritative views; recover after a storage fault. Reconcile connected shrub-owned mutes. |
 | `dbbackup` | Consistent SQLite online backup to a unique private `players-backup-<random>.sqlite3`; never overwrite an older backup. |
+| `dbreports` | Show the newest 20 stored player reports (reporter, target, GUIDs, reason). |
 
 Schema versions are tracked with `PRAGMA user_version`. Version 1 holds
 profiles/admin data; the transactional 1→2 migration adds structured saved XP
-and legacy sanction hashes. Existing version-1 stores receive a private
+and legacy sanction hashes; 2→3 adds the `credentials`, `reports` and
+`server` tables. Version-1 and version-2 stores receive a private
 pre-migration backup. Unknown future versions are refused, not downgraded.
-Migrations never import old files. Only the first-start initialization above
-reads the legacy file, and only into an empty store.
+Migrations themselves never read old files. Only the first-start
+initialization above reads the legacy shrubbot file, and only into an empty
+store; key files and legacy XP files are absorbed as described above.
 
 **Restore:** stop the server; preserve the current database and any journal
 sidecars as a set for investigation; copy a verified backup to `players.sqlite3`
 in the same private profile, with the required ownership/permissions; restart
 and check `dbstatus`. Do not replace a live file or edit SQLite behind running
 server views. Backups contain personal data and must be protected and rotated
-by the operator. Credential keys need a **separate secure backup**, and are
-never copied into a database backup.
+by the operator. **The database and every backup now contain the admin login
+keys and the server scope key**: anyone who reads one can log in as any admin.
+Protect backups exactly like the live file (mode 600, private storage,
+encrypted off-site copies) and destroy old ones deliberately.
 
 ## Command structure
 
@@ -140,7 +201,7 @@ are normal. Names with spaces can be matched by an unambiguous fragment.
 | `!useredit <target> -level <number>` | `s`, fine-grained `&` (setlevel), strict lower target/new level for clients; defined levels only. Existing per-user flags retained. |
 | `!useredit <target> -note <text...>` | Same target protection; one note up to 255 bytes. |
 | `!useredit <target> -flags <NQ-flags>` | Trusted console only; existing admin record required. `-` leaves no explicit grants. |
-| `!userdelete <target>` | Same client protection; offline sessions only. Delete profile, aliases, XP and role; **not bans/mutes, audit history or private credentials**. Revoke credentials separately when retiring an admin. |
+| `!userdelete <target>` | Same client protection; offline sessions only. Delete profile, aliases, XP, role and **login key**; **not bans/mutes, reports or audit history**. |
 | `!levlist` / `!levinfo <number>` | Authenticated admin with `s`; omit higher levels from client output. |
 | `levadd <number> <single-word-name> <NQ-flags>` | Trusted console only, bounded by existing NQ limits. |
 | `levedit <number> -name <single-word-name>` | Trusted console only. |
@@ -166,10 +227,9 @@ is never a client permission. RCON/Lua/referee remain separate trust boundaries.
   and checkpoint may be missed; pauses/spectating count as connected time.
   These are diagnostic lifetime observations, not certified match statistics.
 * Structured saved XP when existing `g_XPSave` settings enable it. XP load
-  still uses NQ's expiry, gametype and decay rules. SQLite mode does not need
-  `g_XPSaveDirectory`, read/write old XP files, perform the old conversion, or
-  fall back to old files. **Legacy XP files are not imported by `dbimport`**;
-  preserve them before migration and plan a fresh XP baseline. `/resetxp`
+  still uses NQ's expiry, gametype and decay rules. SQLite mode never writes
+  old XP files or falls back to them; existing files in `g_XPSaveDirectory`
+  are imported once at startup (stored XP wins, files are kept). `/resetxp`
   save-reset paths use the unified store; observed snapshots are independent.
 * Persisted NQ levels, admins, bans, mutes, custom-command definitions,
   including original reasons, expiry encoding, banners and sanctioned IPs.
@@ -178,8 +238,14 @@ is never a client permission. RCON/Lua/referee remain separate trust boundaries.
   observe-only anomaly summaries and admin action names. Some inherited admin
   actions have generic rather than target-specific history; the existing
   admin log is still available. `/warnings` and `!dewarn` remain connection-local;
-  clearing that UI is not erasure of the audit trail. Private reports retain
-  their separate existing privacy/retention system and are not copied here.
+  clearing that UI is not erasure of the audit trail. History only says that a
+  report was stored, never its reason.
+* Player reports (newest 10,000): time, reporter and target name/GUID,
+  reason. Only the trusted console reads them (`dbreports`); in-game
+  notification to admins at `g_viewreport_level` is unchanged.
+* Admin login keys (32 random bytes per enrolled GUID) and the server scope
+  key. They are never shown, logged or sent to clients; `oz_exportkey` only
+  writes a copy file in the mod folder.
 * `g_playerDBStoreIP` defaults **0**. Enabling it stores the latest connecting
   address at checkpoints; disabling clears that field at the next checkpoint.
   Explicit ban records necessarily retain their sanctioned address separately.
@@ -197,8 +263,9 @@ attestation are added. GUIDs, aliases, IPs and fingerprints are spoofable or
 shared: a stored profile is **not proof of identity**. Only cryptographic admin
 login authenticates a credential. Grant access to personal data sparingly.
 There is no automatic age-based purge of profiles or backups; configure an
-operator retention policy. Deleting an admin role/profile does not revoke its
-private key, and deleting a profile does not clear sanctions or historical logs.
+operator retention policy. Deleting a profile deletes its login key but does
+not clear sanctions, reports or historical logs; `!setlevel 0` alone does not
+revoke a key (use `oz_revoke`).
 
 SQLite commits use full synchronous, rollback-journal transactions and a short
 busy timeout on the main game thread. Large imports/backups/view reloads can

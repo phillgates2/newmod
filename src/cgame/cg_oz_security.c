@@ -35,7 +35,12 @@ qboolean CG_OZ_ServerCommand(const char *cmd) {
   if(auth){
     unsigned char key[32],digest[32];
     Com_sprintf(name,sizeof(name),"admin-%s-%s",scope,guid);
-    if(!OZ_PrivateKey(name,key,0)){CG_Printf("OZ: no readable private admin key for this server/GUID; ask the owner to provision it securely.\n");return qtrue;}
+    if(!OZ_PrivateKey(name,key,0)){
+      char path[2304];
+      if(OZ_KeyPath(name,path,sizeof(path)))CG_Printf("OZ: no readable private admin key for this server/GUID (looked for %s: %s). Ask the owner to provision it securely.\n",path,OZ_PrivateError());
+      else CG_Printf("OZ: no readable private admin key for this server/GUID; ask the owner to provision it securely.\n");
+      return qtrue;
+    }
     Com_sprintf(text,sizeof(text),"oz-admin-v1:%s:%s:%s",scope,guid,nonce);
     OZ_HMAC256(key,text,strlen(text),digest);OZ_Hex(digest,32,reply);
     OZ_Erase(key,32);OZ_Erase(digest,32);OZ_Erase(text,sizeof(text));

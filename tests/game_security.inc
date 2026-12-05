@@ -16,7 +16,7 @@ static void test_oz_security(void) {
     const char *guid="0123456789abcdef0123456789abcdef";
     const char *zeros="0000000000000000000000000000000000000000000000000000000000000000";
     usercmd_t cmd={0};
-    setup_clients();reset(-1);require_admin_auth=1;
+    setup_clients();reset(-1);((void (*)(void))sym("G_OZ_InitScope"))();require_admin_auth=1; /* legacy key-file mode (g_playerDB 0) */
     snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"%s",guid);
     snprintf(clients[1].pers.cl_guid,sizeof(clients[1].pers.cl_guid),"%s",guid);
     snprintf(admin0.guid,sizeof(admin0.guid),"%s",guid);

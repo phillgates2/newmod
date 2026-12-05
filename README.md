@@ -365,7 +365,16 @@ Owners must enroll existing admins before deployment; otherwise they retain
 only public level-zero access. See the complete
 [setup, privacy notice and threat model](docs/security-identity.md).
 
-* Owner console: `oz_security`, `oz_enroll <GUID>`, `oz_revoke <GUID>`.
+* **One player database.** Everything the server keeps about a player is in
+  `ozmod/players.sqlite3` (mode 600, read with native OS calls only, never
+  offered for download): profile, aliases, XP, admin level, bans, mutes,
+  history, notes, fingerprint consent, player reports, and the admin login
+  keys, plus the server scope key. Old `server-scope.key`/`admin-<GUID>.key`
+  files (also from `~/.overzealous-private`) and legacy XP save files are
+  moved in automatically on first start. Only the copy of a login key an
+  admin takes to their PC is ever written as a file.
+* Owner console: `oz_security`, `oz_enroll <GUID>`, `oz_exportkey <GUID>`,
+  `oz_revoke <GUID>`, `dbreports`.
 * Client: `/ozauth <verified-server-scope>` after secure key provisioning.
 * Optional: `/ozfingerprint <verified-server-scope>` explicitly consents to
   reading a network MAC and sending/logging **only a server-scoped keyed hash**.
@@ -489,11 +498,13 @@ and NQ records as potentially identifying information.
 
 `!report` can also be sent directly as a client console command. For names
 containing spaces, use a slot number. It accepts at most three reports per map
-connection. `g_ReportFile` defaults to `reports.log` in the engine's writable
-game filesystem; set it to an empty string to disable reports.
+connection. With `g_playerDB 1` (default) reports are stored in the player
+database (read them with `dbreports` in the server console); with
+`g_playerDB 0` they go to `g_ReportFile` (default `reports.log`). Set
+`g_ReportFile` to an empty string to disable reports.
 `g_viewreport_level` defaults to `5`: connected admins must have a positive
 level and meet the threshold to receive a notification. Reports contain
-names, GUIDs and reasons; restrict access to and retention of that file.
+names, GUIDs and reasons; restrict access to and retention of that data.
 
 **Privacy limitation:** Overzealous intercepts report commands before its own chat,
 admin log and Lua client-command hook. ET: Legacy can log or record the raw
@@ -551,7 +562,8 @@ it, configure an existing writable `g_XPSaveDirectory`; normal saves reject
 unsafe GUID filename components. A server using the optional NQ-key fallback
 also needs the corresponding directory with the `_nq` suffix. Back up XP
 files before testing or migrating; the inherited binary save format is
-platform-dependent.
+platform-dependent. With `g_playerDB 1`, saved XP lives in the player database
+and existing XP files in `g_XPSaveDirectory` are imported once at startup.
 
 ## Manual (PDF)
 

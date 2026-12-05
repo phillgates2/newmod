@@ -2154,7 +2154,8 @@ void G_CreateFirstStartFiles( void ) {
 		"// Your 32-hex ET GUID (type cl_guid in your game console). It must be set\n"
 		"// before the map loads, i.e. in the startup config. On the next start the\n"
 		"// server makes this GUID the Owner (top level) and writes your login key\n"
-		"// to ~/.overzealous-private/admin-<GUID>.key; copy it to your PC privately.\n"
+		"// to the player database, with a copy admin-<scope>-<GUID>.key in this mod\n"
+		"// folder: copy that to your PC privately, then delete it from the server.\n"
 		"//set g_ownerGUID \"\"\n"
 		"\n"
 		"// --- Admins and player database (defaults shown) ---\n"
@@ -3648,6 +3649,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	G_DB_Init();
 	G_DB_AutoInit();
+	G_OZ_InitScope(); /* Overzealous 2026-12-06: scope key lives in the player database */
 	if (G_DB_Enabled()) {
 		if (G_DB_Healthy() && G_DB_Load()) G_DB_BootstrapOwner();
 	} else if (g_shrubbot.string[0]) {

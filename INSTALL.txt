@@ -57,8 +57,9 @@ INSTALL FROM THE PK3
    matching client. Existing NQ/Jaymod/Oz client binaries are not substitutes.
 5. IMPORTANT: g_requireAdminAuth defaults to 1. Independently verify admins
    and provision their private credentials before relying on in-game access.
-   Read docs/security-identity.md inside the PK3 or source repository. Never
-   put credential .key files in ozmod, a PK3, Git or a game download folder.
+   Read docs/security-identity.md inside the PK3 or source repository. The
+   server keeps every login key inside ozmod/players.sqlite3; never put a
+   .key file or the database in a PK3, Git or a game download folder.
    Fingerprinting requires explicit consent; declining permits play. Timing
    detection is observe-only and never automatically kicks/bans players.
 6. Verify extracted files against the PK3's SHA256SUMS. For example, extract
@@ -98,20 +99,25 @@ FRESH SERVER (only ET: Legacy installed)
      set fs_game ozmod            (or +set fs_game ozmod on the command line)
      set g_ownerGUID "<your 32-hex ET GUID>"   (type cl_guid in your game)
 3. Start the server. The first start creates, and never overwrites later:
-     ~/.overzealous-private/          private folder (mode 700)
-       server-scope.key               server scope for admin logins
-       players.sqlite3                player/admin database, filled once:
-                                      level 0 Player, level 5 Owner
-       admin-<your GUID>.key          your owner login key (g_ownerGUID)
+     ozmod/players.sqlite3            the one player database (mode 600,
+                                      never in a PK3 or a download): every
+                                      player's profile, XP, level, bans,
+                                      mutes, history and reports, the admin
+                                      login keys and the server scope key.
+                                      Filled once: level 0 Player, level 5
+                                      Owner, your owner login key
+     ozmod/admin-<scope>-<GUID>.key   a COPY of your login key to take to
+                                      your PC (the server never reads it)
      ozmod/nq_weapons.cfg             weapon limits template (none set)
      ozmod/overzealous-server.cfg     settings guide (not run automatically)
      ozmod/default_pub.cfg            empty template for the pub vote
      ozmod/default_comp.cfg           empty template for the comp vote
      ozmod/mapvoteinfo.txt            map-vote history (g_gametype 6)
-   The log prints each file it creates and the path of your login key.
-4. Copy admin-<your GUID>.key privately (SFTP/SCP) to your PC, rename it
-   admin-<scope>-<GUID>.key as printed, put it in your client's private
-   folder (docs/security-identity.md), then type /ozauth <scope> in game.
+   The log prints each file it creates and the path of the key copy.
+4. Copy admin-<scope>-<GUID>.key privately (SFTP/SCP) into your game's ozmod
+   folder (Linux ~/.etlegacy/ozmod, Windows Documents\ETLegacy\ozmod) - the
+   name is already right - then delete it from the server and type
+   /ozauth <scope> in game. Lost it? Run oz_exportkey <GUID> on the server.
 Not created (third-party data): GeoIP.dat for g_countryflags 1.
 
 UNIFIED PLAYER/ADMIN DATABASE (enabled by default)
@@ -122,6 +128,12 @@ first; nq_noq must be 0), otherwise levels 0 Player and 5 Owner are created.
 A failed import keeps the database uninitialized and refuses connections so
 nothing is lost; fix the file and restart. g_playerDBAutoInit 0 restores the
 manual dbimport/dbinit step. There is no automatic legacy fallback.
+Upgrading from an older build: the first start moves server-scope.key and
+every admin-<GUID>.key into the database and deletes the files (a file whose
+key differs from the one already stored is left alone and reported), and
+copies legacy XP save files from g_XPSaveDirectory in once (the old files are
+kept as a backup). Player reports are stored in the database too (console:
+dbreports) instead of reports.log.
 SQLite stores profiles, levels, admins, bans/mutes, custom commands and XP
 outside downloadable files, in the existing private security profile.
 Run dbstatus and dbbackup; keep private keys separately backed up. No legacy

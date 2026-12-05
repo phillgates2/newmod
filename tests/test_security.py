@@ -51,13 +51,78 @@ class SecurityTests(unittest.TestCase):
         self.lib.OZ_MakeFingerprint(scope, bytes(32), mac, fp)
         self.assertNotEqual(fp.value, first)
 
+    # Overzealous, Arena.ai, 2026-12-06: private files live directly in the
+    # mod folder, the folder the module was loaded from. These tests load a
+    # copy of qagame from a temporary "ozmod" folder so that lookup is real.
+    @classmethod
+    def private_module(cls):
+        if not hasattr(cls, "_priv"):
+            import shutil
+            cls._privroot = tempfile.mkdtemp(prefix="oz-private-test-")
+            cls.moddir = Path(cls._privroot) / "ozmod"
+            cls.moddir.mkdir()
+            cls.moddir.chmod(0o755)
+            copy = cls.moddir / f"qagame.mp.{ARCH}.so"
+            shutil.copy2(MODDIR / f"qagame.mp.{ARCH}.so", copy)
+            lib = ctypes.CDLL(str(copy))
+            lib.OZ_PrivateDataFile.argtypes = [ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+            lib.OZ_PrivateKey.argtypes = [ctypes.c_char_p, ctypes.c_void_p, ctypes.c_int]
+            lib.OZ_PrivateError.restype = ctypes.c_char_p
+            lib.OZ_PrivateDir.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+            lib.OZ_TakePrivateNotice.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+            lib.OZ_IsModuleFolder.argtypes = [ctypes.c_char_p]
+            cls._priv = lib
+        return cls._priv
+
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, "_privroot"):
+            import shutil
+            shutil.rmtree(cls._privroot, ignore_errors=True)
+
+    def setUp(self):
+        lib = self.private_module()
+        self.moddir.chmod(0o755)
+        for f in self.moddir.iterdir():
+            if not f.name.startswith("qagame."):
+                f.unlink()
+        lib.OZ_TakePrivateNotice(ctypes.create_string_buffer(1024), 1024)
+
+    def why(self):
+        return self._priv.OZ_PrivateError().decode()
+
+    def test_private_files_are_in_the_mod_folder(self):
+        lib = self._priv
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
+            os.environ.pop("OZ_SECURITY_PROFILE", None)
+            out = ctypes.create_string_buffer(2304)
+            self.assertEqual(lib.OZ_PrivateDir(out, len(out)), 1)
+            self.assertEqual(Path(out.value.decode()), self.moddir.resolve())
+            key = ctypes.create_string_buffer(32)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 1)
+            self.assertEqual(Path(out.value.decode()), self.moddir.resolve() / "players.sqlite3")
+            self.assertTrue((self.moddir / "server-scope.key").is_file())
+            # nothing is created anywhere else
+            self.assertEqual(list(Path(home).iterdir()), [])
+            self.assertEqual(lib.OZ_IsModuleFolder(str(self.moddir).encode()), 1)
+            self.assertEqual(lib.OZ_IsModuleFolder(str(self.moddir) .encode() + b"/"), 1)
+            self.assertEqual(lib.OZ_IsModuleFolder(home.encode()), 0)
+            self.assertEqual(lib.OZ_IsModuleFolder(b"/no/such/folder"), -1)
+            # a symlinked path to the mod folder is the same folder
+            alias = Path(home) / "alias"
+            alias.symlink_to(self.moddir)
+            self.assertEqual(lib.OZ_IsModuleFolder(str(alias).encode()), 1)
+
     def test_private_database_file_rejects_links_and_unsafe_modes(self):
+        lib = self._priv
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
             with patch.dict(os.environ, OZ_SECURITY_PROFILE="db-path-fixture"):
                 out = ctypes.create_string_buffer(2304)
-                path_for = self.lib.OZ_PrivateDataFile
+                path_for = lib.OZ_PrivateDataFile
                 self.assertEqual(path_for(b"players", out, len(out), 1), 1)
                 path = Path(out.value.decode())
+                self.assertEqual(path, self.moddir.resolve() / "db-path-fixture.players.sqlite3")
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 path.write_bytes(b"existing data must survive")
                 self.assertEqual(path_for(b"players", out, len(out), 1), 0)
@@ -68,7 +133,7 @@ class SecurityTests(unittest.TestCase):
                 path.chmod(0o644)
                 self.assertEqual(path_for(b"players", out, len(out), 0), 0)
                 path.chmod(0o600)
-                link = path.with_name("alias.sqlite3")
+                link = path.with_name("db-path-fixture.alias.sqlite3")
                 link.symlink_to(path)
                 self.assertEqual(path_for(b"alias", out, len(out), 0), 0)
                 link.unlink()
@@ -78,92 +143,130 @@ class SecurityTests(unittest.TestCase):
                 self.assertEqual(path_for(b"players", out, len(out), 0), 1)
 
     def test_key_store_exclusive_private_and_no_traversal(self):
+        lib = self._priv
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
             os.environ.pop("OZ_SECURITY_PROFILE", None)
             key = ctypes.create_string_buffer(32)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 0), 0)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 2), 1)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 0), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 2), 1)
             first = key.raw
             self.assertNotEqual(first, bytes(32))
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 2), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 2), 0)
             self.assertEqual(key.raw, bytes(32))
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 1)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 1)
             self.assertEqual(key.raw, first)
-            folder = Path(home) / ".overzealous-private"
-            path = folder / "fixture.key"
-            self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+            path = self.moddir / "fixture.key"
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.moddir.stat().st_mode & 0o777, 0o755)   # folder left alone
             for name in (b"../escape", b"a/b", b"", b"x.key", b"UPPER"):
-                self.assertEqual(self.lib.OZ_PrivateKey(name, key, 1), 0)
+                self.assertEqual(lib.OZ_PrivateKey(name, key, 1), 0)
             path.chmod(0o644)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             path.chmod(0o600)
             path.write_bytes(b"short")
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             self.assertEqual(path.read_bytes(), b"short")
             path.unlink()
-            path.symlink_to(folder / "other.key")
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 0)
+            path.symlink_to(self.moddir / "other.key")
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             path.unlink()
             os.environ["OZ_SECURITY_PROFILE"] = "second-server"
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 0), 0)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 2), 1)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 0), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 2), 1)
+            self.assertTrue((self.moddir / "second-server.fixture.key").is_file())
             os.environ["OZ_SECURITY_PROFILE"] = "../escape"
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             del os.environ["OZ_SECURITY_PROFILE"]
-            folder.chmod(0o755)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"fixture", key, 1), 0)
-
-    def why(self):
-        return self.lib.OZ_PrivateError().decode()
+            self.moddir.chmod(0o777)
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
+            self.moddir.chmod(0o775)                                       # group-writable is fine
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 1)
 
     def test_private_storage_failures_explain_why(self):
-        # Overzealous, Arena.ai, 2026-12-04: a live i386 server logged only
-        # "private scope key unavailable" / "PlayerDB: operation failed" with
-        # no way to tell which check failed. Each refusal now names the path
-        # and the exact problem (still refusing; nothing is repaired).
+        # Overzealous, Arena.ai, 2026-12-04: every refusal names the path and
+        # the exact problem (still refusing; nothing is repaired).
+        lib = self._priv
         key = ctypes.create_string_buffer(32)
         out = ctypes.create_string_buffer(2304)
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
             os.environ.pop("OZ_SECURITY_PROFILE", None)
-            folder = Path(home) / ".overzealous-private"
-            folder.mkdir(mode=0o755)
-            folder.chmod(0o755)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
-            self.assertIn("mode 755", self.why())
-            self.assertIn("chmod 700", self.why())
-            self.assertEqual(self.lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 0)
-            self.assertIn("mode 755", self.why())
-            folder.chmod(0o700)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
-            path = folder / "server-scope.key"
+            self.moddir.chmod(0o777)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
+            self.assertIn("mode 777", self.why())
+            self.assertIn("chmod o-w", self.why())
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 0)
+            self.assertIn("mode 777", self.why())
+            self.moddir.chmod(0o755)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
+            path = self.moddir / "server-scope.key"
             path.chmod(0o644)
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
             self.assertIn("server-scope.key has mode 644", self.why())
             self.assertIn("never overwritten", self.why())
             path.chmod(0o600)
             path.write_bytes(b"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
             self.assertIn("64 bytes", self.why())
             self.assertIn("32 raw bytes", self.why())
             path.unlink()
-            self.assertEqual(self.lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 1)
-            db = folder / "players.sqlite3"
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 1)
+            db = self.moddir / "players.sqlite3"
             db.chmod(0o640)
-            self.assertEqual(self.lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 0)
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 0)
             self.assertIn("players.sqlite3 has mode 640", self.why())
             db.chmod(0o600)
             os.environ["OZ_SECURITY_PROFILE"] = "oz_dev"
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
             self.assertIn("OZ_SECURITY_PROFILE 'oz_dev' is invalid", self.why())
             del os.environ["OZ_SECURITY_PROFILE"]
-            folder.rename(folder.with_name("real-private"))
-            folder.symlink_to(folder.with_name("real-private"))
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
-            self.assertIn("is a symlink", self.why())
-        with patch.dict(os.environ, HOME="relative/home"):
-            self.assertEqual(self.lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
-            self.assertIn("HOME is not absolute", self.why())
+
+    def test_old_private_folder_is_moved_into_the_mod_folder(self):
+        lib = self._priv
+        key = ctypes.create_string_buffer(32)
+        out = ctypes.create_string_buffer(2304)
+        note = ctypes.create_string_buffer(1024)
+        with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
+            os.environ.pop("OZ_SECURITY_PROFILE", None)
+            old = Path(home) / ".overzealous-private"
+            old.mkdir(mode=0o700)
+            secret = os.urandom(32)
+            for name, data in (("server-scope.key", secret), ("admin-" + "a" * 32 + ".key", os.urandom(32)),
+                               ("players.sqlite3", b"db"), ("players.sqlite3-journal", b"j")):
+                (old / name).write_bytes(data)
+                (old / name).chmod(0o600)
+            (old / "notes.txt").write_text("not ours")       # unrelated files stay
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
+            self.assertEqual(key.raw, secret)                  # same key: admins keep working
+            for name in ("server-scope.key", "players.sqlite3", "players.sqlite3-journal", "admin-" + "a" * 32 + ".key"):
+                self.assertTrue((self.moddir / name).is_file(), name)
+                self.assertEqual((self.moddir / name).stat().st_mode & 0o777, 0o600)
+            self.assertEqual(sorted(p.name for p in old.iterdir()), ["notes.txt"])
+            self.assertEqual(lib.OZ_TakePrivateNotice(note, len(note)), 1)
+            self.assertIn("moved 4 private file(s)", note.value.decode())
+            self.assertEqual(lib.OZ_TakePrivateNotice(note, len(note)), 0)
+            (old / "notes.txt").unlink()
+            # a file already in the mod folder is never overwritten
+            (old / "players.sqlite3").write_bytes(b"older copy")
+            (old / "players.sqlite3").chmod(0o600)
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 1)
+            self.assertEqual((self.moddir / "players.sqlite3").read_bytes(), b"db")
+            self.assertEqual((old / "players.sqlite3").read_bytes(), b"older copy")
+            self.assertEqual(lib.OZ_TakePrivateNotice(note, len(note)), 1)
+            self.assertIn("1 left in", note.value.decode())
+            (old / "players.sqlite3").unlink()
+            # an empty old folder is removed
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 0), 1)
+            self.assertFalse(old.exists())
+            # profile folders map to <profile>.<name>
+            os.environ["OZ_SECURITY_PROFILE"] = "second"
+            oldp = Path(home) / ".overzealous-private-second"
+            oldp.mkdir(mode=0o700)
+            (oldp / "server-scope.key").write_bytes(secret)
+            (oldp / "server-scope.key").chmod(0o600)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 0), 1)
+            self.assertTrue((self.moddir / "second.server-scope.key").is_file())
+            self.assertFalse(oldp.exists())
+            del os.environ["OZ_SECURITY_PROFILE"]
 
     def test_linux_builds_use_large_file_stat(self):
         # 32-bit lstat()/fstat() return EOVERFLOW for inode numbers > 2^32
