@@ -1036,6 +1036,7 @@ struct gclient_s
 	int			lasthurt_client;	// last client that damaged this client
 	int			lasthurt_mod;		// type of damage the client did
 	int			lasthurt_time;		// level.time of last damage
+	int			combatTime;			// NewMod: level.time of the last damage dealt to/taken from an enemy player (0 = none)
 	// int			lasthurt_location;	// jet Pilot - location (head, torso, leg, etc.) of last damage // IRATA: this is set but never used see g_combat.c
 	int			lastrevive_client;
 	int			lastkiller_client;
@@ -1785,6 +1786,10 @@ qboolean SpotWouldTelefrag( gentity_t *spot );
 void G_AddClassSpecificTools(gclient_t *client);
 /* NewMod, Arena.ai, 2026-11-21: Jaymod-inspired share-tool eligibility. */
 qboolean G_NM_CanShareAdrenaline(const gclient_t *client);
+qboolean G_NM_ClassHasAdrenaline(int playerClass);
+qboolean G_NM_NoAdrenalineFor(const gclient_t *client);
+void G_NM_MarkCombat(gentity_t *targ, gentity_t *attacker, int damage);
+int G_NM_CombatSecondsLeft(const gclient_t *client);
 qboolean G_NM_SyncAdrenalineShare(gclient_t *client);
 void G_NM_ShareAdrenalineFire(gentity_t *ent, qboolean consumed);
 qboolean G_NM_AdrenOther(gentity_t *ent);
@@ -2272,6 +2277,7 @@ extern vmCvar_t		g_canisterKick;
 extern vmCvar_t		g_canisterKickOwner;
 // dvl
 extern vmCvar_t		g_slashKill;
+extern vmCvar_t		g_slashKillCombatTime;
 
 #ifdef ET_LUA
 // *LUA*
@@ -2976,6 +2982,11 @@ extern g_shrubbot_command_t *g_shrubbot_commands[MAX_SHRUBBOT_COMMANDS + 1];
 #define SLASHKILL_NORMALCHARGE		32  // while in limbo after a /kill, charge bar fills normally
 #define SLASHKILL_NOINFIGHT			64  // cannot use /kill while in a fight
 #define SLASHKILL_NOFREEZE			128  // cannot use /kill while freezed
+/* NewMod, Arena.ai, 2026-12-05 (see CHANGES): nobody (players, admins, bots)
+ * can /kill within g_slashKillCombatTime seconds of damaging, or being damaged
+ * by, an enemy player - including their explosives, landmines, trip mines,
+ * artillery, fire and poison. Friendly, self and world damage do not count. */
+#define SLASHKILL_NOCOMBAT			256
 
 // tjw: g_XPDecay
 #define XPDF_ENABLE					1	// don't decay xp when the client is disconnected (XPSave)

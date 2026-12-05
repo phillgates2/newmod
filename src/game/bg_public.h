@@ -2863,6 +2863,11 @@ float BG_GetFromTable( float* table, int *skillBits, int skillType );
 #define MEDIC_SHAREADRENALINE		8192
 /* Oz used bit 128 for adrenother, which NQ already uses for MEDIC_EXTRAHP. */
 #define MEDIC_ADRENOTHER_CMD		16384
+/* NewMod, Arena.ai, 2026-12-05 (see CHANGES): medics never have adrenaline,
+ * even when g_adrenaline has ADF_MEDIC (256): no self needle at spawn or skill
+ * level 4, no /buy adrenaline, and teammates' shared syringe or /adrenother
+ * cannot inject a medic. Other classes are unaffected. */
+#define MEDIC_NOADRENALINE			32768
 
 // core:
 #define NUM_ENDGAME_AWARDS			26		// total number of endgame Awards

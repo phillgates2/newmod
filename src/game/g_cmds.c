@@ -1382,6 +1382,15 @@ void Cmd_Kill_f( gentity_t *ent ) {
 		SP("^3/kill ^9is disabled on this server while being in a fight.\n");
 		return;
 	}
+	// NewMod, Arena.ai, 2026-12-05: no /kill during combat, for everyone
+	// (bots included). G_NM_MarkCombat covers trip mines and other explosives.
+	if( g_slashKill.integer & SLASHKILL_NOCOMBAT ) {
+		int left = G_NM_CombatSecondsLeft( ent->client );
+		if( left > 0 ) {
+			SP(va("^3/kill ^9is disabled during combat. Wait ^3%d ^9more second%s.\n", left, left == 1 ? "" : "s"));
+			return;
+		}
+	}
 	if((g_slashKill.integer & SLASHKILL_NOFREEZE) &&
 		ent->client->freezed ) {
 		SP("^3/kill ^9is disabled while frozen.\n");
@@ -5044,11 +5053,8 @@ void Cmd_Buy_f( gentity_t* ent ) {
 			return;
 		}
 		// phishi: only allow if g_adrenaline bitflag is set for player's class
-		if (( ent->client->sess.playerType == PC_SOLDIER && g_adrenaline.integer & ADF_SOLDIER ) ||
-		( ent->client->sess.playerType == PC_MEDIC && g_adrenaline.integer & ADF_MEDIC ) ||
-		( ent->client->sess.playerType == PC_ENGINEER && g_adrenaline.integer & ADF_ENGINEER ) ||
-		( ent->client->sess.playerType == PC_FIELDOPS && g_adrenaline.integer & ADF_FIELDOPS ) ||
-		( ent->client->sess.playerType == PC_COVERTOPS && g_adrenaline.integer & ADF_COVERTOPS )) {
+		// NewMod: also honours g_medics 32768 (no medic adrenaline)
+		if ( G_NM_ClassHasAdrenaline(ent->client->sess.playerType) ) {
 			/* NewMod, 2026-11-21: do not turn a finite purchase into an
 			 * indefinite INT_MAX powerup or charge when no time remains. */
 			int expiry = G_NM_AdrenalineDeadline(level.time);

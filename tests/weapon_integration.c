@@ -1028,6 +1028,134 @@ static void test_buy_adrenaline(void) {
     CHECK(clients[0].sess.credits == 100 && !clients[0].sess.buyTime && !clients[0].ps.powerups[PW_ADRENALINE]);
 }
 
+/* NewMod, Arena.ai, 2026-12-05: g_medics 32768 (MEDIC_NOADRENALINE) removes
+ * every source of medic adrenaline even when g_adrenaline grants ADF_MEDIC. */
+static void test_no_medic_adrenaline(void) {
+    qboolean (*has)(int) = sym("G_NM_ClassHasAdrenaline");
+    qboolean (*none_for)(const gclient_t *) = sym("G_NM_NoAdrenalineFor");
+    qboolean (*can)(const gclient_t *) = sym("G_NM_CanShareAdrenaline");
+    void (*check_weapons)(gentity_t *) = sym("ClientThink_checkWeapons");
+    void (*spawn_weapons)(gclient_t *) = sym("SetWolfSpawnWeapons");
+    void (*dispatch)(int) = sym("ClientCommand");
+    qboolean (*can_grab)(const entityState_t *, const playerState_t *, int *, int) = sym("BG_CanItemBeGrabbed");
+    entityState_t item; playerState_t player; int skill[SK_NUM_SKILLS] = {0};
+    pmove_t pm;
+
+    CHECK(MEDIC_NOADRENALINE == 32768 && !(MEDIC_NOADRENALINE & (MEDIC_ADRENOTHER_CMD * 2 - 1)));
+    setup_server();
+    adrenaline->integer = ADF_MEDIC | ADF_SOLDIER; medics->integer = 0;
+    CHECK(has(PC_MEDIC) && has(PC_SOLDIER) && !has(PC_ENGINEER) && !has(-1));
+    medics->integer = MEDIC_NOADRENALINE;
+    CHECK(!has(PC_MEDIC) && has(PC_SOLDIER));
+    CHECK(none_for(&clients[0]) && !none_for(&clients[1]) && !none_for(NULL));
+    adrenaline->integer = ADF_MEDIC; medics->integer = 0;
+    CHECK(!none_for(&clients[0]));
+
+    /* No needle at spawn; the live inventory check removes a stale one. */
+    setup_server(); server_begin(&pm); medics->integer = MEDIC_NOADRENALINE | MEDIC_SHAREADRENALINE;
+    spawn_weapons(&clients[0]);
+    CHECK(!check_bit(clients[0].ps.weapons, WP_MEDIC_ADRENALINE) && !check_bit(clients[0].ps.weapons, WP_ADRENALINE_SHARE));
+    setup_server(); server_begin(&pm); medics->integer = MEDIC_NOADRENALINE | MEDIC_SHAREADRENALINE;
+    CHECK(!can(&clients[0]));
+    check_weapons(&ents[0]);
+    CHECK(!check_bit(clients[0].ps.weapons, WP_MEDIC_ADRENALINE) && !check_bit(clients[0].ps.weapons, WP_ADRENALINE_SHARE));
+    /* Other classes keep adrenaline from g_adrenaline. */
+    setup_server(); server_begin(&pm); medics->integer = MEDIC_NOADRENALINE;
+    adrenaline->integer = ADF_SOLDIER; clients[0].sess.playerType = PC_SOLDIER;
+    spawn_weapons(&clients[0]); CHECK(check_bit(clients[0].ps.weapons, WP_MEDIC_ADRENALINE));
+
+    /* /buy adrenaline: refused for a medic, still sold to a soldier. */
+    buy_setup(10000); medics->integer = MEDIC_NOADRENALINE; dispatch(0);
+    CHECK(clients[0].sess.credits == 100 && !clients[0].ps.powerups[PW_ADRENALINE]);
+    CHECK(strstr(command_reply, "not enabled for your player class"));
+    buy_setup(10000); medics->integer = MEDIC_NOADRENALINE; adrenaline->integer = ADF_SOLDIER;
+    clients[0].sess.playerType = PC_SOLDIER; dispatch(0);
+    CHECK(clients[0].sess.credits == 50 && clients[0].ps.powerups[PW_ADRENALINE] > 10000);
+
+    /* /adrenother (and the share needle, same target check) cannot inject a
+     * medic, but still works on other classes. */
+    command_setup(); medics->integer = MEDIC_ADRENOTHER_CMD | MEDIC_NOADRENALINE;
+    clients[1].sess.playerType = PC_MEDIC; dispatch(0);
+    CHECK(command_messages == 1 && clients[1].ps.powerups[PW_ADRENALINE] == 0);
+    CHECK(clients[0].ps.ammoclip[WP_MEDIC_SYRINGE] == 3);
+    command_setup(); medics->integer = MEDIC_ADRENOTHER_CMD | MEDIC_NOADRENALINE;
+    clients[1].sess.playerType = PC_ENGINEER; dispatch(0);
+    CHECK(!command_messages && clients[1].ps.powerups[PW_ADRENALINE] > lev->time);
+
+    /* A map item_adrenaline cannot be picked up by a medic (shared bg code). */
+    memset(&item, 0, sizeof(item)); memset(&player, 0, sizeof(player));
+    item.modelindex = 1; /* bg_itemlist[1] is item_adrenaline */
+    CHECK(((gitem_t *)sym("bg_itemlist"))[1].giType == IT_POWERUP && ((gitem_t *)sym("bg_itemlist"))[1].giTag == PW_ADRENALINE);
+    player.teamNum = PC_MEDIC; player.persistant[PERS_TEAM] = TEAM_AXIS;
+    medics->integer = 0; CHECK(can_grab(&item, &player, skill, TEAM_AXIS));
+    medics->integer = MEDIC_NOADRENALINE; CHECK(!can_grab(&item, &player, skill, TEAM_AXIS));
+    player.teamNum = PC_SOLDIER; CHECK(can_grab(&item, &player, skill, TEAM_AXIS));
+    medics->integer = 0;
+}
+
+/* NewMod, Arena.ai, 2026-12-05: g_slashKill 256 (SLASHKILL_NOCOMBAT). */
+static void test_no_kill_in_combat(void) {
+    void (*mark)(gentity_t *, gentity_t *, int) = sym("G_NM_MarkCombat");
+    int (*left)(const gclient_t *) = sym("G_NM_CombatSecondsLeft");
+    void (*dispatch)(int) = sym("ClientCommand");
+    vmCvar_t *slash = sym("g_slashKill"), *window = sym("g_slashKillCombatTime");
+    CHECK(SLASHKILL_NOCOMBAT == 256);
+
+    setup_server(); lev->time = 100000; window->integer = 5;
+    clients[1].sess.sessionTeam = TEAM_ALLIES;
+    /* Enemy hit (bullet, knife, grenade, landmine or trip mine alike): both marked. */
+    mark(&ents[1], &ents[0], 30);
+    CHECK(clients[0].combatTime == 100000 && clients[1].combatTime == 100000);
+    CHECK(left(&clients[0]) == 5 && left(&clients[1]) == 5);
+    lev->time = 104001; CHECK(left(&clients[0]) == 1);
+    lev->time = 105000; CHECK(left(&clients[0]) == 0 && left(&clients[1]) == 0);
+    window->integer = 0;   lev->time = 100500; CHECK(left(&clients[0]) == 1);  /* clamp 1 s */
+    window->integer = 9999; lev->time = 100000; CHECK(left(&clients[0]) == 300); /* clamp 300 s */
+    window->integer = 5;
+
+    /* Not combat: teammates, self, zero damage, corpses, spectators, world. */
+    setup_server(); lev->time = 100000;
+    mark(&ents[1], &ents[0], 30); CHECK(!clients[0].combatTime && !clients[1].combatTime);
+    clients[1].sess.sessionTeam = TEAM_ALLIES;
+    mark(&ents[0], &ents[0], 30); mark(&ents[1], &ents[0], 0);
+    CHECK(!clients[0].combatTime && !clients[1].combatTime);
+    ents[1].health = 0; mark(&ents[1], &ents[0], 30); CHECK(!clients[0].combatTime);
+    ents[1].health = 100; clients[0].sess.sessionTeam = TEAM_SPECTATOR;
+    mark(&ents[1], &ents[0], 30); CHECK(!clients[1].combatTime);
+    clients[0].sess.sessionTeam = TEAM_AXIS; ents[2].inuse = qtrue;
+    mark(&ents[1], &ents[2], 30); mark(&ents[1], NULL, 30); CHECK(!clients[1].combatTime);
+
+    /* The real G_Damage path with a trip mine owned by the enemy marks both. */
+    { void (*damage)(gentity_t *, gentity_t *, gentity_t *, vec3_t, vec3_t, int, int, int) = sym("G_Damage");
+      gentity_t *mine = &ents[MAX_CLIENTS];
+      setup_server(); lev->time = 200000; clients[1].sess.sessionTeam = TEAM_ALLIES;
+      ents[1].takedamage = qtrue; ents[1].health = 1000; clients[1].ps.stats[STAT_HEALTH] = 1000;
+      memset(mine, 0, sizeof(*mine)); mine->inuse = qtrue; mine->s.number = MAX_CLIENTS;
+      mine->s.weapon = WP_TRIPMINE; mine->parent = &ents[0];
+      mine->methodOfDeath = mine->splashMethodOfDeath = MOD_TRIPMINE;
+      damage(&ents[1], mine, &ents[0], NULL, NULL, 40, DAMAGE_RADIUS, MOD_TRIPMINE);
+      CHECK(ents[1].health < 1000);
+      CHECK(clients[0].combatTime == 200000 && clients[1].combatTime == 200000); }
+
+    /* /kill is refused while in combat, for everyone, and allowed again
+     * after the window (it then reaches the normal death checks). */
+    setup_server(); lev->time = 300000; slash->integer = SLASHKILL_NOCOMBAT; window->integer = 5;
+    clients[0].combatTime = 298000;
+    command_argc = 1; command_name = "kill"; command_messages = 0; command_reply[0] = '\0';
+    dispatch(0);
+    CHECK(command_messages == 1 && strstr(command_reply, "disabled during combat") && strstr(command_reply, "3"));
+    CHECK(ents[0].health == 100);
+    clients[0].combatTime = 299000; command_messages = 0; lev->time = 303500; dispatch(0);
+    CHECK(command_messages == 1 && strstr(command_reply, "1 ^9more second.") && ents[0].health == 100);
+    /* Without the flag, the combat window does not block (the paused match
+     * keeps Cmd_Kill_f from reaching player_die in this fixture). */
+    slash->integer = 0; lev->match_pause = PAUSE_UNPAUSING; command_messages = 0; dispatch(0);
+    CHECK(command_messages == 0 && ents[0].health == 100);
+    slash->integer = SLASHKILL_NOCOMBAT; lev->time = 400000; dispatch(0);
+    CHECK(command_messages == 0 && ents[0].health == 100);
+    slash->integer = 0; lev->match_pause = PAUSE_NONE;
+}
+
 static void test_spectator_lifecycle(void) {
     void (*spectator_frame)(gentity_t *) = sym("SpectatorClientEndFrame");
     void (*stop_following)(gentity_t *) = sym("StopFollowing");
@@ -1261,6 +1389,7 @@ int main(int argc, char **argv) {
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
     test_server_fire(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
+    test_no_medic_adrenaline(); test_no_kill_in_combat();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
 #else

@@ -9,6 +9,34 @@
 NewMod change log
 =================
 
+2026-12-05 (later) — Arena.ai Agent Mode
+----------------------------------------
+Medic adrenaline, /kill during combat, flag reference
+* g_medics bit 32768 (MEDIC_NOADRENALINE): medics never have adrenaline, even
+  with g_adrenaline 256. One rule, G_NM_ClassHasAdrenaline(), now drives the
+  spawn grant, the First Aid level-4 grant, the live inventory check and
+  /buy adrenaline. G_NM_NoAdrenalineFor() also blocks injecting a medic with
+  the shared syringe or /adrenother, map item_adrenaline pickups (shared bg
+  code, predicted on the client from serverinfo M), Weapon_AdrenalineSyringe
+  and the jp_insanity chargebar adrenaline. The shared syringe is unavailable
+  because it uses the medic's own needles.
+* g_slashKill bit 256 (SLASHKILL_NOCOMBAT) and new cvar g_slashKillCombatTime
+  (default 5 s, clamped 1-300): G_Damage calls G_NM_MarkCombat(), which
+  marks both the attacker and the victim whenever a living enemy player takes
+  damage. Covers every weapon and explosive, including Jaymod trip mines
+  (MOD_TRIPMINE, attacker = mine owner), landmines, artillery, fire and
+  poison. Cmd_Kill_f refuses /kill for everyone (bots too) while in combat and
+  says how many seconds are left. Teammate, self, world and corpse damage do
+  not count. Bit 64 (3 s after taking damage) is unchanged.
+* docs/server-flags.md and the manual's new "Bit-flag settings" chapter list
+  every bit-flag cvar (27 server, 10 client) with all values. Meanings are in
+  tools/flag_reference.py; values come from the headers, and
+  tests/test_flag_reference.py fails if a tested flag is missing or the file
+  is stale. Flags that are defined but unused are marked.
+* Tests: tests/weapon_integration.c covers the medic bit (spawn, live check,
+  share, /buy, /adrenother target, item pickup) and the combat rule (marking
+  rules, clamping, a real G_Damage trip-mine hit, /kill refusal).
+
 2026-12-05 — Arena.ai Agent Mode
 --------------------------------
 Manual

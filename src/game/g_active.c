@@ -1702,24 +1702,9 @@ extern "C" void ClientThink_checkWeapons( gentity_t *ent )
 	}
 
 	if ( COM_BitCheck(client->ps.weapons, WP_MEDIC_ADRENALINE) ) {
-		qboolean clearBit = qtrue;
-		switch(ent->client->sess.playerType) {
-			case PC_SOLDIER:
-				clearBit = !(g_adrenaline.integer & ADF_SOLDIER);
-				break;
-			case PC_MEDIC:
-				clearBit = !(g_adrenaline.integer & ADF_MEDIC);
-				break;
-			case PC_ENGINEER:
-				clearBit = !(g_adrenaline.integer & ADF_ENGINEER);
-				break;
-			case PC_FIELDOPS:
-				clearBit = !(g_adrenaline.integer & ADF_FIELDOPS);
-				break;
-			case PC_COVERTOPS:
-				clearBit = !(g_adrenaline.integer & ADF_COVERTOPS);
-				break;
-		}
+		/* NewMod, 2026-12-05: one class rule for spawn, skill-up and this
+		 * live check, including g_medics 32768 (no medic adrenaline). */
+		qboolean clearBit = !G_NM_ClassHasAdrenaline(ent->client->sess.playerType);
 		if (clearBit) COM_BitClear(ent->client->ps.weapons, WP_MEDIC_ADRENALINE);
 	}
 	/* NewMod, 2026-11-21: apply changed flags/skills while connected, and
@@ -2822,7 +2807,8 @@ void ClientEndFrame( gentity_t *ent )
 	}
 
 	// core: stamina/adrenaline chargebar
-	if (jp_insanity.integer & JP_INSANITY_CHARGEBAR) {
+	// NewMod: except medics when g_medics has 32768 (MEDIC_NOADRENALINE)
+	if ((jp_insanity.integer & JP_INSANITY_CHARGEBAR) && !G_NM_NoAdrenalineFor(ent->client)) {
 		ent->client->ps.powerups[PW_ADRENALINE] = G_NM_AdrenalineDeadline(level.time);
 	}
 

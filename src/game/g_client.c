@@ -935,12 +935,32 @@ qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo, int am
 	return qtrue;
 }
 
+/* NewMod, Arena.ai, 2026-12-05: may this player class carry/use adrenaline?
+ * g_adrenaline picks the classes (ADF_SOLDIER..ADF_COVERTOPS); g_medics
+ * 32768 (MEDIC_NOADRENALINE) removes it from medics whatever g_adrenaline is. */
+qboolean G_NM_ClassHasAdrenaline(int playerClass) {
+	switch (playerClass) {
+	case PC_SOLDIER:   return (g_adrenaline.integer & ADF_SOLDIER) ? qtrue : qfalse;
+	case PC_MEDIC:     return ((g_adrenaline.integer & ADF_MEDIC) && !(g_medics.integer & MEDIC_NOADRENALINE)) ? qtrue : qfalse;
+	case PC_ENGINEER:  return (g_adrenaline.integer & ADF_ENGINEER) ? qtrue : qfalse;
+	case PC_FIELDOPS:  return (g_adrenaline.integer & ADF_FIELDOPS) ? qtrue : qfalse;
+	case PC_COVERTOPS: return (g_adrenaline.integer & ADF_COVERTOPS) ? qtrue : qfalse;
+	default:           return qfalse;
+	}
+}
+
+/* True when g_medics 32768 forbids this player any adrenaline (a medic). */
+qboolean G_NM_NoAdrenalineFor(const gclient_t *client) {
+	return (client && (g_medics.integer & MEDIC_NOADRENALINE) &&
+	        client->sess.playerType == PC_MEDIC) ? qtrue : qfalse;
+}
+
 /* NewMod, Arena.ai, 2026-11-21 (see CHANGES): Jaymod-inspired sharing is
  * opt-in and requires NQ's medic adrenaline permission, skill and inventory.
  * It shares the self-adrenaline clip; granting the mode never refills ammo. */
 qboolean G_NM_CanShareAdrenaline(const gclient_t *client) {
 	return client && (g_medics.integer & MEDIC_SHAREADRENALINE) &&
-	       (g_adrenaline.integer & ADF_MEDIC) && !(nq_War.integer & WARMODE_ENABLE) &&
+	       G_NM_ClassHasAdrenaline(PC_MEDIC) && !(nq_War.integer & WARMODE_ENABLE) &&
 	       (client->sess.sessionTeam == TEAM_AXIS || client->sess.sessionTeam == TEAM_ALLIES) &&
 	       client->sess.playerType == PC_MEDIC &&
 	       (client->sess.skillBits[SK_MEDIC] & (1 << 4)) &&
@@ -1295,12 +1315,8 @@ void SetWolfSpawnWeapons( gclient_t *client ) {
 	//if (client->sess.skillBits[SK_MEDIC] & (1<<4) && ((pc == PC_MEDIC && !(g_medics.integer & MEDIC_NOSELFADREN) ) || jp_keepAwards.integer & JP_KEEP_ADRENALINE))
 
 	// StM adrenaline limit to classes
-	if (client->sess.skillBits[SK_MEDIC] & (1<<4) &&
-			((pc == PC_SOLDIER && g_adrenaline.integer & ADF_SOLDIER ) ||
-			(pc == PC_MEDIC && g_adrenaline.integer & ADF_MEDIC ) ||
-			(pc == PC_ENGINEER && g_adrenaline.integer & ADF_ENGINEER ) ||
-			(pc == PC_FIELDOPS && g_adrenaline.integer & ADF_FIELDOPS ) ||
-			(pc == PC_COVERTOPS && g_adrenaline.integer & ADF_COVERTOPS )))
+	// NewMod: G_NM_ClassHasAdrenaline also honours g_medics 32768 (no medic adrenaline)
+	if (client->sess.skillBits[SK_MEDIC] & (1<<4) && G_NM_ClassHasAdrenaline(pc))
 	{
 		// core: AddExtraSpawnAmmo() will add the correct number of adrenalines for this class/skill
 		AddWeaponToPlayer(client, WP_MEDIC_ADRENALINE, 0, 0, qfalse);

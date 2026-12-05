@@ -2976,6 +2976,11 @@ qboolean BG_CanItemBeGrabbed( const entityState_t *ent, const playerState_t *ps,
 				return qfalse;
 			}
 
+			/* NewMod, 2026-12-05: g_medics 32768, medics never take adrenaline. */
+			if ( item->giTag == PW_ADRENALINE && ps->teamNum == PC_MEDIC && (BG_MEDICS & MEDIC_NOADRENALINE) ) {
+				return qfalse;
+			}
+
 			if ( item->giTag == PW_FLAKJACKET && ps->powerups[PW_FLAKJACKET]) {
 				return qfalse;
 			}

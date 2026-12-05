@@ -286,6 +286,7 @@ vmCvar_t		g_truePing;
 
 // dvl
 vmCvar_t		g_slashKill;
+vmCvar_t		g_slashKillCombatTime;
 
 // Michael
 vmCvar_t 		g_skillSoldier;
@@ -729,6 +730,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_forcerespawn,						"g_forcerespawn",						"0", 									0,															0,		qtrue },
 	{ &g_filtercams,						"g_filtercams",							"0", 									CVAR_ARCHIVE,												0,		qfalse },
 	{ &g_slashKill,							"g_slashKill",							"0",									0 },
+	{ &g_slashKillCombatTime,				"g_slashKillCombatTime",				"5",									0 },	// NewMod: seconds a player stays in combat (g_slashKill 256)
 	{ &g_fastBackStab,						"g_fastBackStab",						"0",									0 },
 	{ &g_weaponItems,						"g_weaponItems",						"1",									0 },
 	{ &jp_keepAwards,						"g_skills",								"0",									CVAR_SERVERINFO },
@@ -2148,6 +2150,11 @@ void G_CreateFirstStartFiles( void ) {
 		"// --- Game type ---\n"
 		"//set g_gametype 6             // 6 = map voting (uses every map on the server)\n"
 		"//set g_maxMapsVotedFor 6      // maps offered per vote\n"
+		"\n"
+		"// --- Gameplay rules (bit fields: add the numbers; see docs/server-flags.md) ---\n"
+		"//set g_medics 32833           // default 65 + 32768: medics have no adrenaline\n"
+		"//set g_slashKill 256          // nobody can /kill during combat (incl. trip mines)\n"
+		"//set g_slashKillCombatTime 5  // seconds a player stays in combat\n"
 		"\n"
 		"// --- Optional extras ---\n"
 		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"

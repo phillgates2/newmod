@@ -189,7 +189,7 @@ static void G_UpgradeSkill( gentity_t *ent, skillType_t skill )
 			ent->client->ps.stats[STAT_KEYS] |= ( 1 << INV_BINOCS );
 		}
 	}
-	else if( skill == SK_FIRST_AID && ent->client->sess.playerType == PC_MEDIC && ent->client->sess.skillBits[SK_MEDIC] & (1<<4) && g_adrenaline.integer & ADF_MEDIC) {
+	else if( skill == SK_FIRST_AID && ent->client->sess.playerType == PC_MEDIC && ent->client->sess.skillBits[SK_MEDIC] & (1<<4) && G_NM_ClassHasAdrenaline(PC_MEDIC)) {
 		int needles = 10;
 
 		if ( g_adrenaline.integer & ADF_JUSTONE )

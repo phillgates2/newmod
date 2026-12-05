@@ -1361,6 +1361,62 @@ dflags		these flags are used to control how T_Damage works
 // core: This variable needs to be here in order for G_BuildLeg() to access it..
 static grefEntity_t refent;
 
+/*
+============
+G_NM_MarkCombat
+
+NewMod, Arena.ai, 2026-12-05: remember that two enemy players are fighting,
+for g_slashKill 256 (SLASHKILL_NOCOMBAT). Called from G_Damage for every hit,
+so it covers bullets, knives, grenades, dynamite, landmines, trip mines,
+artillery/mortar, fire and poison: the attacker is the player who owns the
+weapon or explosive. Both the victim and the attacker are marked. Teammate,
+self and world damage, and hits on corpses, do not count.
+============
+*/
+void G_NM_MarkCombat( gentity_t *targ, gentity_t *attacker, int damage ) {
+	if ( damage <= 0 || !targ || !attacker || targ == attacker ) {
+		return;
+	}
+	if ( !targ->client || !attacker->client || !attacker->inuse || targ->health <= 0 ) {
+		return;
+	}
+	if ( targ->client->sess.sessionTeam == attacker->client->sess.sessionTeam ) {
+		return;
+	}
+	if ( targ->client->sess.sessionTeam == TEAM_SPECTATOR || attacker->client->sess.sessionTeam == TEAM_SPECTATOR ) {
+		return;
+	}
+	// 0 means "never"; a level clock of exactly 0 is stored as 1
+	targ->client->combatTime = attacker->client->combatTime = level.time ? level.time : 1;
+}
+
+/*
+============
+G_NM_CombatSecondsLeft
+
+Whole seconds (rounded up) until the client is no longer in combat, or 0.
+The length is g_slashKillCombatTime seconds, clamped to 1..300.
+============
+*/
+int G_NM_CombatSecondsLeft( const gclient_t *client ) {
+	int window, left;
+	if ( !client || !client->combatTime ) {
+		return 0;
+	}
+	window = g_slashKillCombatTime.integer;
+	if ( window < 1 ) {
+		window = 1;
+	}
+	else if ( window > 300 ) {
+		window = 300;
+	}
+	left = client->combatTime + window * 1000 - level.time;
+	if ( left <= 0 || left > window * 1000 ) {
+		return 0;
+	}
+	return (left + 999) / 1000;
+}
+
 void G_Damage(gentity_t *targ,	gentity_t	*inflictor, gentity_t	*attacker,	vec3_t	dir,
 			  vec3_t	point,	int			damage,		int			dflags,		int		mod )
 {
@@ -1871,6 +1927,7 @@ void G_Damage(gentity_t *targ,	gentity_t	*inflictor, gentity_t	*attacker,	vec3_t
 		targ->client->lasthurt_client = attacker->s.number;
 		targ->client->lasthurt_mod	  = mod;
 		targ->client->lasthurt_time   = level.time;
+		G_NM_MarkCombat( targ, attacker, take );	// NewMod: g_slashKill 256
 		// targ->client->lasthurt_location	= hr; // lasthurt_location is usused ...
 		// set the last teammate who damaged the target, and the damage..
 		if ( onSameTeam && wasAlive && attacker != targ ) {
