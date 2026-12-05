@@ -48,7 +48,7 @@ extern "C" int AddToClip(
 
 	/* NewMod, 2026-11-21: validate before indexing, and do not transfer a
 	 * negative request/reserve or remove ammunition from an overfull clip. */
-	if (!ps || weapon < WP_LUGER || weapon >= WP_NUM_WEAPONS || weapon == WP_FOOTKICK || ammomove < 0)
+	if (!ps || weapon < WP_LUGER || weapon >= MAX_WEAPONS || weapon == WP_FOOTKICK || ammomove < 0)
 		return qfalse;
 	ammoweap = WeaponTable[weapon].ammoindex;
 	inclip	= ps->ammoclip[WeaponTable[weapon].clipindex];
@@ -205,9 +205,6 @@ weapon_t G_GetPrimaryWeaponForClient( gclient_t *client ) {
 	// rifles and shotgun
 	else if ( COM_BitCheck( client->ps.weapons, WP_SHOTGUN ) )	{
 		primary = WP_SHOTGUN;
-	}
-	else if ( COM_BitCheck( client->ps.weapons, WP_M97 ) )	{
-		primary = WP_M97;
 	}
 	else if ( COM_BitCheck( client->ps.weapons, WP_K43 ) )	{
 		primary = WP_K43;
@@ -602,7 +599,7 @@ qboolean G_CanPickupWeapon( int weapon, gentity_t* ent ) {
 
 	/* giTag also carries the signed ITEM_DOGTAGS sentinel. Only real,
 	 * bounded weapon slots may reach weapon restriction tables. */
-	if ( weapon < WP_NONE || weapon >= WP_NUM_WEAPONS ) return qfalse;
+	if ( weapon < WP_NONE || weapon >= MAX_WEAPONS ) return qfalse;
 
 	// tjw: check heavy weapon restrictions
 	if ( G_IsWeaponDisabled(ent, (weapon_t)weapon, qfalse) )

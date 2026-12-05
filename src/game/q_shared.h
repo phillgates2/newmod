@@ -1322,7 +1322,12 @@ typedef enum
 #define	MAX_STATS				16
 #define	MAX_PERSISTANT			16
 #define	MAX_POWERUPS			16
-#define	MAX_WEAPONS				128	// (SA) and yet more!
+/* NewMod, 2026-12-05: MUST stay 64. playerState_t is shared with the engine
+ * (trap_LocateGameData, snapshots) and ET:Legacy's 2.60b-compatible layout and
+ * msg.c only network weapons[0..1] and 64 ammo/ammoclip slots. The earlier
+ * value of 128 shifted every playerState_t field after ammo[]. Weapon IDs at
+ * or above MAX_WEAPONS are entity-only (see weapon_t in bg_public.h). */
+#define	MAX_WEAPONS				64
 
 // Ridah, increased this
 // ACK: I'd really like to make this 4, but that seems to cause network problems
@@ -1419,7 +1424,7 @@ typedef struct playerState_s {
 	int			ammoclip[MAX_WEAPONS];		// ammo in clip
 	int			holdable[16];
 	int			holding;					// the current item in holdable[] that is selected (held)
-	int			weapons[MAX_WEAPONS/(sizeof(int)*8)];	// 128 bits for weapons held
+	int			weapons[MAX_WEAPONS/(sizeof(int)*8)];	// 64 bits for weapons held
 
 	// Ridah, allow for individual bounding boxes
 	vec3_t		mins, maxs;

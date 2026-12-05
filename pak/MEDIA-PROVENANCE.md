@@ -100,7 +100,7 @@ media notice at `licenses/NoQuarter-media-readme.txt`.
   `pak/weapons/` correspond to entries in this switch.
 - **`WP_M97`** (weapon ID 64): 11-pellet shotgun, fired via `Weapon_M97`
   with `EV_M97` client event for pellet-spread tracers.
-- **`WP_POISON_GAS`** (weapon ID 65): thrown grenade that spawns a
+- **`WP_POISON_GAS`** (weapon ID 17 since 2026-12-05; was 65): thrown grenade that spawns a
   poison-gas cloud via `G_PoisonGasExplode`, applying periodic
   `MOD_POISON_GAS` radius damage every 1500ms.
 - **`WP_LANDMINE_BBETTY`** (weapon ID 66): landmine variant that leaps
@@ -115,12 +115,18 @@ media notice at `licenses/NoQuarter-media-readme.txt`.
 - **`WP_ADRENALINE_SHARE`** (weapon ID 63): uses the Jaymod
   `adrenaline_share.weap` definition, reusing the syringe first-person
   model and adding the adrenaline-share shader fluid.
-- **`WP_TRIPMINE`** (weapon ID 69): placed trip mine that arms after a
-  2000ms delay, then periodically casts a tripwire trace via
-  `G_TripMineThink`; detonates on player contact via `G_ExplodeMissile`.
-  Reuses the dynamite models (`dynamite.md3`, `dynamite_3rd.md3`) — no
-  separate `.weap` file (code-only weapon, ported from Jaymod
-  `g_weapon.cpp` / `g_missile.cpp`).
+- **`WP_TRIPMINE`** (weapon ID 16 since 2026-12-05; was 69): engineer laser
+  tripmine. Stuck to a wall or floor, arms after 2000ms, then projects a
+  team-coloured laser (up to 400 units) that enemies set off. `pak/weapons/tripmine.weap`
+  (NewMod, original) reuses the stock ET landmine/S-mine models; the beam
+  shader `pak/scripts/newmod_tripmine.shader` (`newmod/tripmineLaser`) is
+  original NewMod work using the engine's built-in `$whiteimage`. Game logic
+  rewritten for NewMod from the half-ported Jaymod code.
+- **`WP_LANDMINE_BBETTY` / `WP_LANDMINE_PGAS`** (entity IDs 66/67 since
+  2026-12-05): no longer inventory weapons; they are landmine *types*
+  (alt-fire or `/minetype`) and only appear as the `s.weapon` of a placed mine.
+- **`WP_M97`** (entity ID 64 since 2026-12-05): parked; the M97 is the same
+  Winchester Model 1897 as `WP_SHOTGUN`, which remains the playable shotgun.
 - **`WP_MAPMORTAR`** (weapon ID 70): map-entity artillery mortar shell,
   fired by map triggers (not player inventory). Reuses grenade models
   (`grenade.md3`, `v_grenade.md3`) and the `mortarf1.wav` sound — no

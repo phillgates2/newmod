@@ -1761,6 +1761,7 @@ void G_shuffleTeams(void) {
 			if( !(g_weapons.integer & WPF_LANDMINES_TIMEOUT) ) {
 				G_FadeLandmines( g_entities + sortClients[i] );
 			}
+			G_FadeTripmines( g_entities + sortClients[i] );	// NewMod, 2026-12-05
 			G_FadeSatchels( g_entities + sortClients[i] );
 		}
 		G_DropItems(g_entities + sortClients[i]);

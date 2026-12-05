@@ -1419,7 +1419,7 @@ static void ReTransmitWeapons(const gentity_t* bot)
 
 	Bot_Event_ResetWeapons(bot-g_entities);
 
-	for (int weapon = WP_NONE + 1; weapon < WP_NUM_WEAPONS; ++weapon)
+	for (int weapon = WP_NONE + 1; weapon < MAX_WEAPONS; ++weapon)
 	{
 		if (COM_BitCheck(bot->client->ps.weapons, weapon))
 		{
@@ -1526,7 +1526,7 @@ static int _GetEntityTeam(gentity_t *_ent)
 	case ET_CORPSE:
 		return Bot_TeamGameToBot(BODY_TEAM(_ent));
 	case ET_MISSILE:
-		if(_ent->s.weapon == WP_LANDMINE || _ent->s.weapon == WP_DYNAMITE)
+		if(IS_LANDMINE_ENTITY_WEAPON(_ent->s.weapon) || _ent->s.weapon == WP_DYNAMITE)
 			return Bot_TeamGameToBot(G_LandmineTeam(_ent));
 		// Let this fall through
 	default:

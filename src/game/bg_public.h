@@ -767,8 +767,12 @@ typedef enum weapon_s
 	WP_ARTY,				// 13 - Arty shell, also it's ammo sents airstrike/arty availability to client
 	WP_SILENCER,			// 14 - P08 with silencer on
 	WP_DYNAMITE,			// 15 - Dynamite pack
-	WP_SMOKETRAIL,			// 16 - Smoke on arty hit as well as it's explosion
-	VERYBIGEXPLOSION,		// 17 - explosion effect for airplanes
+	/* NewMod, 2026-12-05: slots 16/17 used to be the effect-only IDs
+	 * WP_SMOKETRAIL/VERYBIGEXPLOSION, which never sit in a player's inventory.
+	 * They moved to the entity-only range below so these two networked
+	 * inventory bits can carry real weapons. */
+	WP_TRIPMINE,			// 16 - engineer laser tripmine (g_tripmines)
+	WP_POISON_GAS,			// 17 - Jaymod thrown poison-gas grenade (covert ops)
 	WP_MEDKIT,				// 18 - Medkit 'launcher'
 	WP_BINOCULARS,			// 19 - Binoculars
 	WP_PLIERS,				// 20 - Enineer's pliers to build/repair/plant/disarm stuff
@@ -818,34 +822,54 @@ typedef enum weapon_s
 	WP_ADRENALINE_SHARE,	// 63
 
 	/*
-	 * NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons, added as real
-	 * weapon IDs following the widening of the engine inventory to 128 bits.
+	 * NewMod, 2026-12-05: ENTITY-ONLY weapon IDs (>= MAX_WEAPONS).
+	 *
+	 * The engine only networks 64 inventory bits and 64 ammo/ammoclip slots
+	 * (playerState_t, msg.c), so nothing at or above MAX_WEAPONS may ever be
+	 * put in ps->weapons, ps->ammo, ps->ammoclip or ps->weapHeat. These IDs are
+	 * only used as entityState_t::weapon (8 bits on the wire), as MOD/stat
+	 * lookups and as indexes into the mod's own WP_NUM_WEAPONS-sized tables.
+	 * Use IS_INVENTORY_WEAPON() before touching playerState arrays.
 	 */
-	WP_M97,				// 64 - Jaymod M97 shotgun (models + M97 fire tuning)
-	WP_POISON_GAS,		// 65 - Jaymod thrown poison-gas grenade
-	WP_LANDMINE_BBETTY,	// 66 - Jaymod bouncing-betty landmine
-	WP_LANDMINE_PGAS,	// 67 - Jaymod poison-gas landmine
-	WP_MOLOTOV,			// 68 - Jaymod molotov fire grenade
-	WP_TRIPMINE,			// 69 - Jaymod trip mine
-	WP_MAPMORTAR,			// 70 - Jaymod map mortar (artillery shell)
+	WP_M97,					// 64 - parked: merged into WP_SHOTGUN (same Winchester M1897)
+	WP_SMOKETRAIL,			// 65 - Smoke on arty hit as well as it's explosion (effect only)
+	WP_LANDMINE_BBETTY,		// 66 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_BBETTY)
+	WP_LANDMINE_PGAS,		// 67 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_PGAS)
+	WP_MOLOTOV,				// 68 - parked: Jaymod molotov, not given to any class
+	VERYBIGEXPLOSION,		// 69 - explosion effect for airplanes (effect only)
+	WP_MAPMORTAR,			// 70 - Jaymod map mortar (artillery shell, effect only)
 
-	WP_NUM_WEAPONS		// engine player inventory bit count (see MAX_WEAPONS)
+	WP_NUM_WEAPONS			// size of the mod's weapon tables (inventory + entity-only)
 } weapon_t;
-/* Fail compilation rather than silently exceed the engine-shared inventory. */
-typedef char nm_weapon_count_fits_engine[(WP_NUM_WEAPONS <= MAX_WEAPONS) ? 1 : -1];
+/* NewMod, 2026-12-05: every inventory weapon must fit the engine's 64 bits,
+ * and the first entity-only ID must start exactly at MAX_WEAPONS. */
+#define WP_FIRST_ENTITY_ONLY	WP_M97
+/* NewMod, 2026-12-05: a placed landmine of any type (s.weapon on the mine) */
+#define IS_LANDMINE_ENTITY_WEAPON(w)	((w) == WP_LANDMINE || (w) == WP_LANDMINE_BBETTY || (w) == WP_LANDMINE_PGAS)
+typedef char nm_weapon_inventory_fits_engine[(WP_FIRST_ENTITY_ONLY == MAX_WEAPONS) ? 1 : -1];
+typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
+/* NewMod, 2026-12-05: althud skill points ride in otherwise unused
+ * playerState_t ammo slots. They used to live in VERYBIGEXPLOSION's slots,
+ * which is now an entity-only ID (WP_POISON_GAS took inventory slot 17).
+ * WP_ARTY's clip and WP_FOOTKICK's reserve are never weapon ammo. */
+#define PS_HUDSKILL_BATTLESENSE(ps)	((ps)->ammoclip[WP_ARTY])
+#define PS_HUDSKILL_HEAVYWEAPONS(ps)	((ps)->ammo[WP_FOOTKICK])
+/* True for IDs that may be used to index playerState_t weapon arrays. */
+#define IS_INVENTORY_WEAPON(w)	((int)(w) > WP_NONE && (int)(w) < MAX_WEAPONS)
 
 /*
  * NewMod, Arena.ai, 2026-11-21: Jaymod weapon import.
+ * NewMod, 2026-12-05: weapon ID layout corrected for the engine ABI.
  *
- * The engine-shared player inventory (MAX_WEAPONS) was widened from 64 to 128
- * so Jaymod's weapons can be imported as proper weapon IDs rather than as
- * variant sub-types. The following Jaymod weapons are added after the
- * existing NQ inventory:
+ * The import originally widened MAX_WEAPONS to 128 and appended the Jaymod
+ * weapons at 64..70. The engine's playerState_t cannot be widened, so:
  *
- *   WP_M97             (64)  Jaymod M97 shotgun (models + M97 fire tuning)
- *   WP_POISON_GAS      (65)  Jaymod thrown poison-gas grenade
- *   WP_LANDMINE_BBETTY (66)  Jaymod bouncing-betty landmine
- *   WP_LANDMINE_PGAS   (67)  Jaymod poison-gas landmine
+ *   WP_TRIPMINE        (16)  engineer laser tripmine (inventory)
+ *   WP_POISON_GAS      (17)  Jaymod thrown poison-gas grenade (inventory)
+ *   WP_LANDMINE_BBETTY (66)  -> WP_LANDMINE with LANDMINE_TYPE_BBETTY
+ *   WP_LANDMINE_PGAS   (67)  -> WP_LANDMINE with LANDMINE_TYPE_PGAS
+ *   WP_M97             (64)  -> WP_SHOTGUN (the same Winchester M1897)
+ *   WP_MOLOTOV         (68)  parked (never given to a class)
  *
  * Jaymod M97 fire parameters (src/bgame/bg_jaymod.h).
  */
@@ -928,7 +952,7 @@ extern int weapTeamConversion[];
 //#define WP_NUM_CAN_DISABLE 35 // IRATA: not used
 //extern int weaponCanDisable[WP_NUM_CAN_DISABLE];
 
-#define WP_NUM_CAN_RESTRICT 20 // used to read/write WeaponRestrictions
+#define WP_NUM_CAN_RESTRICT 17 // used to read/write WeaponRestrictions
 extern int weaponCanRestrict[WP_NUM_CAN_RESTRICT];
 //---
 
@@ -980,14 +1004,16 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 	(	w == WP_AKIMBO_COLT			|| w == WP_AKIMBO_LUGER			|| \
 		w == WP_AKIMBO_SILENCEDCOLT	|| w == WP_AKIMBO_SILENCEDLUGER )
 
+/* NewMod, 2026-12-05: compared an unrelated 'weapon' instead of 'w'. */
 #define IS_EXPLOSIVE_WEAPON(w) \
-	(	w == WP_GRENADE_LAUNCHER	|| weapon==WP_GRENADE_PINEAPPLE	|| \
-		w == WP_GPG40				|| weapon==WP_M7				|| \
-		w == WP_PANZERFAUST			|| weapon==WP_BAZOOKA			|| \
-		w == WP_MORTAR				|| weapon==WP_MORTAR_SET		|| \
-		w == WP_MORTAR2				|| weapon==WP_MORTAR2_SET		|| \
-		w == WP_DYNAMITE			|| weapon==WP_LANDMINE			|| \
-		w == WP_SATCHEL				|| weapon==WP_SATCHEL_DET	)
+	(	(w) == WP_GRENADE_LAUNCHER	|| (w) == WP_GRENADE_PINEAPPLE	|| \
+		(w) == WP_GPG40				|| (w) == WP_M7				|| \
+		(w) == WP_PANZERFAUST		|| (w) == WP_BAZOOKA			|| \
+		(w) == WP_MORTAR			|| (w) == WP_MORTAR_SET		|| \
+		(w) == WP_MORTAR2			|| (w) == WP_MORTAR2_SET		|| \
+		(w) == WP_DYNAMITE			|| (w) == WP_LANDMINE			|| \
+		(w) == WP_SATCHEL			|| (w) == WP_SATCHEL_DET		|| \
+		(w) == WP_TRIPMINE )
 
 // This is used in CG_ClassSkillForPosition and in some #defines here
 #define IS_HEAVY_WEAPON(w)	\
@@ -1080,7 +1106,8 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 		w == WP_ADRENALINE_SHARE	|| \
 		w == WP_PLIERS				|| w == WP_MEDKIT				|| \
 		w == WP_AMMO				|| w == WP_BINOCULARS			|| \
-		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE		 )
+		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE		|| \
+		w == WP_TRIPMINE )
 
 #define IS_SILENCED_WEAPON(w) \
 	(	w == WP_STEN				|| \
@@ -2612,6 +2639,7 @@ void PM_TraceAll( trace_t *trace, vec3_t start, vec3_t end );
 extern float chargeCost_Repair[NUM_SKILL_LEVELS];
 extern float chargeCost_Construct[NUM_SKILL_LEVELS];
 extern float chargeCost_Landmine[NUM_SKILL_LEVELS];
+extern float chargeCost_Tripmine[NUM_SKILL_LEVELS];	// NewMod: engineer laser tripmine
 extern float chargeCost_Dynamite[NUM_SKILL_LEVELS];
 extern float chargeCost_Satchel[NUM_SKILL_LEVELS];
 extern float chargeCost_Smoke[NUM_SKILL_LEVELS];
@@ -2689,7 +2717,7 @@ typedef struct BGweaponInfo_s {
 
 } weaponStatsInfo_t;
 
-extern weaponStatsInfo_t BG_Weapons[MAX_WEAPONS];
+extern weaponStatsInfo_t BG_Weapons[WP_NUM_WEAPONS];
 // end
 
 // for charge bar and pmove
@@ -2956,6 +2984,7 @@ float BG_GetFromTable( float* table, int *skillBits, int skillType );
 #define WHERE_HASH			65193
 #define SETVIEWPOS_HASH		137480
 #define SHRUG_HASH			66902
+#define MINETYPE_HASH		107201	// NewMod, 2026-12-05: /minetype
 #define MYCREDITS_HASH		120547
 #define BET_HASH			37818
 #define ACCEPT_HASH			75884

@@ -1342,6 +1342,7 @@ typedef struct {
 
 	qhandle_t	railRingsShader;
 	qhandle_t	railCoreShader;
+	qhandle_t	tripmineLaserShader;	// NewMod, 2026-12-05
 	qhandle_t	ropeShader;
 
 	qhandle_t	friendShader;
@@ -2263,7 +2264,7 @@ typedef struct cgs_s
 extern	cgs_t			cgs;
 extern	cg_t			cg;
 extern	centity_t		cg_entities[MAX_GENTITIES];
-extern	weaponInfo_t	cg_weapons[MAX_WEAPONS];
+extern	weaponInfo_t	cg_weapons[WP_NUM_WEAPONS];
 extern	itemInfo_t		cg_items[MAX_ITEMS];
 extern	markPoly_t		cg_markPolys[MAX_MARK_POLYS];
 

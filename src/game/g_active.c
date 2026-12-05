@@ -1358,6 +1358,8 @@ void G_RemoveWeapons ( gentity_t *ent ) {
 	COM_BitClear(ent->client->ps.weapons, WP_ARTY);
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_MARKER);
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_BOMB);
+	COM_BitClear(ent->client->ps.weapons, WP_POISON_GAS);	/* NewMod, 2026-12-05 */
+	COM_BitClear(ent->client->ps.weapons, WP_TRIPMINE);		/* NewMod, 2026-12-05 */
 	COM_BitClear(ent->client->ps.weapons, WP_SATCHEL);
 }
 
@@ -1499,7 +1501,7 @@ extern "C" void ClientThink_checkWeapons( gentity_t *ent )
 		// disable/remove all weapons..
 		ent->client->ps.weapons[0] = 0;
 		ent->client->ps.weapons[1] = 0;
-		for ( i = WP_KNIFE; i < WP_NUM_WEAPONS; ++i ) {
+		for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
 			ent->client->ps.ammo[i] = 0;
 			ent->client->ps.ammoclip[i] = 0;
 #ifdef OMNIBOTS
@@ -1940,9 +1942,9 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	 * and airstrike availability before the next follow frame. */
 	if (!(client->ps.pm_flags & PMF_FOLLOW)) {
 		// jaquboss althud skill handling
-		client->ps.ammo[VERYBIGEXPLOSION]		= client->sess.skillpoints[SK_BATTLE_SENSE];
+		PS_HUDSKILL_BATTLESENSE(&client->ps)	= client->sess.skillpoints[SK_BATTLE_SENSE];
 		client->ps.ammo[WP_DUMMY_MG42]			= client->sess.skillpoints[SK_LIGHT_WEAPONS];
-		client->ps.ammoclip[VERYBIGEXPLOSION]	= client->sess.skillpoints[SK_HEAVY_WEAPONS];
+		PS_HUDSKILL_HEAVYWEAPONS(&client->ps)	= client->sess.skillpoints[SK_HEAVY_WEAPONS];
 		client->ps.ammoclip[WP_DUMMY_MG42]		= client->sess.skillpoints[BG_ClassSkillForClass(client->sess.playerType)];
 
 		// jaquboss check for airstrike
@@ -2142,6 +2144,12 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	client->oldwbuttons = client->wbuttons;
 	client->wbuttons = ucmd->wbuttons;
 	client->latched_wbuttons = client->wbuttons & ~client->oldwbuttons;
+
+	/* NewMod, 2026-12-05: alt-fire with landmines selected cycles the mine type */
+	if ( (client->latched_wbuttons & WBUTTON_ATTACK2) && client->ps.weapon == WP_LANDMINE &&
+		ent->health > 0 && !(client->ps.pm_flags & PMF_LIMBO) && client->ps.pm_type == PM_NORMAL ) {
+		G_CycleLandmineType( ent, 1, qtrue );
+	}
 
 	// Rafael - Activate
 	// Ridah, made it a latched event (occurs on keydown only)

@@ -33,12 +33,11 @@ int weapBanksMultiPlayer[MAX_WEAP_BANKS_MP][MAX_WEAPS_IN_BANK_MP] = {
 	{WP_MP40,				WP_THOMPSON,			WP_STEN,				WP_GARAND,				WP_PANZERFAUST,
 	 WP_FLAMETHROWER,		WP_KAR98,				WP_CARBINE,				WP_FG42,				WP_K43,
 	 WP_MOBILE_MG42,		WP_MORTAR,			WP_SHOTGUN,			WP_MOBILE_BROWNING,		WP_JOHNSON,
-	 WP_BAR,			WP_STG44,			WP_BAZOOKA,			WP_MP34,			WP_MORTAR2,			 WP_VENOM,
-	 WP_M97 },
+	 WP_BAR,			WP_STG44,			WP_BAZOOKA,			WP_MP34,			WP_MORTAR2,			 WP_VENOM },	// NewMod, 2026-12-05: WP_M97 merged into WP_SHOTGUN
 	{WP_GRENADE_LAUNCHER,	WP_GRENADE_PINEAPPLE,	0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_MEDIC_SYRINGE,		WP_PLIERS,				WP_SMOKE_MARKER,		WP_SMOKE_BOMB,		WP_POISON_GAS,		0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_DYNAMITE,			WP_MEDKIT,				WP_AMMO,				WP_SATCHEL,				WP_SATCHEL_DET,			0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
-	{WP_LANDMINE,			WP_MEDIC_ADRENALINE,	WP_ADRENALINE_SHARE,			WP_LANDMINE_BBETTY,	WP_LANDMINE_PGAS,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
+	{WP_LANDMINE,			WP_MEDIC_ADRENALINE,	WP_ADRENALINE_SHARE,			WP_TRIPMINE,		0,	/* NewMod, 2026-12-05: mine types are a WP_LANDMINE mode */						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_BINOCULARS,			0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 };
@@ -459,7 +458,7 @@ static vec4_t		smokeMod_Neutral	=	{0.25,	0.25,	0.25,	0.5};
 void CG_PyroSmokeTrail( centity_t *ent, const weaponInfo_t *wi ) {
 	team_t			team;
 
-	if( ent->currentState.weapon == WP_LANDMINE ) {
+	if( IS_LANDMINE_ENTITY_WEAPON(ent->currentState.weapon) ) {
 		if( ent->currentState.teamNum < 8 ) {
 			ent->miscTime = 0;
 			return;
@@ -526,7 +525,7 @@ void CG_PyroSmokeTrail( centity_t *ent, const weaponInfo_t *wi ) {
 			rnd = random();
 
 			CG_GetWindVector(dir);
-			if( ent->currentState.weapon == WP_LANDMINE) {
+			if( IS_LANDMINE_ENTITY_WEAPON(ent->currentState.weapon) ) {
 				VectorScale(dir,45,dir);
 			}
 			else {
@@ -5377,6 +5376,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, in
 	case WP_LANDMINE:
 	case WP_LANDMINE_BBETTY:
 	case WP_LANDMINE_PGAS:
+	case WP_TRIPMINE:		// NewMod, 2026-12-05: laser tripmine blast
 	case WP_MORTAR_SET:
 	case WP_MORTAR2_SET:
 		sfx2range = 1200;
@@ -5387,7 +5387,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, in
 			sfx =		cgs.media.sfx_satchelexp;
 			sfx2 =		cgs.media.sfx_satchelexpDist;
 		}
-		else if( weapon == WP_LANDMINE ) {
+		else if( weapon == WP_LANDMINE || weapon == WP_TRIPMINE ) {
 			sfx =		cgs.media.sfx_landmineexp;
 			sfx2 =		cgs.media.sfx_landmineexpDist;
 		}

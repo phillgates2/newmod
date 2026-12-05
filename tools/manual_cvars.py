@@ -83,6 +83,7 @@ DESCRIPTIONS = {
     "g_goombaFlags": "Goomba options bit field; see Bit-flag settings.",
     "g_slashKill": "/kill rules bit field; see Bit-flag settings. 8 = disabled, 64 = not 3 s after being hit, 256 = not during combat (everyone, incl. trip mines).",
     "g_slashKillCombatTime": "Seconds a player stays in combat after dealing or taking enemy damage (g_slashKill 256). 1-300, default 5.",
+    "g_tripmines": "Laser tripmines each engineer may have placed at once (default 2); 0 = engineers get no tripmine.",
     "g_fastBackStab": "1 = faster backstab.",
     "g_throwDistance": "Extra upward velocity for dropped/thrown items.",
     "g_weaponBounce": "Bounce factor of dropped weapons/items.",

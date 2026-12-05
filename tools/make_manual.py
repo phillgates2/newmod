@@ -777,6 +777,7 @@ def build(out):
                    "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
                    "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
                    "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
+                   "<font name='DVM'>/minetype [standard|betty|gas]</font> (landmine type; alt-fire with landmines also cycles it), "
                    "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
     story.append(H("Game commands handled by the server", 2))
     story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))

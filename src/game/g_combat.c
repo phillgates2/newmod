@@ -322,12 +322,12 @@ void TossClientItems( gentity_t *self )
 
 		}
 
-		if ( (primaryWeapon > WP_NONE && primaryWeapon < WP_NUM_WEAPONS) &&
+		if ( (primaryWeapon > WP_NONE && primaryWeapon < MAX_WEAPONS) &&
 			(g_weaponItems.integer & WIF_DROPMAIN || self->client->ps.eFlags & EF_POISONED) ) {
 			G_DropWeapon( self, primaryWeapon );
 		}
 
-		if ( (secondaryWeapon > WP_NONE && secondaryWeapon < WP_NUM_WEAPONS ) &&
+		if ( (secondaryWeapon > WP_NONE && secondaryWeapon < MAX_WEAPONS ) &&
 			(g_weaponItems.integer & WIF_DROPPISTOLS ||	self->client->ps.eFlags & EF_POISONED) ) {
 			G_DropWeapon( self, secondaryWeapon );
 		}
@@ -745,7 +745,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 					if( meansOfDeath != MOD_CRUSH_CONSTRUCTION && meansOfDeath != MOD_CRUSH_CONSTRUCTIONDEATH && meansOfDeath != MOD_CRUSH_CONSTRUCTIONDEATH_NOATTACKER ) {
 						if( g_complaintlimit.integer ) {
 
-							if( !(meansOfDeath == MOD_LANDMINE && g_disableComplaints.integer & TKFL_MINES ) &&
+							if( !((meansOfDeath == MOD_LANDMINE || meansOfDeath == MOD_TRIPMINE) && g_disableComplaints.integer & TKFL_MINES ) &&
 								!((meansOfDeath == MOD_ARTY || meansOfDeath == MOD_AIRSTRIKE) && g_disableComplaints.integer & TKFL_AIRSTRIKE ) &&
 								!(meansOfDeath == MOD_MORTAR && g_disableComplaints.integer & TKFL_MORTAR ) ) {
 								trap_SendServerCommand( self-g_entities, va( "complaint %i", attacker->s.number ) );
@@ -1668,7 +1668,7 @@ void G_Damage(gentity_t *targ,	gentity_t	*inflictor, gentity_t	*attacker,	vec3_t
 				return;
 			}
 			else if (!G_FRIENDLYFIRE) {
-				if (mod == MOD_LANDMINE) {
+				if (mod == MOD_LANDMINE || mod == MOD_TRIPMINE) {
 					if (! (g_friendlyFire.integer & FRIENDLY_FIRE_LANDMINESHURTTEAMMATES)) {
 						return;
 					}
@@ -2332,7 +2332,7 @@ qboolean G_RadiusDamage( vec3_t origin, gentity_t *inflictor, gentity_t *attacke
 	vec3_t		midpoint;
 	int			flags = DAMAGE_RADIUS;
 
-	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE ) {
+	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE || mod == MOD_TRIPMINE ) {
 		flags |= DAMAGE_HALF_KNOCKBACK;
 	}
 
@@ -2444,7 +2444,7 @@ qboolean etpro_RadiusDamage( vec3_t origin, gentity_t *inflictor, gentity_t *att
 	vec3_t		midpoint;
 	int			flags = DAMAGE_RADIUS;
 
-	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE ) {
+	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE || mod == MOD_TRIPMINE ) {
 		flags |= DAMAGE_HALF_KNOCKBACK;
 	}
 

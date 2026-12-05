@@ -9,6 +9,39 @@
 NewMod change log
 =================
 
+2026-12-05 (laser tripmines) — Arena.ai Agent Mode
+--------------------------------------------------
+Engineer laser tripmines, landmine types, 64-weapon network limit
+* Engineers get a laser tripmine (weapon slot 16) while g_tripmines > 0.
+  Aim at a wall or floor within reach and fire to stick it there. After 2 s
+  it projects a laser up to 400 units along the surface normal. The laser is
+  drawn for everyone, including spectators: red for Axis mines, blue for
+  Allied mines. An enemy who breaks the beam sets it off (300 damage, 300
+  radius, MOD_TRIPMINE, owner = attacker). Teammates and the owner can cross
+  it. A successful placement costs engineer charge (chargeCost_Tripmine).
+* New cvar g_tripmines (default 2): tripmines each engineer may have on the
+  map at once; 0 disables tripmines and removes them from the engineer's kit.
+* Enemy engineers defuse tripmines with pliers for 4 Explosives XP; the owner
+  can pick their own mine back up. Teammates cannot touch it. Tripmines are
+  removed when the owner disconnects, changes team, or teams are shuffled.
+* Tripmine damage counts as combat for g_slashKill 256, follows the landmine
+  friendly-fire rule (FRIENDLY_FIRE_LANDMINESHURTTEAMMATES), the mine
+  complaint rule (TKFL_MINES) and gives landmine XP for kills.
+* Bouncing Betty and poison-gas mines are now types of the ordinary
+  landmine. With landmines selected, alt-fire (+attack2) cycles Standard ->
+  Bouncing Betty -> Poison gas; /minetype [standard|betty|gas] sets it
+  directly. Enemy visibility (G_LandmineSnapshotCallback), arming smoke and
+  spotting now apply to every mine type, not just the standard one.
+* Fix: MAX_WEAPONS is back to 64. ET:Legacy only networks 64 weapons
+  (playerState ammo/ammoclip/weapons), and the engine shares the 64-weapon
+  playerState layout with the mod, so 128 desynchronised every field after
+  the ammo arrays. The weapon list was renumbered: tripmine 16, poison-gas
+  grenade 17; the M97 (the same Winchester 1897 as the shotgun) is merged
+  into WP_SHOTGUN; M97/Betty/gas-mine/molotov/map-mortar IDs 64-70 are
+  entity-only and can never be put in a player's inventory. HUD skill
+  levels use named slots (PS_HUDSKILL_*).
+* The weapon-restriction list no longer offers M97 or the Betty/gas mines.
+
 2026-12-05 (later) — Arena.ai Agent Mode
 ----------------------------------------
 Medic adrenaline, /kill during combat, flag reference

@@ -14,7 +14,7 @@
 #endif // CGAMEDLL
 
 // NewMod, Arena.ai: C++ conversion — global definitions moved from header
-weaponStatsInfo_t BG_Weapons[MAX_WEAPONS];
+weaponStatsInfo_t BG_Weapons[WP_NUM_WEAPONS];	// NewMod: covers entity-only IDs too
 weapon_restriction_t weapon_restrictions[WP_NUM_WEAPONS];
 
 #include "../../etmain/ui/menudef.h"
@@ -252,9 +252,9 @@ weapontable_t WeaponTable[WP_NUM_WEAPONS] =
 	{	1,		0,		1,		0,		1,		0,		3000,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_ARTY,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_ARTY					// 13
 	{	24,		1,		8,		24,		8,		8,		1500,	DELAY_LOW,		400,	0,		0,		MOD_SILENCER,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SILENCER				// 14
 	{	1,		0,		10,		0,		0,		0,		1000,	DELAY_THROW,	1600,	0,		0,		MOD_DYNAMITE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_DYNAMITE				// 15
-	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SMOKETRAIL			// 16
+	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	750,	0,	0,	MOD_TRIPMINE,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_TRIPMINE				// 16 (was WP_SMOKETRAIL)
 
-	{	0,		0,		0,		0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// VERYBIGEXPLOSION			// 17
+	{	1,	0,	10,	0,	1,	0,	1000,	DELAY_THROW,	1600,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_POISON_GAS				// 17 (was VERYBIGEXPLOSION)
 
 	{	999,	0,		999,	1,		1,		0,		0,		DELAY_VERY_LOW,	1000,	0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_MEDKIT				// 18
 	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_BINOCULARS			// 19
@@ -315,11 +315,14 @@ weapontable_t WeaponTable[WP_NUM_WEAPONS] =
 	 * Values translated from Jaymod src/bgame/bg_misc.cpp weapon table.
 	 */
 	{	18,	1,	6,	12,	6,	0,	1250,	DELAY_LOW,	1000,	0,	0,	MOD_M97,			0,	0,	qtrue,	qtrue,	qfalse	},	// WP_M97 64	Jaymod M97 shotgun
-	{	1,	0,	10,	0,	1,	0,	1000,	DELAY_THROW,	1600,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_POISON_GAS 65	thrown poison-gas grenade
+	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SMOKETRAIL 65	effect only (was 16)
 	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	100,	0,	0,	MOD_LANDMINE,			0,	0,	qfalse,	qtrue,	qfalse	},	// WP_LANDMINE_BBETTY 66	bouncing-betty landmine
 	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	100,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_LANDMINE_PGAS 67	poison-gas landmine
 	{	3,	1,	3,	0,	3,	0,	0,	DELAY_THROW,	0,	0,	0,	MOD_MOLOTOV,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_MOLOTOV 68	Jaymod molotov fire grenade
-	{	6,	1,	1,	0,	0,	0,	2000,	DELAY_HW,	2000,	0,	0,	MOD_TRIPMINE,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_TRIPMINE 69	Jaymod trip mine
+	/* NewMod, 2026-12-05: placed like a landmine (uses 0, charge-gated). The
+	 * clip is the number of tripmines the engineer may still place; the server
+	 * keeps it equal to g_tripmines minus the mines already on the map. */
+	{	0,		0,		0,		0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// VERYBIGEXPLOSION 69	effect only (was 17)
 	{	999,	0,	999,	0,	0,	0,	0,	50,	0,	0,	0,	0,		0,	0,	qfalse,	qfalse,	qfalse	},	// WP_MAPMORTAR 70	Jaymod map mortar (no ammo, map entity)
 };
 
@@ -356,8 +359,8 @@ int weapAlts[] =
 	WP_NONE,				// 13 WP_ARTY
 	WP_LUGER,				// 14 WP_SILENCER
 	WP_NONE,				// 15 WP_DYNAMITE
-	WP_NONE,				// 16 WP_SMOKETRAIL
-	WP_NONE,				// 17 VERYBIGEXPLOSION
+	WP_NONE,				// 16 WP_TRIPMINE
+	WP_NONE,				// 17 WP_POISON_GAS
 	WP_NONE,				// 18 WP_MEDKIT
 	WP_NONE,				// 19 WP_BINOCULARS
 
@@ -410,11 +413,11 @@ int weapAlts[] =
 	WP_JOHNSON,				// 62 WP_JOHNSON_SCOPE
 	WP_MEDIC_ADRENALINE,	// 63 WP_ADRENALINE_SHARE
 	WP_NONE,				// 64 WP_M97
-	WP_NONE,				// 65 WP_POISON_GAS
+	WP_NONE,				// 65 WP_SMOKETRAIL
 	WP_NONE,			// 66 WP_LANDMINE_BBETTY
 	WP_NONE,			// 67 WP_LANDMINE_PGAS
 	WP_NONE,				// 68 WP_MOLOTOV
-	WP_NONE,				// 69 WP_TRIPMINE
+	WP_NONE,				// 69 VERYBIGEXPLOSION
 	WP_NONE,				// 70 WP_MAPMORTAR
 };
 
@@ -439,8 +442,8 @@ int weapTeamConversion[] =
 	WP_ARTY,				// 13 WP_ARTY
 	WP_SILENCED_COLT,		// 14 WP_SILENCER
 	WP_DYNAMITE,			// 15 WP_DYNAMITE
-	WP_SMOKETRAIL,			// 16 WP_SMOKETRAIL
-	VERYBIGEXPLOSION,		// 17 VERYBIGEXPLOSION
+	WP_TRIPMINE,			// 16 WP_TRIPMINE
+	WP_POISON_GAS,			// 17 WP_POISON_GAS
 	WP_MEDKIT,				// 18 WP_MEDKIT
 	WP_BINOCULARS,			// 19 WP_BINOCULARS
 
@@ -493,11 +496,11 @@ int weapTeamConversion[] =
 	WP_FG42SCOPE,			// 62 WP_JOHNSON_SCOPE
 	WP_ADRENALINE_SHARE,	// 63 WP_ADRENALINE_SHARE
 	WP_M97,				// 64 WP_M97
-	WP_POISON_GAS,		// 65 WP_POISON_GAS
+	WP_SMOKETRAIL,		// 65 WP_SMOKETRAIL
 	WP_LANDMINE_BBETTY,	// 66 WP_LANDMINE_BBETTY
 	WP_LANDMINE_PGAS,	// 67 WP_LANDMINE_PGAS
 	WP_MOLOTOV,		// 68 WP_MOLOTOV
-	WP_TRIPMINE,		// 69 WP_TRIPMINE (self-ammo, Add_Ammo)
+	VERYBIGEXPLOSION,	// 69 VERYBIGEXPLOSION
 	WP_NONE,		// 70 WP_MAPMORTAR (no ammo)
 					//    WP_NUM_WEAPONS
 };
@@ -565,10 +568,10 @@ int weaponCanRestrict[WP_NUM_CAN_RESTRICT] =
 	WP_BAZOOKA,
 	WP_MORTAR2,			// WP_MORTAR2_SET
 	WP_VENOM,
-	/* NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons. */
-	WP_M97,
-	WP_LANDMINE_BBETTY,
-	WP_LANDMINE_PGAS,
+	/* NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons.
+	 * NewMod, 2026-12-05: M97 merged into WP_SHOTGUN and the Betty/gas
+	 * mines are landmine types, so only the poison-gas grenade remains.
+	 * The tripmine is controlled by g_tripmines instead. */
 	WP_POISON_GAS
 };
 
@@ -656,7 +659,9 @@ int modWeaponTableMP[MOD_NUM_MODS][4] =
 	{ WP_KNIFE,					WP_KNIFE_KABAR,			WP_NONE,	WP_NONE },			// MOD_THROWKNIFE
 	{ WP_JOHNSON_SCOPE,		WP_NONE,		WP_NONE,	WP_NONE },		// MOD_JOHNSON_SCOPE
 	{ WP_M97,			WP_NONE,		WP_NONE,	WP_NONE },		// MOD_M97
-	{ WP_POISON_GAS,		WP_NONE,		WP_NONE,	WP_NONE }		// MOD_POISON_GAS
+	{ WP_POISON_GAS,		WP_NONE,		WP_NONE,	WP_NONE },		// MOD_POISON_GAS
+	{ WP_MOLOTOV,		WP_NONE,		WP_NONE,	WP_NONE },		// MOD_MOLOTOV
+	{ WP_TRIPMINE,		WP_NONE,		WP_NONE,	WP_NONE }		// MOD_TRIPMINE
 };
 
 qboolean modFalloffDamage[MOD_NUM_MODS] =
@@ -738,7 +743,9 @@ qboolean modFalloffDamage[MOD_NUM_MODS] =
 	qfalse,					//MOD_THROWKNIFE,
 	qfalse,				//MOD_JOHNSON_SCOPE
 	qfalse,				//MOD_M97
-	qfalse				//MOD_POISON_GAS
+	qfalse,				//MOD_POISON_GAS
+	qfalse,				//MOD_MOLOTOV
+	qfalse				//MOD_TRIPMINE
 };
 
 
@@ -823,7 +830,9 @@ qboolean modHeadshotModeWeapon[MOD_NUM_MODS] =
 	qfalse,					//MOD_THROWKNIFE,
 	qtrue,				//MOOD_JOHNSON_SCOPE
 	qtrue,				//MOD_M97
-	qfalse				//MOD_POISON_GAS
+	qfalse,				//MOD_POISON_GAS
+	qfalse,				//MOD_MOLOTOV
+	qfalse				//MOD_TRIPMINE
 };
 
 
@@ -844,8 +853,8 @@ char *WP_names[WP_NUM_WEAPONS] = {
 	"WP_ARTY",					// 13 WP_ARTY
 	"WP_SILENCER",				// 14 WP_SILENCER
 	"WP_DYNAMITE",				// 15 WP_DYNAMITE
-	"WP_SMOKETRAIL",			// 16 WP_SMOKETRAIL
-	"VERYBIGEXPLOSION",			// 17 VERYBIGEXPLOSION
+	"WP_TRIPMINE",				// 16 WP_TRIPMINE
+	"WP_POISON_GAS",			// 17 WP_POISON_GAS
 	"WP_MEDKIT",				// 18 WP_MEDKIT
 	"WP_BINOCULARS",			// 19 WP_BINOCULARS
 	"WP_PLIERS",				// 20 WP_PLIERS
@@ -893,11 +902,11 @@ char *WP_names[WP_NUM_WEAPONS] = {
 	"WP_JOHNSON_SCOPE",			// 62 WP_JOHNSON_SCOPE
 	"WP_ADRENALINE_SHARE",		// 63 WP_ADRENALINE_SHARE
 	"WP_M97",				// 64 WP_M97
-	"WP_POISON_GAS",			// 65 WP_POISON_GAS
+	"WP_SMOKETRAIL",			// 65 WP_SMOKETRAIL
 	"WP_LANDMINE_BBETTY",	// 66 WP_LANDMINE_BBETTY
 	"WP_LANDMINE_PGAS",	// 67 WP_LANDMINE_PGAS
 	"WP_MOLOTOV",			// 68 WP_MOLOTOV
-	"WP_TRIPMINE",			// 69 WP_TRIPMINE
+	"VERYBIGEXPLOSION",		// 69 VERYBIGEXPLOSION
 	"WP_MAPMORTAR"			// 70 WP_MAPMORTAR
 };
 
@@ -2397,8 +2406,8 @@ gitem_t	bg_itemlist[] =
 	},
 	{
 		"weapon_tripmine", 199635, "",
-		{ "models/multiplayer/dynamite/dynamite.md3", "models/multiplayer/dynamite/dynamite_3rd.md3", 0 },
-		"icons/iconw_dynamite_1", "icons/ammo9", "Tripmine", 0,
+		{ "models/multiplayer/landmine/landmine.md3", "models/multiplayer/landmine/v_landmine.md3", 0 },
+		"icons/iconw_landmine_1", "icons/ammo9", "Tripmine", 0,
 		IT_WEAPON, WP_TRIPMINE, WP_TRIPMINE, WP_TRIPMINE
 	},
 	{
@@ -2904,6 +2913,13 @@ qboolean BG_CanItemBeGrabbed( const entityState_t *ent, const playerState_t *ps,
 
 	item = &bg_itemlist[ent->modelindex];
 
+	/* NewMod, 2026-12-05: entity-only weapon IDs can never enter the
+	 * engine-shared inventory (64 bits) or ammo arrays. */
+	if ( (item->giType == IT_WEAPON || item->giType == IT_AMMO) &&
+		item->giTag >= MAX_WEAPONS ) {
+		return qfalse;
+	}
+
 	switch( item->giType ) {
 		case IT_WEAPON:
 			/* NewMod, 2026-11-21: class tool cannot be map-picked to bypass
@@ -2927,7 +2943,7 @@ qboolean BG_CanItemBeGrabbed( const entityState_t *ent, const playerState_t *ps,
 				int			i;
 
 				// jaquboss only eat ammo we can use
-				for ( i=WP_KNIFE; i < WP_NUM_WEAPONS; i++ ) {
+				for ( i=WP_KNIFE; i < MAX_WEAPONS; i++ ) {
 					if (!COM_BitCheck( ps->weapons, i )) // we don't have this weapon
 						continue;
 
@@ -5364,6 +5380,9 @@ float chargeCost_Construct[NUM_SKILL_LEVELS] =
 
 float chargeCost_Landmine[NUM_SKILL_LEVELS] =
 { 0.5f, 0.5f, 0.5f, .33f, .33f, .33f, .33f, .25f, .25f, .25f};
+/* NewMod, 2026-12-05: a tripmine costs a full engineer charge (2/3 from level 3). */
+float chargeCost_Tripmine[NUM_SKILL_LEVELS] =
+{ 1.0f, 1.0f, 1.0f, .66f, .66f, .66f, .66f, .66f, .66f, .66f};
 float chargeCost_Dynamite[NUM_SKILL_LEVELS] =
 { 1.0f, 1.0f, 1.0f, .66f, .66f, .66f, .66f, .66f, .66f, .66f}; // jaquboss no more double-dynamite
 float chargeCost_Riflenade[NUM_SKILL_LEVELS] =
@@ -5421,6 +5440,8 @@ float BG_ChargeUsage( weapon_t weapon, int skillBits[SK_NUM_SKILLS] ) {
 			return BG_GetFromTable(chargeCost_Landmine, skillBits, SK_ENGINEER);
 		case WP_DYNAMITE:
 			return BG_GetFromTable(chargeCost_Dynamite, skillBits, SK_ENGINEER);
+		case WP_TRIPMINE:
+			return BG_GetFromTable(chargeCost_Tripmine, skillBits, SK_ENGINEER);
 		case WP_AMMO:
 			return BG_GetFromTable(chargeCost_Ammo, skillBits, SK_SIGNALS);
 		case WP_SMOKE_MARKER:
@@ -5489,6 +5510,11 @@ qboolean BG_CheckCharge( pmove_t *pm ) {
 
 		case WP_DYNAMITE:
 			if(pm->cmd.serverTime - pm->ps->classWeaponTime < (pm->engineerChargeTime * BG_GetFromTable(chargeCost_Dynamite, pm->skillBits, SK_ENGINEER) ))
+				return qfalse;
+			break;
+
+		case WP_TRIPMINE:
+			if(pm->cmd.serverTime - pm->ps->classWeaponTime < (pm->engineerChargeTime * BG_GetFromTable(chargeCost_Tripmine, pm->skillBits, SK_ENGINEER) ))
 				return qfalse;
 			break;
 

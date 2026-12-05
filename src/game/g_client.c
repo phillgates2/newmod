@@ -916,6 +916,14 @@ static void AddExtraSpawnAmmo( gclient_t *client, weapon_t weaponNum) {
 }
 
 qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo, int ammoclip, qboolean setcurrent ) {
+	/* NewMod, 2026-12-05: entity-only IDs (>= MAX_WEAPONS) have no inventory
+	 * bit or ammo slot in the engine-shared playerState_t. */
+	if ( !IS_INVENTORY_WEAPON(weapon) ||
+		!IS_INVENTORY_WEAPON(WeaponTable[weapon].clipindex ? WeaponTable[weapon].clipindex : weapon) ||
+		!IS_INVENTORY_WEAPON(WeaponTable[weapon].ammoindex ? WeaponTable[weapon].ammoindex : weapon) ) {
+		return qfalse;
+	}
+
 	COM_BitSet( client->ps.weapons, weapon );
 
 	client->ps.ammoclip[WeaponTable[weapon].clipindex]	= ammoclip;
@@ -1008,17 +1016,16 @@ void G_AddClassSpecificTools(gclient_t *client) {
 				GetWeaponTableData(WP_LANDMINE)->defaultStartingAmmo,
 				GetWeaponTableData(WP_LANDMINE)->defaultStartingClip,
 				qfalse );
-			// NewMod, Arena.ai: imported Jaymod landmine variants
-			AddWeaponToPlayer( client,
-				WP_LANDMINE_BBETTY,
-				GetWeaponTableData(WP_LANDMINE_BBETTY)->defaultStartingAmmo,
-				GetWeaponTableData(WP_LANDMINE_BBETTY)->defaultStartingClip,
-				qfalse );
-			AddWeaponToPlayer( client,
-				WP_LANDMINE_PGAS,
-				GetWeaponTableData(WP_LANDMINE_PGAS)->defaultStartingAmmo,
-				GetWeaponTableData(WP_LANDMINE_PGAS)->defaultStartingClip,
-				qfalse );
+			/* NewMod, 2026-12-05: the Jaymod Bouncing Betty / poison-gas mines
+			 * are now types of WP_LANDMINE (alt-fire or /minetype cycles), and
+			 * the laser tripmine is an engineer-only tool gated by g_tripmines. */
+			if ( g_tripmines.integer > 0 ) {
+				AddWeaponToPlayer( client,
+					WP_TRIPMINE,
+					GetWeaponTableData(WP_TRIPMINE)->defaultStartingAmmo,
+					GetWeaponTableData(WP_TRIPMINE)->defaultStartingClip,
+					qfalse );
+			}
 			if(  client->sess.skillBits[SK_ENGINEER] & (1<<4) )
 				client->ps.powerups[PW_FLAKJACKET] = INT_MAX;
 			break;
@@ -1204,7 +1211,7 @@ void G_AddClassWeapons(gclient_t *client) {
 	}
 
 	// add primary
-	if ( primary <= WP_NONE || primary >= WP_NUM_WEAPONS || !BG_ClassHasWeapon(classInfo, primary ) || G_IsWeaponDisabled( &g_entities[client->ps.clientNum], primary, qtrue )) {
+	if ( primary <= WP_NONE || primary >= MAX_WEAPONS || !BG_ClassHasWeapon(classInfo, primary ) || G_IsWeaponDisabled( &g_entities[client->ps.clientNum], primary, qtrue )) {
 		primary = classInfo->classWeapons[0];
 	}
 
@@ -3321,6 +3328,7 @@ void ClientDisconnect( int clientNum ) {
 	if( !(g_weapons.integer & WPF_LANDMINES_TIMEOUT) ) {
 		G_FadeLandmines( ent );
 	}
+	G_FadeTripmines( ent );	// NewMod, 2026-12-05
 	G_FadeSatchels( ent );
 	G_FadeAirstrikes( ent );
 	G_FadeArties( ent );

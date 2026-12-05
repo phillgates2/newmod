@@ -686,6 +686,8 @@ char *modNames[] = {
 	/* NewMod, Arena.ai, 2026-11-21: imported Jaymod means of death. */
 	"MOD_M97",
 	"MOD_POISON_GAS",
+	"MOD_MOLOTOV",		/* NewMod, 2026-12-05: names were missing, so MOD_TRIPMINE */
+	"MOD_TRIPMINE",		/* indexed past the end of this table in the kill log */
 	"MOD_NUM_MODS"
 };
 
@@ -1092,6 +1094,7 @@ void BG_RegisterWeapon( int weaponNum, qboolean force ) {
 		case WP_POISON_GAS:		filename = "poison_gas.weap"; break;
 		case WP_M97:			filename = "m97.weap"; break;
 		case WP_MOLOTOV:		filename = "molotov.weap"; break;
+		case WP_TRIPMINE:		filename = "tripmine.weap"; break;
 		case WP_MOBILE_MG42_SET:		altWeap  = qtrue;
 		case WP_MOBILE_MG42:			filename = "mg42.weap"; break;
 		case WP_SILENCER:				filename = "silenced_luger.weap"; break;

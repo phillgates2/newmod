@@ -18,10 +18,12 @@ Main features:
 
 * **No Quarter gameplay**: classes, skills and XP, the NQ weapon set, and NQ's
   game types, including map voting (`g_gametype 6`).
-* **Weapons**: 55 `.weap` definitions fill all 64 NQ weapon slots. They include
-  Jaymod-sourced additions: the M97 shotgun, molotov, adrenaline-share syringe,
-  bouncing-betty and poison-gas landmines, poison-gas grenade, trip mine and
-  map mortar.
+* **Weapons**: the NQ weapon set in ET:Legacy's 64 networked weapon slots,
+  plus Jaymod-sourced additions: the engineer laser tripmine, the covert ops
+  poison-gas grenade, the adrenaline-share syringe, and Bouncing Betty and
+  poison-gas landmine types (alt-fire with landmines or `/minetype`). The M97
+  is merged into the shotgun; molotov and map mortar exist only as parked
+  entity IDs above the 64 inventory slots.
 * **Admin system**: the shrubbot command set (101 commands, listed in Part
   III), level/flag permissions, seven fine-grained deny flags, and Jaymod-style
   user and level management.
@@ -173,6 +175,11 @@ restrict anything.
   * `set g_slashKill 256`: nobody can `/kill` for `g_slashKillCombatTime`
     seconds (default 5) after dealing or taking enemy damage. This includes
     trip mines, landmines and other explosives.
+* **Laser tripmines.** `set g_tripmines 2` (the default) lets each engineer
+  have two tripmines placed at once; `0` removes the tripmine from the
+  engineer's kit. The laser is visible to everyone and only enemies set it
+  off. Players switch landmine type (standard, Bouncing Betty, poison gas)
+  with alt-fire while holding landmines, or with `/minetype`.
 
 ## 6. Running several servers on one machine
 

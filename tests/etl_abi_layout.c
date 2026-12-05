@@ -401,7 +401,9 @@ _Static_assert(offsetof(entityState_t, nextWeapon) == 260, "entityState_t.nextWe
 _Static_assert(offsetof(entityState_t, teamNum) == 264, "entityState_t.teamNum offset");
 _Static_assert(offsetof(entityState_t, aiState) == 280, "entityState_t.aiState offset");
 _Static_assert(offsetof(entityState_t, animMovetype) == 284, "entityState_t.animMovetype offset");
-_Static_assert(sizeof(playerState_t) == 2228, "playerState_t size");
+/* NewMod, 2026-12-05: MAX_WEAPONS 64 as in ET: Legacy (e8c874a had wrongly
+ * regenerated these offsets from a 128-weapon build). */
+_Static_assert(sizeof(playerState_t) == 1452, "playerState_t size");
 _Static_assert(offsetof(playerState_t, commandTime) == 0, "playerState_t.commandTime offset");
 _Static_assert(offsetof(playerState_t, pm_type) == 4, "playerState_t.pm_type offset");
 _Static_assert(offsetof(playerState_t, pm_flags) == 12, "playerState_t.pm_flags offset");
@@ -425,15 +427,15 @@ _Static_assert(offsetof(playerState_t, stats) == 208, "playerState_t.stats offse
 _Static_assert(offsetof(playerState_t, persistant) == 272, "playerState_t.persistant offset");
 _Static_assert(offsetof(playerState_t, powerups) == 336, "playerState_t.powerups offset");
 _Static_assert(offsetof(playerState_t, ammo) == 400, "playerState_t.ammo offset");
-_Static_assert(offsetof(playerState_t, ammoclip) == 912, "playerState_t.ammoclip offset");
-_Static_assert(offsetof(playerState_t, weapons) == 1492, "playerState_t.weapons offset");
-_Static_assert(offsetof(playerState_t, mins) == 1508, "playerState_t.mins offset");
-_Static_assert(offsetof(playerState_t, maxs) == 1520, "playerState_t.maxs offset");
-_Static_assert(offsetof(playerState_t, ping) == 1648, "playerState_t.ping offset");
-_Static_assert(offsetof(playerState_t, classWeaponTime) == 1664, "playerState_t.classWeaponTime offset");
-_Static_assert(offsetof(playerState_t, weapAnim) == 1672, "playerState_t.weapAnim offset");
-_Static_assert(offsetof(playerState_t, weapHeat) == 1700, "playerState_t.weapHeat offset");
-_Static_assert(offsetof(playerState_t, aiState) == 2224, "playerState_t.aiState offset");
+_Static_assert(offsetof(playerState_t, ammoclip) == 656, "playerState_t.ammoclip offset");
+_Static_assert(offsetof(playerState_t, weapons) == 980, "playerState_t.weapons offset");
+_Static_assert(offsetof(playerState_t, mins) == 988, "playerState_t.mins offset");
+_Static_assert(offsetof(playerState_t, maxs) == 1000, "playerState_t.maxs offset");
+_Static_assert(offsetof(playerState_t, ping) == 1128, "playerState_t.ping offset");
+_Static_assert(offsetof(playerState_t, classWeaponTime) == 1144, "playerState_t.classWeaponTime offset");
+_Static_assert(offsetof(playerState_t, weapAnim) == 1152, "playerState_t.weapAnim offset");
+_Static_assert(offsetof(playerState_t, weapHeat) == 1180, "playerState_t.weapHeat offset");
+_Static_assert(offsetof(playerState_t, aiState) == 1448, "playerState_t.aiState offset");
 _Static_assert(sizeof(usercmd_t) == 28, "usercmd_t size");
 _Static_assert(offsetof(usercmd_t, serverTime) == 0, "usercmd_t.serverTime offset");
 _Static_assert(offsetof(usercmd_t, buttons) == 4, "usercmd_t.buttons offset");
@@ -469,16 +471,16 @@ _Static_assert(offsetof(vmCvar_t, modificationCount) == 4, "vmCvar_t.modificatio
 _Static_assert(offsetof(vmCvar_t, value) == 8, "vmCvar_t.value offset");
 _Static_assert(offsetof(vmCvar_t, integer) == 12, "vmCvar_t.integer offset");
 _Static_assert(offsetof(vmCvar_t, string) == 16, "vmCvar_t.string offset");
-_Static_assert(sizeof(snapshot_t) == 149740, "snapshot_t size");
+_Static_assert(sizeof(snapshot_t) == 148964, "snapshot_t size");
 _Static_assert(offsetof(snapshot_t, snapFlags) == 0, "snapshot_t.snapFlags offset");
 _Static_assert(offsetof(snapshot_t, ping) == 4, "snapshot_t.ping offset");
 _Static_assert(offsetof(snapshot_t, serverTime) == 8, "snapshot_t.serverTime offset");
 _Static_assert(offsetof(snapshot_t, areamask) == 12, "snapshot_t.areamask offset");
 _Static_assert(offsetof(snapshot_t, ps) == 44, "snapshot_t.ps offset");
-_Static_assert(offsetof(snapshot_t, numEntities) == 2272, "snapshot_t.numEntities offset");
-_Static_assert(offsetof(snapshot_t, entities) == 2276, "snapshot_t.entities offset");
-_Static_assert(offsetof(snapshot_t, numServerCommands) == 149732, "snapshot_t.numServerCommands offset");
-_Static_assert(offsetof(snapshot_t, serverCommandSequence) == 149736, "snapshot_t.serverCommandSequence offset");
+_Static_assert(offsetof(snapshot_t, numEntities) == 1496, "snapshot_t.numEntities offset");
+_Static_assert(offsetof(snapshot_t, entities) == 1500, "snapshot_t.entities offset");
+_Static_assert(offsetof(snapshot_t, numServerCommands) == 148956, "snapshot_t.numServerCommands offset");
+_Static_assert(offsetof(snapshot_t, serverCommandSequence) == 148960, "snapshot_t.serverCommandSequence offset");
 _Static_assert(sizeof(uiClientState_t) == 3084, "uiClientState_t size");
 _Static_assert(offsetof(uiClientState_t, connState) == 0, "uiClientState_t.connState offset");
 _Static_assert(offsetof(uiClientState_t, connectPacketCount) == 4, "uiClientState_t.connectPacketCount offset");

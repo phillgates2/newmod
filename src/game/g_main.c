@@ -287,6 +287,7 @@ vmCvar_t		g_truePing;
 // dvl
 vmCvar_t		g_slashKill;
 vmCvar_t		g_slashKillCombatTime;
+vmCvar_t		g_tripmines;		// NewMod, 2026-12-05: max armed laser tripmines per engineer (0 = off)
 
 // Michael
 vmCvar_t 		g_skillSoldier;
@@ -731,6 +732,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_filtercams,						"g_filtercams",							"0", 									CVAR_ARCHIVE,												0,		qfalse },
 	{ &g_slashKill,							"g_slashKill",							"0",									0 },
 	{ &g_slashKillCombatTime,				"g_slashKillCombatTime",				"5",									0 },	// NewMod: seconds a player stays in combat (g_slashKill 256)
+	{ &g_tripmines,							"g_tripmines",							"2",									0 },	// NewMod: laser tripmines per engineer, 0 disables them
 	{ &g_fastBackStab,						"g_fastBackStab",						"0",									0 },
 	{ &g_weaponItems,						"g_weaponItems",						"1",									0 },
 	{ &jp_keepAwards,						"g_skills",								"0",									CVAR_SERVERINFO },
@@ -831,7 +833,7 @@ qboolean G_SnapshotCallback( int entityNum, int clientNum ) {
 	gentity_t* ent = &g_entities[ entityNum ];
 
 	if( ent->s.eType == ET_MISSILE ) {
-		if( ent->s.weapon == WP_LANDMINE ) {
+		if( IS_LANDMINE_ENTITY_WEAPON(ent->s.weapon) ) {
 			return G_LandmineSnapshotCallback( entityNum, clientNum );
 		}
 	}
@@ -1518,6 +1520,11 @@ void G_CheckForCursorHints( gentity_t *ent ) {
 
 						break;
 					case ET_MISSILE:
+						/* NewMod, 2026-12-05: a teammate's tripmine can't be touched */
+						if ( checkEnt->s.weapon == WP_TRIPMINE && checkEnt->s.teamNum == ent->client->sess.sessionTeam &&
+							checkEnt->r.ownerNum != ent->s.number ) {
+							break;
+						}
 						if ( ps->stats[ STAT_PLAYER_CLASS ] == PC_ENGINEER || doWar ) {
 							hintDist	= CH_BREAKABLE_DIST;
 							hintType	= HINT_DISARM;
@@ -2155,6 +2162,7 @@ void G_CreateFirstStartFiles( void ) {
 		"//set g_medics 32833           // default 65 + 32768: medics have no adrenaline\n"
 		"//set g_slashKill 256          // nobody can /kill during combat (incl. trip mines)\n"
 		"//set g_slashKillCombatTime 5  // seconds a player stays in combat\n"
+		"//set g_tripmines 2            // laser tripmines per engineer (0 = no tripmines)\n"
 		"\n"
 		"// --- Optional extras ---\n"
 		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"
