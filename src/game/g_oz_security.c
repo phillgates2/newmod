@@ -27,10 +27,25 @@ static int guid_text(const char *input,char out[33]) {
 }
 static void tell(int slot,const char *text) { trap_SendServerCommand(slot,va("print \"%s\n\"",text)); }
 static void key_name(const char *guid,char out[64]) { Com_sprintf(out,64,"admin-%s",guid); }
+/* Overzealous, Arena.ai, 2026-12-06: with g_playerDB 1 (default) the server
+ * scope and every admin login key are rows in the player database; key
+ * files are only used in legacy mode (g_playerDB 0). */
+static int use_db(void) { return G_DB_Enabled()?1:0; }
 static int credential(int slot,unsigned char key[32],char guid[33]) {
   char name[64];
   if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client||!guid_text(level.clients[slot].pers.cl_guid,guid))return 0;
+  if(use_db())return G_DB_Credential(guid,key);
   key_name(guid,name);return OZ_PrivateKey(name,key,0);
+}
+/* The copy an admin takes to their PC, already named the way /ozauth looks
+ * for it: admin-<scope>-<guid>.key. Exclusive; never overwrites. */
+static void copy_name(const char *guid,char out[OZ_KEY_NAME_MAX]) { Com_sprintf(out,OZ_KEY_NAME_MAX,"admin-%s-%s",serverScope,guid); }
+static void report_copy(const char *guid,const unsigned char key[32],const char *what) {
+  char name[OZ_KEY_NAME_MAX],path[2304];copy_name(guid,name);
+  if(OZ_WriteKeyFile(name,key,path,sizeof(path)))
+    G_Printf("OZ: %s\n  A copy for the admin was written to %s\n  Copy that file privately (SFTP/SCP, never chat or downloads) into the admin's game ozmod folder (the name is already right), "
+             "then delete it from the server; the server only uses the database. They then type /ozauth %s in the game console. Lost it? oz_exportkey %s\n",what,path,serverScope,guid);
+  else G_Printf("OZ: %s\n  ^3The copy for the admin could not be written (%s). The key is safe in the database; fix that and run oz_exportkey %s\n",what,OZ_PrivateError(),guid);
 }
 static void proof_text(const char *guid,const char *nonce,char out[192]) {
   Com_sprintf(out,192,"oz-admin-v1:%s:%s:%s",serverScope,guid,nonce);
@@ -39,20 +54,33 @@ void G_OZ_Reset(int slot) {
   if(slot>=0&&slot<MAX_CLIENTS){OZ_Erase(&connections[slot],sizeof(connections[slot]));return;}
   if(slot!=-1)return;
   OZ_Erase(connections,sizeof(connections));serverScope[0]=0;scopeReady=0;
+}
+/* Called after G_DB_Init: the scope key comes from the player database
+ * (legacy mode: server-scope.key). Reports where everything is kept. */
+static char copyNames[64][OZ_KEY_NAME_MAX];
+void G_OZ_InitScope(void) {
   unsigned char key[32],hash[32];char hex[65];
-  if(OZ_PrivateKey("server-scope",key,1)){
+  serverScope[0]=0;scopeReady=0;
+  int db=use_db();
+  if(db?G_DB_ServerKey(key):OZ_PrivateKey("server-scope",key,1)){
     OZ_SHA256(key,32,hash);OZ_Hex(hash,32,hex);memcpy(serverScope,hex,32);serverScope[32]=0;scopeReady=1;
-  } else G_Printf("OZ security: private scope key unavailable (%s); admin authentication fails closed.\n",OZ_PrivateError());
+  } else if(db)G_Printf("OZ security: server scope key unavailable (player database not usable: %s); admin authentication fails closed.\n",G_DB_KeyStoreReady()?"read failed":"see the PlayerDB lines above");
+  else G_Printf("OZ security: private scope key unavailable (%s); admin authentication fails closed.\n",OZ_PrivateError());
   OZ_Erase(key,32);OZ_Erase(hash,32);
-  /* Overzealous, Arena.ai, 2026-12-06: everything is kept in the mod folder. */
   {
     char dir[2048],note[1024],home[MAX_OSPATH],game[MAX_QPATH];
-    if(OZ_PrivateDir(dir,sizeof(dir)))G_Printf("OZ security: private files (keys, player database) are in the mod folder %s\n",dir);
+    if(db&&G_DB_KeyStoreReady())G_Printf("OZ security: login keys, the server scope and all player data are in the player database %s\n",G_DB_Path());
+    else if(!db&&OZ_PrivateDir(dir,sizeof(dir)))G_Printf("OZ security: legacy mode (g_playerDB 0): key files are in the mod folder %s\n",dir);
     if(OZ_TakePrivateNotice(note,sizeof(note)))G_Printf("OZ security: %s\n",note);
+    if(db){
+      int copies=OZ_ListKeyFiles(1,copyNames,(int)(sizeof(copyNames)/sizeof(copyNames[0])));
+      if(copies>0&&OZ_PrivateDir(dir,sizeof(dir)))
+        G_Printf("OZ security: %d admin key cop%s still in %s (admin-<scope>-<GUID>.key). Once each admin has theirs, delete them from the server; the server does not use them.\n",copies,copies==1?"y is":"ies are",dir);
+    }
     trap_Cvar_VariableStringBuffer("fs_homepath",home,sizeof(home));
     trap_Cvar_VariableStringBuffer("fs_game",game,sizeof(game));
     if(home[0]&&game[0]&&OZ_IsModuleFolder(va("%s/%s",home,game))!=1)
-      G_Printf("^3Overzealous: the engine writes this mod's config, map-vote, report and log files to %s/%s, not the mod folder %s. "
+      G_Printf("^3Overzealous: the engine writes this mod's config, map-vote and log files to %s/%s, not the mod folder %s. "
                "To keep everything in the mod folder, start the server with +set fs_homepath set to the folder that contains %s.\n",
                home,game,OZ_PrivateDir(dir,sizeof(dir))?dir:"(unknown)",game);
   }
@@ -126,7 +154,13 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
  * the path and filename instructions, never key material. */
 int G_OZ_EnsureAdminKey(const char *input) {
   char guid[33],name[64],path[2304];unsigned char key[32];int result=0;
-  if(!guid_text(input,guid)||!scopeReady){G_Printf("OZ: owner credential not created (key store in the mod folder unavailable).\n");return 0;}
+  if(!guid_text(input,guid)||!scopeReady){G_Printf("OZ: owner credential not created (key store unavailable).\n");return 0;}
+  if(use_db()){
+    result=G_DB_NewCredential(guid,key);
+    if(!result)G_Printf("OZ: owner credential unavailable (player database not usable).\n");
+    else if(result==1)report_copy(guid,key,va("owner login key created in the player database %s",G_DB_Path()));
+    OZ_Erase(key,32);return result;
+  }
   key_name(guid,name);
   if(OZ_PrivateKey(name,key,0))result=2;
   else if(OZ_PrivateKey(name,key,2))result=1;
@@ -138,8 +172,8 @@ int G_OZ_EnsureAdminKey(const char *input) {
 }
 qboolean G_OZ_ConsoleCommand(const char *cmd) {
   int enroll=!Q_stricmp(cmd,"oz_enroll"),revoke=!Q_stricmp(cmd,"oz_revoke");
-  int status=!Q_stricmp(cmd,"oz_security");
-  if(!enroll&&!revoke&&!status)return qfalse;
+  int status=!Q_stricmp(cmd,"oz_security"),exportkey=!Q_stricmp(cmd,"oz_exportkey");
+  if(!enroll&&!revoke&&!status&&!exportkey)return qfalse;
   if(status){
     G_Printf("OZ scope: %s; requireAdminAuth=%d; detector=observe-only\n",scopeReady?serverScope:"unavailable",trap_Cvar_VariableIntegerValue("g_requireAdminAuth"));
     for(int i=0;i<level.maxclients;++i)if(level.clients[i].pers.connected!=CON_DISCONNECTED){
@@ -151,7 +185,26 @@ qboolean G_OZ_ConsoleCommand(const char *cmd) {
     return qtrue;
   }
   char arg[128],guid[33],name[64],path[2304];unsigned char key[32];trap_Argv(1,arg,sizeof(arg));
-  if(trap_Argc()!=2||!guid_text(arg,guid)){G_Printf("Usage: oz_enroll|oz_revoke <32-hex-admin-GUID> (trusted server console only)\n");return qtrue;}
+  if(trap_Argc()!=2||!guid_text(arg,guid)){G_Printf("Usage: oz_enroll|oz_revoke|oz_exportkey <32-hex-admin-GUID> (trusted server console only)\n");return qtrue;}
+  if(use_db()){
+    char copy[OZ_KEY_NAME_MAX];
+    if(enroll){
+      int r=scopeReady?G_DB_NewCredential(guid,key):0;
+      if(r==1)report_copy(guid,key,va("login key for %s created in the player database %s",guid,G_DB_Path()));
+      else G_Printf(r==2?"OZ enrollment refused: %s already has a login key (never overwritten). Use oz_exportkey for another copy, or oz_revoke first.\n"
+                        :"OZ enrollment failed for %s: player database or server scope unavailable.\n",guid);
+    } else if(exportkey){
+      if(scopeReady&&G_DB_Credential(guid,key))report_copy(guid,key,va("copy of the login key for %s exported from the player database",guid));
+      else G_Printf("OZ export: no login key stored for %s (enroll it with oz_enroll).\n",guid);
+    } else {
+      int ok=G_DB_DeleteCredential(guid),copyGone=0;
+      if(scopeReady){copy_name(guid,copy);copyGone=OZ_DeleteKey(copy);}
+      for(int i=0;i<MAX_CLIENTS;++i)if(!Q_stricmp(connections[i].guid,guid))G_OZ_Reset(i);
+      G_Printf("OZ revoke: %s%s (online matching sessions cleared).\n",ok?"login key deleted from the player database":"no login key stored",copyGone?"; the copy in the mod folder was deleted too":"");
+    }
+    OZ_Erase(key,32);return qtrue;
+  }
+  if(exportkey){G_Printf("OZ export: only available with g_playerDB 1; in legacy mode copy the key file itself.\n");return qtrue;}
   key_name(guid,name);
   if(enroll){
     if(!scopeReady||!OZ_PrivateKey(name,key,2)){G_Printf("OZ enrollment failed: unavailable storage or credential already exists. Never overwritten.\n");OZ_Erase(key,32);return qtrue;}

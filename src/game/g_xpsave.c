@@ -723,8 +723,44 @@ static void G_xpsave_cleanup() {
 	}
 }
 
+/* Overzealous, Arena.ai, 2026-12-06: with g_playerDB 1, legacy XP save files
+ * (g_XPSaveDirectory/<guid>.xp) are copied into the player database once, so
+ * every player's XP is in the one database. Stored entries always win; the
+ * old files are left untouched as a backup. */
+static int xpImported, xpPresent, xpSkipped;
+static qboolean G_xpsave_import_file(char const* file, char const* path, qboolean directory) {
+	g_xpsave_t data;
+	char guid[MAX_GUID_LENGTH + 1];
+	const char *ext;
+	size_t n;
+	if (directory) return qtrue;
+	ext = Q_strrchr(file, '.');
+	if (!ext || Q_stricmp(ext, XP_SAVE_FILE_EXT)) return qtrue;
+	n = (size_t)(ext - file);
+	if (n != MAX_GUID_LENGTH) { ++xpSkipped; return qtrue; }
+	memcpy(guid, file, n); guid[n] = 0;
+	if (G_ReadDataFromFile(path, (char*)&data, sizeof(data)) == -1 || !G_xpsave_valid_data(&data)) { ++xpSkipped; return qtrue; }
+	G_xpsave_fix_byte_order(&data);
+	data.netname[sizeof(data.netname) - 1] = 0;
+	switch (G_DB_ImportXP(guid, data.netname, (long long)data.timestamp, data.skillpoints)) {
+	case 1: ++xpImported; break;
+	case 2: ++xpPresent; break;
+	default: ++xpSkipped; break;
+	}
+	return qtrue;
+}
+static void G_xpsave_import_to_db(void) {
+	if (!g_XPSaveDirectory.string[0] || !G_IsDirectory(g_XPSaveDirectory.string) || G_DB_LegacyXPImported(0)) return;
+	xpImported = xpPresent = xpSkipped = 0;
+	G_IterateDirectory(g_XPSaveDirectory.string, G_xpsave_import_file);
+	if (!G_DB_Healthy()) return;
+	G_DB_LegacyXPImported(1);
+	G_Printf("PlayerDB: imported saved XP of %d player(s) from %s (%d already in the database, %d skipped). The old files were left as a backup.\n",
+		xpImported, g_XPSaveDirectory.string, xpPresent, xpSkipped);
+}
+
 void G_xpsave_init_game() {
-	if (G_DB_Enabled()) return; /* no legacy file conversion/cleanup in unified mode */
+	if (G_DB_Enabled()) { G_xpsave_import_to_db(); return; } /* no legacy file conversion/cleanup in unified mode */
 	// Nothing to do if they've not got xp save enabled...
 	if( !(g_XPSave.integer & XPSF_ENABLE) ) {
 		return;

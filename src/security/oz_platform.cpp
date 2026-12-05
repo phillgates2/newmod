@@ -295,6 +295,29 @@ static int read_key(const char *path,unsigned char key[32]) {
 #endif
   if(!ok)OZ_Erase(key,32);return ok;
 }
+/* Create a new 32-byte key file exclusively (mode 600); never overwrites. */
+static int create_key_file(const char *path,const unsigned char bytes[32]) {
+  int ok=0;
+#ifdef _WIN32
+  HANDLE f=CreateFileA(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_HIDDEN,NULL);
+  if(f==INVALID_HANDLE_VALUE)return fail("create %s (Windows error %lu; an existing file is never overwritten)",path,(unsigned long)GetLastError());
+  DWORD n=0;ok=WriteFile(f,bytes,32,&n,NULL)&&n==32&&FlushFileBuffers(f);CloseHandle(f);
+  if(!ok){fail("write %s failed (disk full?)",path);DeleteFileA(path);}
+#else
+  char existing[sizeof(lastError)];snprintf(existing,sizeof(existing),"%s",lastError);
+  int f=open(path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+  if(f<0){
+    /* EEXIST: an invalid file is in the way and is never overwritten; keep
+     * the read_key reason (wrong mode/owner/size) as the useful one. */
+    if(errno==EEXIST)return fail("%s (existing file is never overwritten; fix or remove it)",existing[0]?existing:path);
+    return fail("create %s: %s",path,strerror(errno));
+  }
+  size_t used=0;while(used<32){ssize_t n=write(f,bytes+used,32-used);if(n<0&&errno==EINTR)continue;if(n<=0)break;used+=(size_t)n;}
+  ok=used==32&&fsync(f)==0;ok=close(f)==0&&ok;
+  if(!ok){fail("write %s failed (disk full?)",path);unlink(path);}
+#endif
+  return ok;
+}
 int OZ_PrivateKey(const char *name,unsigned char key[32],int mode) {
   char dir[2048],path[2304];unsigned char generated[32];int ok=0;
   OZ_Erase(key,32);clear_error();
@@ -303,20 +326,7 @@ int OZ_PrivateKey(const char *name,unsigned char key[32],int mode) {
   if(mode!=2&&read_key(path,key))return 1;
   if(!mode)return 0;
   if(!OZ_Random(generated,sizeof(generated)))return fail("no OS randomness (/dev/urandom) to create %s",path);
-#ifdef _WIN32
-  HANDLE f=CreateFileA(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_HIDDEN,NULL);
-  if(f!=INVALID_HANDLE_VALUE){DWORD n=0;ok=WriteFile(f,generated,32,&n,NULL)&&n==32&&FlushFileBuffers(f);CloseHandle(f);if(!ok)DeleteFileA(path);}
-#else
-  char existing[sizeof(lastError)];snprintf(existing,sizeof(existing),"%s",lastError);
-  int f=open(path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
-  if(f<0){
-    /* EEXIST: an invalid file is in the way and is never overwritten; keep
-     * the read_key reason (wrong mode/owner/size) as the useful one. */
-    if(errno==EEXIST)fail("%s (existing file is never overwritten; fix or remove it)",existing);
-    else fail("create %s: %s",path,strerror(errno));
-  }
-  if(f>=0){size_t used=0;while(used<32){ssize_t n=write(f,generated+used,32-used);if(n<0&&errno==EINTR)continue;if(n<=0)break;used+=(size_t)n;}ok=used==32&&fsync(f)==0;close(f);if(!ok){fail("write %s failed (disk full?)",path);unlink(path);}}
-#endif
+  ok=create_key_file(path,generated);
   if(ok)memcpy(key,generated,32);
   OZ_Erase(generated,sizeof(generated));
   /* A racing creator can win mode 1, but exclusive enrollment never reuses
@@ -335,6 +345,61 @@ int OZ_DeleteKey(const char *name) {
 #else
   return unlink(path)==0;
 #endif
+}
+
+/* Overzealous, Arena.ai, 2026-12-06: write a copy of a key held in the
+ * player database, e.g. the file an admin copies to their PC. Exclusive. */
+int OZ_WriteKeyFile(const char *name,const unsigned char key[32],char *path,size_t size) {
+  char dir[2048];clear_error();
+  if(!valid_name(name))return fail("invalid key file name");
+  if(!directory(dir,sizeof(dir),1)||!OZ_KeyPath(name,path,size))return 0;
+  lastError[0]=0;return create_key_file(path,key);
+}
+/* kind 0: server key files (server-scope, admin-<guid>) to import into the
+ * database. kind 1: key copies made for admins (admin-<scope>-<guid>). */
+static int hex_run(const char *p,size_t n) {
+  for(size_t i=0;i<n;++i)if(!((p[i]>='0'&&p[i]<='9')||(p[i]>='a'&&p[i]<='f')))return 0;
+  return 1;
+}
+static int key_kind(const char *base) {
+  size_t n=strlen(base);
+  if(!strcmp(base,"server-scope"))return 0;
+  if(n==38&&!strncmp(base,"admin-",6)&&hex_run(base+6,32))return 0;
+  if(n==71&&!strncmp(base,"admin-",6)&&hex_run(base+6,32)&&base[38]=='-'&&hex_run(base+39,32))return 1;
+  return -1;
+}
+int OZ_ListKeyFiles(int kind,char (*names)[OZ_KEY_NAME_MAX],int max) {
+  char dir[2048],prefix[80];int count=0;size_t plen;clear_error();
+  if(!directory(dir,sizeof(dir),0)||!profile_prefix(prefix,sizeof(prefix)))return -1;
+  plen=strlen(prefix);
+#ifdef _WIN32
+  char pattern[2100];snprintf(pattern,sizeof(pattern),"%s\\*.key",dir);
+  WIN32_FIND_DATAA fd;HANDLE h=FindFirstFileA(pattern,&fd);
+  if(h==INVALID_HANDLE_VALUE)return 0;
+  do{
+    const char *file=fd.cFileName;
+    if(fd.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))continue;
+#else
+  DIR *d=opendir(dir);
+  if(!d)return fail("cannot list %s: %s",dir,strerror(errno))-1;
+  struct dirent *e;
+  while((e=readdir(d))!=NULL){
+    const char *file=e->d_name;
+#endif
+    size_t len=strlen(file);char base[OZ_KEY_NAME_MAX];
+    if(len<=plen+4||strncmp(file,prefix,plen)||strcmp(file+len-4,".key")||len-plen-4>=sizeof(base))continue;
+    memcpy(base,file+plen,len-plen-4);base[len-plen-4]=0;
+    if(!plen&&strchr(base,'.'))continue;	/* another profile's file */
+    if(key_kind(base)!=kind||count>=max)continue;
+    memcpy(names[count++],base,strlen(base)+1);
+#ifdef _WIN32
+  }while(FindNextFileA(h,&fd));
+  FindClose(h);
+#else
+  }
+  closedir(d);
+#endif
+  return count;
 }
 
 int OZ_PrivateDataFile(const char *name,char *out,size_t size,int exclusive) {

@@ -2,6 +2,7 @@
  * Loads the actual qagame module and supplies a small fake engine. This is
  * not a substitute for a real client/server integration or gameplay test. */
 #include <dirent.h>
+#include <fcntl.h>
 #include <dlfcn.h>
 #include <limits.h>
 #include <math.h>
@@ -3131,7 +3132,10 @@ int main(int argc, char **argv) {
         while ((e = readdir(d)) != NULL)
             if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && strcmp(e->d_name, "ozmod")) ++others;
         closedir(d); CHECK(others == 0);
+        /* The legacy-mode scope key file was moved into the database. */
         snprintf(copy, sizeof(copy), "%s/server-scope.key", test_mod_dir);
+        CHECK(access(copy, F_OK) != 0);
+        snprintf(copy, sizeof(copy), "%s/players.sqlite3", test_mod_dir);
         CHECK(access(copy, F_OK) == 0);
     }
     puts("game command/permission/report/packet/XP/Lua tests passed");

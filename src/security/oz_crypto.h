@@ -24,6 +24,14 @@ int OZ_DeleteKey(const char *name);
 /* Create/validate a restricted native SQLite file outside game VFS. */
 int OZ_PrivateDataFile(const char *name, char *out, size_t size, int exclusive);
 int OZ_KeyPath(const char *name, char *out, size_t size);
+/* Overzealous, Arena.ai, 2026-12-06: with g_playerDB 1 the server keeps its
+ * keys in the player database. These move old key files in and write the
+ * copies admins take to their PC (exclusive, mode 600, never overwritten). */
+#define OZ_KEY_NAME_MAX 80
+int OZ_WriteKeyFile(const char *name, const unsigned char key[32], char *path, size_t size);
+/* kind 0: server-scope/admin-<guid> files; kind 1: admin-<scope>-<guid>
+ * copies. Returns the count (names without profile prefix/.key) or -1. */
+int OZ_ListKeyFiles(int kind, char (*names)[OZ_KEY_NAME_MAX], int max);
 /* Why the last OZ_PrivateKey/OZ_PrivateDataFile call failed: paths, uids and
  * modes for operator logs; never key material. */
 const char *OZ_PrivateError(void);

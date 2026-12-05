@@ -9,6 +9,37 @@
 NewMod change log
 =================
 
+2026-12-07 (one player database) — Arena.ai Agent Mode
+------------------------------------------------------
+Everything the server keeps about a player is in players.sqlite3
+* Schema version 3 adds three tables: credentials (each enrolled admin's
+  32-byte login key, deleted together with the profile), reports (!report
+  reports, newest 10,000) and server (the server scope key and one-time
+  import markers). Version 1/2 databases are backed up, then migrated in one
+  transaction. SQLite secure_delete is on.
+* The server no longer uses key files when g_playerDB is 1 (default). On the
+  first start, server-scope.key and every admin-<GUID>.key in the mod folder
+  are stored in the database, committed, then deleted. A file whose key differs
+  from the stored key is left alone and reported. The scope is unchanged, so
+  admins' existing client keys keep working.
+* oz_enroll and the g_ownerGUID bootstrap create the key in the database. They
+  write one copy for the admin, already named admin-<scope>-<GUID>.key (mode
+  600, never overwritten), to take to their PC. New console command
+  oz_exportkey <GUID> writes another copy. oz_revoke deletes the key and any
+  copy that is still there. Startup reminds you to delete copies left on the
+  server.
+* !report is stored in the database instead of reports.log. Read reports with
+  the new console command dbreports. The audit history records only that a
+  report was made, never the reason.
+* Legacy XP save files in g_XPSaveDirectory are imported into the database
+  once (stored XP wins; the files are kept as a backup).
+* dbstatus counts login keys, reports and saved XP. !userinfo shows whether
+  the player has a login key (identifier flag f), reports against them and
+  saved XP. !userdelete also removes the login key.
+* g_playerDB 0 (legacy mode) is unchanged: separate .key files and
+  g_ReportFile.
+* Database backups now contain every login key. Protect them like the keys.
+
 2026-12-06 (storage in the mod folder) — Arena.ai Agent Mode
 ------------------------------------------------------------
 Keys and the player database are saved in the mod's root folder

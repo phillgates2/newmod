@@ -1,6 +1,11 @@
 /* Overzealous / Arena.ai, 2026-11-28. Jaymod-inspired management on NQ.
  * SQLite is authoritative; shrubbot arrays are bounded compatibility views.
- * No SQL console, no VFS database, no raw credentials or hardware identifiers.
+ * No SQL console, no VFS database, no hardware identifiers.
+ * Overzealous, Arena.ai, 2026-12-06: one database for everything about a
+ * player. Schema 3 adds the admin login keys (credentials), the server scope
+ * key (server) and player reports (reports); key files and legacy XP save
+ * files from older builds are moved in automatically. Secrets never leave
+ * this file except as the exclusive copy an owner hands to an admin.
  */
 #include "g_local.h"
 #include "../sqlite/sqlite3.h"
@@ -16,6 +21,14 @@ static char dbPath[2304];
 struct db_slot { char guid[33]; int tick, kills, deaths, damage; };
 static db_slot slots[MAX_CLIENTS];
 static int bootstrapping;
+#define DB_SCHEMA 3
+static const char *schema3=
+  "BEGIN IMMEDIATE;"
+  "CREATE TABLE server(name TEXT PRIMARY KEY,value BLOB NOT NULL);"
+  "CREATE TABLE credentials(guid TEXT PRIMARY KEY REFERENCES players(guid) ON DELETE CASCADE,secret BLOB NOT NULL CHECK(typeof(secret)='blob' AND length(secret)=32),created_at INTEGER NOT NULL);"
+  "CREATE TABLE reports(id INTEGER PRIMARY KEY,at INTEGER NOT NULL,reporter_guid TEXT NOT NULL,reporter TEXT NOT NULL,target_guid TEXT NOT NULL,target TEXT NOT NULL,reason TEXT NOT NULL);"
+  "CREATE INDEX reports_target ON reports(target_guid,id);"
+  "PRAGMA user_version=3;COMMIT;";
 
 qboolean G_DB_Enabled(void) { return enabled?qtrue:qfalse; }
 qboolean G_DB_Healthy(void) { return !enabled||(db&&ready&&!failed)?qtrue:qfalse; }
@@ -108,6 +121,114 @@ static const char *schema=
   "CREATE INDEX events_guid ON events(guid,id);"
   "PRAGMA user_version=1;COMMIT;";
 
+/* ---- secrets: server scope and admin login keys ---------------------- */
+static int keystore(void) { return db&&!failed&&schemaVersion==DB_SCHEMA; }
+/* 1 found, 0 missing, -1 error. The statement is always finalized. */
+static int read_secret(sqlite3_stmt *s,unsigned char out[32]) {
+  if(!s)return -1;
+  int r=sqlite3_step(s),ok=r==SQLITE_ROW&&sqlite3_column_type(s,0)==SQLITE_BLOB&&sqlite3_column_bytes(s,0)==32;
+  if(ok)memcpy(out,sqlite3_column_blob(s,0),32);
+  sqlite3_finalize(s);
+  return ok?1:(r==SQLITE_DONE||r==SQLITE_ROW?0:-1);
+}
+static int stored_scope(unsigned char out[32]) { return read_secret(prepare("SELECT value FROM server WHERE name='server-scope'"),out); }
+static int stored_credential(const char *key,unsigned char out[32]) {
+  sqlite3_stmt *s=prepare("SELECT secret FROM credentials WHERE guid=?");if(s)bind(s,1,key);
+  return read_secret(s,out);
+}
+static int put_secret(const char *query,const char *text,const unsigned char value[32],sqlite3_int64 when) {
+  sqlite3_stmt *s=prepare(query);if(!s)return 0;
+  int i=1;if(text)bind(s,i++,text);
+  sqlite3_bind_blob(s,i++,value,32,SQLITE_STATIC);
+  if(when>=0)sqlite3_bind_int64(s,i,when);
+  return done(s);
+}
+static const char *admin_name(const char *key) {
+  for(int i=0;g_shrubbot_admins[i];++i)if(!Q_stricmp(g_shrubbot_admins[i]->guid,key)&&g_shrubbot_admins[i]->name[0])return g_shrubbot_admins[i]->name;
+  return "admin";
+}
+/* Key files from older builds (server-scope.key, admin-<guid>.key, already
+ * moved from ~/.overzealous-private into the mod folder) go into the
+ * database. The transaction commits before any file is deleted; a file whose
+ * key differs from the one already stored is left alone and reported. */
+static char keyNames[MAX_SHRUBBOT_ADMINS+64][OZ_KEY_NAME_MAX];
+static char keyDrop[MAX_SHRUBBOT_ADMINS+64];
+static void import_key_files(void) {
+  if(!keystore())return;
+  int n=OZ_ListKeyFiles(0,keyNames,(int)(sizeof(keyNames)/sizeof(keyNames[0])));
+  if(n<=0)return;
+  int moved=0,kept=0,bad=0,ok=sql("BEGIN IMMEDIATE");
+  unsigned char key[32],have[32];
+  for(int i=0;ok&&i<n;++i){
+    keyDrop[i]=0;
+    if(!OZ_PrivateKey(keyNames[i],key,0)){++bad;G_Printf("PlayerDB: %s.key not moved into the database (%s).\n",keyNames[i],OZ_PrivateError());continue;}
+    int scope=!strcmp(keyNames[i],"server-scope"),r;char g[33];
+    if(scope)ok=put_secret("INSERT INTO server(name,value) VALUES('server-scope',?) ON CONFLICT(name) DO NOTHING",NULL,key,-1);
+    else ok=guid(keyNames[i]+6,g)&&ensure_profile(g,admin_name(g))&&
+            put_secret("INSERT INTO credentials(guid,secret,created_at) VALUES(?,?,?) ON CONFLICT(guid) DO NOTHING",g,key,now());
+    if(!ok)break;
+    if(sqlite3_changes(db)==1){keyDrop[i]=1;++moved;continue;}
+    r=scope?stored_scope(have):stored_credential(g,have);
+    if(r<0){ok=0;break;}
+    if(r==1&&OZ_ConstantEqual(key,have,32)){keyDrop[i]=1;++moved;}
+    else {++kept;G_Printf("^3PlayerDB: %s.key was left in the mod folder: the database already holds a different %s. Keep the one in use (the database) and delete the file, or revoke and re-enroll.\n",
+                          keyNames[i],scope?"server scope key":"login key for that GUID");}
+  }
+  OZ_Erase(key,32);OZ_Erase(have,32);
+  if(!ok||!sql("COMMIT")){sql("ROLLBACK");fault();return;}
+  for(int i=0;i<n;++i)if(keyDrop[i]&&!OZ_DeleteKey(keyNames[i]))G_Printf("PlayerDB: %s.key is now in the database but the file could not be deleted; delete it by hand.\n",keyNames[i]);
+  if(moved)audit("","startup","keys-imported",va("%d key file(s) moved into the database",moved));
+  if(moved||kept||bad)G_Printf("PlayerDB: moved %d key file(s) into the database %s%s\n",moved,dbPath,
+                               kept||bad?va("; %d left in the mod folder (see above)",kept+bad):"");
+}
+int G_DB_KeyStoreReady(void) { return keystore(); }
+/* The server scope key; created once in the database when missing. */
+int G_DB_ServerKey(unsigned char out[32]) {
+  OZ_Erase(out,32);
+  if(!keystore())return 0;
+  int r=stored_scope(out);
+  if(r==1)return 1;
+  if(r<0){fault();return 0;}
+  unsigned char fresh[32];
+  if(!OZ_Random(fresh,32))return 0;
+  int ok=put_secret("INSERT INTO server(name,value) VALUES('server-scope',?) ON CONFLICT(name) DO NOTHING",NULL,fresh,-1);
+  OZ_Erase(fresh,32);
+  if(!ok){fault();return 0;}
+  return stored_scope(out)==1;
+}
+int G_DB_Credential(const char *input,unsigned char out[32]) {
+  char key[33];OZ_Erase(out,32);
+  if(!keystore()||!guid(input,key))return 0;
+  int r=stored_credential(key,out);
+  if(r<0)fault();
+  return r==1;
+}
+/* 1 created, 2 one already exists (returned in out), 0 failure. Never
+ * replaces an existing key. */
+int G_DB_NewCredential(const char *input,unsigned char out[32]) {
+  char key[33];OZ_Erase(out,32);
+  if(!keystore()||!guid(input,key))return 0;
+  int r=stored_credential(key,out);
+  if(r==1)return 2;
+  if(r<0){fault();return 0;}
+  if(!OZ_Random(out,32))return 0;
+  int ok=sql("BEGIN IMMEDIATE")&&ensure_profile(key,admin_name(key))&&
+         put_secret("INSERT INTO credentials(guid,secret,created_at) VALUES(?,?,?)",key,out,now())&&sql("COMMIT");
+  if(!ok){sql("ROLLBACK");OZ_Erase(out,32);return 0;}
+  audit(key,"console","login-key","login key created in the database");
+  return 1;
+}
+int G_DB_DeleteCredential(const char *input) {
+  char key[33];
+  if(!keystore()||!guid(input,key))return 0;
+  sqlite3_stmt *s=prepare("DELETE FROM credentials WHERE guid=?");if(!s)return 0;bind(s,1,key);
+  if(!done(s))return 0;
+  int changed=sqlite3_changes(db)>0;
+  if(changed)audit(key,"console","login-key","login key revoked");
+  return changed;
+}
+const char *G_DB_Path(void) { return db?dbPath:""; }
+
 void G_DB_Init(void) {
   if(db)sqlite3_close(db);db=NULL;memset(slots,0,sizeof(slots));ready=failed=importing=nextFrame=schemaVersion=bootstrapping=0;
   enabled=trap_Cvar_VariableIntegerValue("g_playerDB")!=0;
@@ -119,7 +240,8 @@ void G_DB_Init(void) {
   sqlite3_db_config(db,SQLITE_DBCONFIG_DEFENSIVE,1,NULL);
   sqlite3_limit(db,SQLITE_LIMIT_LENGTH,1024*1024);
   sqlite3_limit(db,SQLITE_LIMIT_SQL_LENGTH,65536);
-  if(!sql("PRAGMA foreign_keys=ON;PRAGMA trusted_schema=OFF;PRAGMA journal_mode=DELETE;PRAGMA synchronous=FULL;")){fault();return;}
+  /* secure_delete: a revoked login key is overwritten, not left in free pages. */
+  if(!sql("PRAGMA foreign_keys=ON;PRAGMA trusted_schema=OFF;PRAGMA journal_mode=DELETE;PRAGMA synchronous=FULL;PRAGMA secure_delete=ON;")){fault();return;}
   sqlite3_stmt *s=prepare("PRAGMA user_version");
   int version=-1;if(s&&sqlite3_step(s)==SQLITE_ROW)version=sqlite3_column_int(s,0);sqlite3_finalize(s);
   int fresh=version==0;
@@ -130,17 +252,23 @@ void G_DB_Init(void) {
     if(!empty||!sql(schema)){sql("ROLLBACK");fault();return;}
     version=1;
   }
-  if(version==1){
+  if(!fresh&&version>=1&&version<DB_SCHEMA){
     char backup[2304];
-    if(!fresh&&!backup_db(backup)){fault();return;}
-    if(!fresh)G_Printf("PlayerDB: pre-migration backup at %s\n",backup);
+    if(!backup_db(backup)){fault();return;}
+    G_Printf("PlayerDB: pre-migration backup at %s\n",backup);
+  }
+  if(version==1){
     if(!sql("BEGIN IMMEDIATE;ALTER TABLE sanctions ADD COLUMN hwguid TEXT NOT NULL DEFAULT '';CREATE TABLE saved_xp(guid TEXT NOT NULL REFERENCES players(guid) ON DELETE CASCADE,skill INTEGER NOT NULL,xp REAL NOT NULL,saved_at INTEGER NOT NULL,PRIMARY KEY(guid,skill));PRAGMA user_version=2;COMMIT;")){
       sql("ROLLBACK");fault();return;
     }
     version=2;
   }
+  if(version==2){
+    if(!sql(schema3)){sql("ROLLBACK");fault();return;}
+    version=3;
+  }
   schemaVersion=version;
-  if(version!=2){G_Printf("PlayerDB: schema %d unsupported (expected 2). Restore a compatible backup; no downgrade attempted.\n",version);fault();return;}
+  if(version!=DB_SCHEMA){G_Printf("PlayerDB: schema %d unsupported (expected %d). Restore a compatible backup; no downgrade attempted.\n",version,DB_SCHEMA);fault();return;}
   s=prepare("PRAGMA quick_check");
   int ok=s&&sqlite3_step(s)==SQLITE_ROW&&!strcmp((const char *)sqlite3_column_text(s,0),"ok");sqlite3_finalize(s);
   if(!ok){fault();return;}
@@ -148,6 +276,7 @@ void G_DB_Init(void) {
   if(!s||sqlite3_step(s)!=SQLITE_ROW){sqlite3_finalize(s);fault();return;}
   ready=sqlite3_column_int(s,0)==1;sqlite3_finalize(s);
   G_Printf("PlayerDB: %s (%s). %s\n",dbPath,sqlite3_libversion(),ready?"SQLite is authoritative":"Not initialized yet");
+  import_key_files();
 }
 
 /* Transactionally persist all compatibility views, never a partially written
@@ -387,17 +516,32 @@ void G_DB_BootstrapOwner(void) {
   (void)G_OZ_EnsureAdminKey(key);
 }
 
+static void response(gentity_t *ent,const char *text);
 /* Maintenance is trusted-console only, before Lua hooks. No arbitrary paths
  * or SQL are accepted. Backup uses SQLite's consistent online-backup API. */
 qboolean G_DB_Console(const char *cmd) {
   int status=!Q_stricmp(cmd,"dbstatus"),init=!Q_stricmp(cmd,"dbinit"),imp=!Q_stricmp(cmd,"dbimport"),backup=!Q_stricmp(cmd,"dbbackup"),load=!Q_stricmp(cmd,"dbload"),save=!Q_stricmp(cmd,"dbsave");
-  if(!status&&!init&&!imp&&!backup&&!load&&!save)return qfalse;
+  int reports=!Q_stricmp(cmd,"dbreports");
+  if(!status&&!init&&!imp&&!backup&&!load&&!save&&!reports)return qfalse;
   if(trap_Argc()!=1){G_Printf("PlayerDB: maintenance commands accept no arguments.\n");return qtrue;}
   if(!enabled||!db){G_Printf("PlayerDB: disabled or unavailable; no legacy fallback while enabled.\n");return qtrue;}
   if(status){
     G_Printf("PlayerDB: path=%s initialized=%d healthy=%d schema=%d sqlite=%s\n",dbPath,ready,!failed,schemaVersion,sqlite3_libversion());
-    sqlite3_stmt *s=prepare("SELECT (SELECT count(*) FROM players),(SELECT count(*) FROM admins),(SELECT count(*) FROM levels),(SELECT count(*) FROM events)");
-    if(s&&sqlite3_step(s)==SQLITE_ROW)G_Printf("PlayerDB: players=%d admins=%d levels=%d audit=%d\n",sqlite3_column_int(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2),sqlite3_column_int(s,3));sqlite3_finalize(s);return qtrue;
+    sqlite3_stmt *s=prepare("SELECT (SELECT count(*) FROM players),(SELECT count(*) FROM admins),(SELECT count(*) FROM levels),(SELECT count(*) FROM events),(SELECT count(*) FROM credentials),(SELECT count(*) FROM reports),(SELECT count(*) FROM saved_xp WHERE skill=0)");
+    if(s&&sqlite3_step(s)==SQLITE_ROW)G_Printf("PlayerDB: players=%d admins=%d levels=%d audit=%d login-keys=%d reports=%d saved-xp=%d\n",sqlite3_column_int(s,0),sqlite3_column_int(s,1),sqlite3_column_int(s,2),sqlite3_column_int(s,3),sqlite3_column_int(s,4),sqlite3_column_int(s,5),sqlite3_column_int(s,6));sqlite3_finalize(s);return qtrue;
+  }
+  if(reports){
+    /* Trusted console only: newest 20 player reports, oldest first. */
+    sqlite3_stmt *s=prepare("SELECT id,at,reporter,reporter_guid,target,target_guid,reason FROM (SELECT * FROM reports ORDER BY id DESC LIMIT 20) ORDER BY id");
+    int r=SQLITE_ERROR,shown=0;
+    if(s)while((r=sqlite3_step(s))==SQLITE_ROW){
+      char line[900];++shown;
+      Com_sprintf(line,sizeof(line),"#%d %lld %s (%s) reported %s (%s): %s",sqlite3_column_int(s,0),(long long)sqlite3_column_int64(s,1),
+                  sqlite3_column_text(s,2),sqlite3_column_text(s,3),sqlite3_column_text(s,4),sqlite3_column_text(s,5),sqlite3_column_text(s,6));
+      response(NULL,line);
+    }
+    sqlite3_finalize(s);
+    G_Printf(r==SQLITE_DONE?"PlayerDB: %d report(s) shown (newest 20; Unix times).\n":"PlayerDB: could not read reports.\n",shown);return qtrue;
   }
   if(init||imp){(void)db_initialize(imp,"console");return qtrue;}
   if(load){if(G_DB_Load())G_Printf("PlayerDB: authoritative views reloaded.\n");else G_Printf("PlayerDB: reload failed; existing views retained, privileged access stays disabled.\n");return qtrue;}
@@ -479,7 +623,18 @@ qboolean G_DB_Command(gentity_t *ent,int skiparg) {
     response(ent,va("observed kills=%lld deaths=%lld damage=%lld last-IP=%s",(long long)sqlite3_column_int64(s,6),(long long)sqlite3_column_int64(s,7),(long long)sqlite3_column_int64(s,8),identifiers?sqlite3_column_text(s,9):(const unsigned char *)"hidden (requires f)"));
     response(ent,va("optional fingerprint=%s note=%s",identifiers?sqlite3_column_text(s,10):(const unsigned char *)"hidden (requires f)",sqlite3_column_text(s,11)));sqlite3_finalize(s);
     s=prepare("SELECT name FROM aliases WHERE guid=? ORDER BY seen DESC LIMIT 8");if(s){bind(s,1,key);while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("alias: %s",sqlite3_column_text(s,0)));sqlite3_finalize(s);}
-    s=prepare("SELECT skill,xp FROM skills WHERE guid=? ORDER BY skill");if(s){bind(s,1,key);while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("last observed skill %d XP=%.2f",sqlite3_column_int(s,0),sqlite3_column_double(s,1)));sqlite3_finalize(s);}return qtrue;
+    s=prepare("SELECT skill,xp FROM skills WHERE guid=? ORDER BY skill");if(s){bind(s,1,key);while(sqlite3_step(s)==SQLITE_ROW)response(ent,va("last observed skill %d XP=%.2f",sqlite3_column_int(s,0),sqlite3_column_double(s,1)));sqlite3_finalize(s);}
+    s=prepare("SELECT (SELECT created_at FROM credentials WHERE guid=?1),(SELECT count(*) FROM reports WHERE target_guid=?1),(SELECT count(*) FROM saved_xp WHERE guid=?1)");
+    if(s){bind(s,1,key);
+      if(sqlite3_step(s)==SQLITE_ROW){
+        char login[96];
+        if(!identifiers)Q_strncpyz(login,"hidden (requires f)",sizeof(login));
+        else if(sqlite3_column_type(s,0)==SQLITE_NULL)Q_strncpyz(login,"none",sizeof(login));
+        else Com_sprintf(login,sizeof(login),"stored in the database since %lld",(long long)sqlite3_column_int64(s,0));
+        response(ent,va("admin login key: %s; reports against: %d; saved XP: %s",login,sqlite3_column_int(s,1),sqlite3_column_int(s,2)?"yes":"no"));
+      }
+      sqlite3_finalize(s);}
+    return qtrue;
   }
   if(!Q_stricmp(cmd,"levlist")||!Q_stricmp(cmd,"levinfo")){
     int n=-1;if(!Q_stricmp(cmd,"levinfo")&&(argc!=2||!integer(a,&n)))goto usage;
@@ -516,7 +671,7 @@ qboolean G_DB_Command(gentity_t *ent,int skiparg) {
     if(!done(s)){response(ent,"PlayerDB: update rejected; database unchanged.");return qfalse;}
     if(sqlite3_changes(db)==0){response(ent,"PlayerDB: no matching record changed.");return qfalse;}
     if(!G_DB_Load())return qfalse;
-    audit(key,actor(ent),cmd,remove?"stored profile deleted":(!Q_stricmp(b,"-flags")?"per-user flags changed":!Q_stricmp(b,"-level")?"admin level changed":"note changed"));response(ent,"PlayerDB: committed. Credentials are separate; assigning a level never bypasses login.");return qtrue;
+    audit(key,actor(ent),cmd,remove?"stored profile deleted":(!Q_stricmp(b,"-flags")?"per-user flags changed":!Q_stricmp(b,"-level")?"admin level changed":"note changed"));response(ent,remove?"PlayerDB: committed. The profile, its admin level and its login key were deleted (bans/mutes are kept).":"PlayerDB: committed. Assigning a level never bypasses login.");return qtrue;
   }
   if(!Q_stricmp(cmd,"levadd")||!Q_stricmp(cmd,"levedit")||!Q_stricmp(cmd,"levdelete")){
     if(ent){response(ent,"PlayerDB: level definition/flag changes require the trusted server console.");return qfalse;}
@@ -541,7 +696,7 @@ qboolean G_DB_Command(gentity_t *ent,int skiparg) {
   }
 usage:
   response(ent,"Usage: !userlist [page|-name text], !userinfo/!userhistory <slot|name|#record|GUID>, !useredit <target> <-level|-note|-flags> <value>, !userdelete <target>");
-  response(ent,"Owner: levadd <level> <name> <flags>, levedit <level> <-name|-flags> <value>, levdelete <level>; dbstatus/dbinit/dbimport/dbload/dbsave/dbbackup.");return qfalse;
+  response(ent,"Owner: levadd <level> <name> <flags>, levedit <level> <-name|-flags> <value>, levdelete <level>; dbstatus/dbinit/dbimport/dbload/dbsave/dbbackup/dbreports.");return qfalse;
 }
 
 qboolean G_DB_ReadXP(gentity_t *ent,time_t *saved,float *xp) {
@@ -577,4 +732,50 @@ void G_DB_AdminEvent(gentity_t *ent,const char *command) {
   /* Do not copy arbitrary command arguments, report text or credentials. */
   if(ent&&G_shrubbot_level(ent)<=0)return;
   if(command&&Q_stricmp(command,"report"))audit("",ent?ent->client->pers.cl_guid:"console","admin-command",command);
+}
+
+/* Overzealous, Arena.ai, 2026-12-06: player reports are stored in the
+ * database (newest 10000 kept); the reason is never copied into the
+ * profile history that lower admins can read. */
+qboolean G_DB_Report(const char *reporterGuid,const char *reporter,const char *targetGuid,const char *target,const char *reason) {
+  char rk[33],tk[33];
+  if(!db||!G_DB_Healthy())return qfalse;
+  const char *rg=guid(reporterGuid,rk)?rk:reporterGuid,*tg=guid(targetGuid,tk)?tk:targetGuid;
+  sqlite3_stmt *s=prepare("INSERT INTO reports(at,reporter_guid,reporter,target_guid,target,reason) VALUES(?,?,?,?,?,?)");
+  if(!s)return qfalse;
+  sqlite3_bind_int64(s,1,now());bind(s,2,rg);bind(s,3,reporter);bind(s,4,tg);bind(s,5,target);bind(s,6,reason);
+  if(!done(s))return qfalse;
+  sqlite3_int64 id=sqlite3_last_insert_rowid(db);
+  if(!sql("DELETE FROM reports WHERE id <= (SELECT coalesce(max(id),0)-10000 FROM reports)"))return qfalse;
+  if(tg==tk)audit(tk,rg,"reported",va("player report #%lld stored (read it with dbreports)",(long long)id));
+  return qtrue;
+}
+/* Legacy NQ XP save files (g_XPSaveDirectory/<guid>.xp) are imported once;
+ * a stored entry always wins. 1 imported, 2 already stored, 0 skipped. */
+int G_DB_ImportXP(const char *input,const char *name,long long stamp,const float *xp) {
+  char key[33],safe[MAX_NAME_LENGTH];
+  if(!db||!G_DB_Healthy()||!guid(input,key)||stamp<0)return 0;
+  for(int i=0;i<SK_NUM_SKILLS;++i)if(!isfinite(xp[i])||xp[i]< -1000000000||xp[i]>1000000000)return 0;
+  sqlite3_stmt *s=prepare("SELECT count(*) FROM saved_xp WHERE guid=?");if(!s)return 0;bind(s,1,key);
+  int present=sqlite3_step(s)==SQLITE_ROW&&sqlite3_column_int(s,0)>0;sqlite3_finalize(s);
+  if(present)return 2;
+  clean(name,safe,sizeof(safe));if(!safe[0])Q_strncpyz(safe,"unknown",sizeof(safe));
+  int ok=sql("BEGIN IMMEDIATE")&&ensure_profile(key,safe);
+  for(int i=0;ok&&i<SK_NUM_SKILLS;++i){
+    s=prepare("INSERT INTO saved_xp VALUES(?,?,?,?)");if(!s){ok=0;break;}
+    bind(s,1,key);sqlite3_bind_int(s,2,i);sqlite3_bind_double(s,3,xp[i]);sqlite3_bind_int64(s,4,stamp);ok=done(s);
+  }
+  if(ok)ok=sql("COMMIT");
+  if(!ok){sql("ROLLBACK");return 0;}
+  return 1;
+}
+/* mark=0: 1 if the legacy XP folder was already imported. mark=1: record it. */
+int G_DB_LegacyXPImported(int mark) {
+  if(!db||!G_DB_Healthy())return mark?0:1;
+  if(mark){
+    sqlite3_stmt *s=prepare("INSERT INTO server(name,value) VALUES('legacy-xp-imported',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value");
+    if(!s)return 0;sqlite3_bind_int64(s,1,now());return done(s);
+  }
+  sqlite3_stmt *s=prepare("SELECT count(*) FROM server WHERE name='legacy-xp-imported'");if(!s)return 1;
+  int r=sqlite3_step(s)==SQLITE_ROW?sqlite3_column_int(s,0)>0:1;sqlite3_finalize(s);return r;
 }

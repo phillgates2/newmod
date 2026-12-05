@@ -3219,6 +3219,7 @@ void Cmd_SetFlag_f(void);
 
 /* Connection security; console enrollment only, fingerprints never authorize. */
 void G_OZ_Reset(int slot);
+void G_OZ_InitScope(void);
 qboolean G_OZ_AdminTrusted(gentity_t *ent);
 qboolean G_OZ_ClientCommand(int slot, const char *cmd);
 qboolean G_OZ_ConsoleCommand(const char *cmd);

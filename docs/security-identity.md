@@ -35,15 +35,18 @@ use only as an emergency owner-console migration option, not as a secure mode.
    Do not enroll someone just because they connected with an admin's GUID/name.
    Assign shrubbot level/flags using the existing owner-console workflow.
 3. In the trusted server console, run `oz_enroll <GUID>`.
-   It creates a new binary 32-byte key and prints its **path, never its value**.
-   Existing credentials are never overwritten. Enrollment itself grants no
-   shrubbot level or flags.
-4. Transfer that file privately, outside ET (for example authenticated SSH/SCP
+   It creates a new random 32-byte key **in the player database** and writes
+   one copy for the admin, already named `admin-<server-scope>-<GUID>.key`,
+   into the mod folder. It prints the **path, never the key**. Existing
+   credentials are never overwritten (`oz_exportkey <GUID>` writes another
+   copy of a stored key). Enrollment itself grants no shrubbot level or flags.
+4. Transfer that copy privately, then delete it from the server (the server
+   never reads it; startup reminds you while copies remain). Transfer it outside ET (for example authenticated SSH/SCP
    or a trusted encrypted file transfer), to the verified admin. Do not put it
    in a PK3, Git, chat, demo, report, web download mirror, userinfo, or a
    cvar. Do not paste its bytes into a console command.
 5. On the admin's computer, put the transferred file in the game's `ozmod`
-   folder (below) with this exact lowercase filename:
+   folder (below), keeping its exact lowercase filename
    `admin-<server-scope>-<GUID>.key`, mode 600. Keep the binary bytes unchanged.
 6. After connecting, the admin types **`/ozauth <verified-server-scope>`** in
    their local client console. Reauthenticate after reconnects, map changes,
@@ -58,7 +61,11 @@ clients during admin login.
 
 ### Private storage and multiple server instances
 
-Keys (and the player database) live **directly in the mod's root folder**:
+On the server, the scope key and every admin login key are rows in the player
+database `players.sqlite3` (see [player-database.md](player-database.md)),
+together with everything else about each player; with `g_playerDB 0` (legacy
+mode) they are separate `.key` files. The database, the key copies made for
+admins, and the client key files all live **directly in the mod's root folder**:
 the folder the game module was loaded from. On the server that is `ozmod/`
 next to `qagame`; on a player's PC it is the `ozmod` folder ET: Legacy unpacks
 the mod into: `~/.etlegacy/ozmod/` (Linux), `Documents\ETLegacy\ozmod\`
@@ -90,10 +97,16 @@ ET: Legacy only offers referenced `.pk3` files for download.
   needed when several server instances share one mod folder; otherwise they
   share the scope/credential store.
 
-Server files: `server-scope.key` determines the persistent public scope, and
-`admin-<GUID>.key` contains each shared credential. Back them up privately.
-Deleting/changing `server-scope.key` changes the scope and requires new client
-filenames/consent and coordination. Do not change profiles while running.
+Server keys: the stored server scope key determines the persistent public
+scope, and each enrolled GUID has one shared credential, all inside the
+database. Older builds' `server-scope.key` and `admin-<GUID>.key` are moved
+into the database on first start (unchanged scope; a conflicting file is left
+alone and reported). **Database backups therefore contain every key**; keep
+them as private as the keys themselves. Restoring a database from another
+server or deleting it changes the scope and requires new client
+filenames/consent and coordination. `oz_revoke <GUID>` deletes the key from
+the database (and the copy in the mod folder, if still there); deleting an
+offline profile with `!userdelete` deletes its key too. Do not change profiles while running.
 Do not weaken filesystem permissions to make an error disappear.
 
 If storage is refused, the server log names the path and the exact reason, for

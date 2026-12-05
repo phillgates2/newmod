@@ -9,6 +9,148 @@ static int db_result(void *out,int n,char **values,char **names) {
 static long long db_number(sqlite3 *db,const char *sql) {
     long long value=-1;CHECK(dbexec(db,sql,db_result,&value,NULL)==SQLITE_OK);return value;
 }
+static int db_text_result(void *out,int n,char **values,char **names) {
+    (void)names;CHECK(n>0);snprintf((char *)out,80,"%s",values[0]?values[0]:"");return 0;
+}
+/* First column of the first row as text (80 bytes max). 1 if a row came back. */
+static int db_text(sqlite3 *db,const char *sql,char *out,size_t size) {
+    CHECK(size>=80);out[0]=1;out[1]=0;
+    CHECK(dbexec(db,sql,db_text_result,out,NULL)==SQLITE_OK);
+    return !(out[0]==1&&out[1]==0);
+}
+static int key_file_exists(const char *name) {
+    char path[1200];snprintf(path,sizeof(path),"%s/%s",test_mod_dir,name);return access(path,F_OK)==0;
+}
+static void write_key_file(const char *name,unsigned char fill) {
+    char path[1200];unsigned char bytes[32];memset(bytes,fill,sizeof(bytes));
+    snprintf(path,sizeof(path),"%s/%s",test_mod_dir,name);
+    int f=open(path,O_WRONLY|O_CREAT|O_EXCL,0600);CHECK(f>=0);CHECK(write(f,bytes,32)==32);CHECK(close(f)==0);
+}
+static int count_key_copies(const char *prefix) {
+    /* admin-<scope>-<guid>.key copies: prefix + 32 hex + '-' + 32 hex + ".key" */
+    DIR *d=opendir(test_mod_dir);struct dirent *e;int n=0;size_t p=strlen(prefix);CHECK(d);
+    while((e=readdir(d))!=NULL)if(!strncmp(e->d_name,prefix,p)&&strlen(e->d_name)==p+32+1+32+4)++n;
+    closedir(d);return n;
+}
+static void file_hex(const char *name,char out[65]) {
+    char path[1200];unsigned char bytes[32];snprintf(path,sizeof(path),"%s/%s",test_mod_dir,name);
+    FILE *f=fopen(path,"rb");CHECK(f);CHECK(fread(bytes,1,32,f)==32);fclose(f);
+    for(int i=0;i<32;++i)sprintf(out+i*2,"%02X",bytes[i]);
+}
+/* Overzealous, Arena.ai, 2026-12-06: keys, scope, reports and legacy XP live
+ * in the one player database; old key files are moved in. */
+static void test_playerdb_all_in_one(void) {
+    void (*init)(void)=sym("G_DB_Init"),(*close_db)(void)=sym("G_DB_Close"),(*auto_init)(void)=sym("G_DB_AutoInit");
+    void (*cleanup)(void)=sym("G_shrubbot_cleanup"),(*oz_reset)(int)=sym("G_OZ_Reset"),(*init_scope)(void)=sym("G_OZ_InitScope");
+    qboolean (*healthy)(void)=sym("G_DB_Healthy"),(*load)(void)=sym("G_DB_Load"),(*maintenance)(const char *)=sym("G_DB_Console");
+    qboolean (*console)(const char *)=sym("G_OZ_ConsoleCommand"),(*command)(int,const char *)=sym("G_OZ_ClientCommand");
+    qboolean (*trusted)(gentity_t *)=sym("G_OZ_AdminTrusted");
+    void (*sha)(const void *,size_t,unsigned char *)=sym("OZ_SHA256");
+    void (*hex)(const unsigned char *,size_t,char *)=sym("OZ_Hex");
+    void (*hmac)(const unsigned char *,const void *,size_t,unsigned char *)=sym("OZ_HMAC256");
+    void (*xp_init)(void)=sym("G_xpsave_init_game");
+    const char *g="0123456789abcdef0123456789abcdef",*g2="abababababababababababababababab";
+    char path[1200],name[200],scope[65],nonce[128],a[128],b[128],text[256],proof[65],want[80],got[80];
+    unsigned char k11[32],k22[32],digest[32];memset(k11,0x11,32);memset(k22,0x22,32);
+    CHECK(setenv("OZ_SECURITY_PROFILE","all-in-one",1)==0);player_db=1;require_admin_auth=1;
+    setup_clients();
+    memset(levels,0,sizeof(*levels)*(MAX_SHRUBBOT_LEVELS+1));
+    memset(admins,0,sizeof(*admins)*(MAX_SHRUBBOT_ADMINS+1));
+    memset(bans,0,sizeof(*bans)*(MAX_SHRUBBOT_BANS+1));
+    /* Key files left by older builds are moved into the database. */
+    write_key_file("all-in-one.server-scope.key",0x11);
+    snprintf(name,sizeof(name),"all-in-one.admin-%s.key",g);write_key_file(name,0x22);
+    cfg_missing=1;reset_messages();init();auto_init();oz_reset(-1);init_scope();CHECK(healthy()&&load());
+    CHECK(strstr(console_output,"moved 2 key file(s) into the database"));
+    CHECK(strstr(console_output,"login keys, the server scope and all player data are in the player database"));
+    CHECK(!key_file_exists("all-in-one.server-scope.key")&&!key_file_exists(name));
+    snprintf(path,sizeof(path),"%s/all-in-one.players.sqlite3",test_mod_dir);
+    sqlite3 *db=NULL;CHECK(dbopen(path,&db)==SQLITE_OK);
+    CHECK(db_number(db,"SELECT count(*) FROM server WHERE name='server-scope' AND hex(value)=printf('%.64c','1')")==1);
+    snprintf(text,sizeof(text),"SELECT count(*) FROM credentials WHERE guid='%s' AND hex(secret)=printf('%%.64c','2')",g);
+    CHECK(db_number(db,text)==1);
+    CHECK(db_number(db,"SELECT count(*) FROM players WHERE guid='0123456789abcdef0123456789abcdef'")==1);
+    /* The scope is unchanged, so admins' existing client keys keep working. */
+    sha(k11,32,digest);hex(digest,32,scope);scope[32]=0;
+    reset_messages();setargs(1,"oz_security");console("oz_security");CHECK(strstr(console_output,scope));
+    /* A key file that differs from the stored key is left alone and reported. */
+    write_key_file(name,0x33);
+    close_db();cleanup();reset_messages();init();CHECK(healthy()&&load());
+    CHECK(key_file_exists(name)&&strstr(console_output,"was left in the mod folder"));
+    CHECK(db_number(db,text)==1);
+    snprintf(path,sizeof(path),"%s/%s",test_mod_dir,name);CHECK(unlink(path)==0);
+    oz_reset(-1);init_scope();
+    /* Admin login with the key from the database. */
+    snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"%s",g);
+    lev->time=20000;reset_messages();setargs(2,"oz_auth_begin",scope);CHECK(command(0,"oz_auth_begin"));
+    CHECK(sent_count==1&&sscanf(sent[0].text,"oz_auth_challenge %127s %127s %127s",a,b,nonce)==3);
+    snprintf(text,sizeof(text),"oz-admin-v1:%s:%s:%s",scope,g,nonce);hmac(k22,text,strlen(text),digest);hex(digest,32,proof);
+    setargs(3,"oz_auth_reply",nonce,proof);CHECK(command(0,"oz_auth_reply"));CHECK(trusted(&ents[0]));
+    /* Enroll: the key is created in the database plus one copy for the admin. */
+    snprintf(text,sizeof(text),"SELECT hex(secret) FROM credentials WHERE guid='%s'",g2);
+    reset_messages();setargs(2,"oz_enroll",g2);CHECK(console("oz_enroll"));
+    CHECK(strstr(console_output,"created in the player database")&&strstr(console_output,"A copy for the admin was written to"));
+    CHECK(db_text(db,text,want,sizeof(want))&&strlen(want)==64);
+    snprintf(name,sizeof(name),"all-in-one.admin-%s-%s.key",scope,g2);CHECK(key_file_exists(name));
+    { struct stat st;snprintf(path,sizeof(path),"%s/%s",test_mod_dir,name);CHECK(stat(path,&st)==0&&(st.st_mode&0777)==0600); }
+    file_hex(name,got);CHECK(!strcmp(want,got));
+    reset_messages();setargs(2,"oz_enroll",g2);console("oz_enroll");CHECK(strstr(console_output,"already has a login key"));
+    CHECK(db_text(db,text,got,sizeof(got))&&!strcmp(want,got)); /* never replaced */
+    reset_messages();setargs(2,"oz_exportkey",g2);console("oz_exportkey");CHECK(strstr(console_output,"could not be written")); /* never overwrites */
+    CHECK(unlink(path)==0);
+    reset_messages();setargs(2,"oz_exportkey",g2);console("oz_exportkey");CHECK(strstr(console_output,"A copy for the admin was written to"));
+    file_hex(name,got);CHECK(!strcmp(want,got));
+    reset_messages();oz_reset(-1);init_scope();CHECK(strstr(console_output,"1 admin key copy is still in"));
+    /* Revoke removes the database key and the copy; the session loses trust. */
+    snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"%s",g);
+    lev->time+=6000;reset_messages();setargs(2,"oz_auth_begin",scope);command(0,"oz_auth_begin");
+    CHECK(sscanf(sent[0].text,"oz_auth_challenge %127s %127s %127s",a,b,nonce)==3);
+    snprintf(text,sizeof(text),"oz-admin-v1:%s:%s:%s",scope,g,nonce);hmac(k22,text,strlen(text),digest);hex(digest,32,proof);
+    setargs(3,"oz_auth_reply",nonce,proof);command(0,"oz_auth_reply");CHECK(trusted(&ents[0]));
+    reset_messages();setargs(2,"oz_revoke",g);console("oz_revoke");CHECK(!trusted(&ents[0])&&strstr(console_output,"deleted from the player database"));
+    reset_messages();setargs(2,"oz_revoke",g2);console("oz_revoke");CHECK(strstr(console_output,"copy in the mod folder was deleted too")&&!key_file_exists(name));
+    CHECK(db_number(db,"SELECT count(*) FROM credentials")==0);
+    /* Deleting an offline profile also deletes its login key. */
+    setargs(2,"oz_enroll",g2);console("oz_enroll");CHECK(unlink(path)==0);
+    CHECK(db_number(db,"SELECT count(*) FROM credentials")==1);
+    require_admin_auth=0;setargs(2,"userdelete",g2);CHECK(check_command(NULL));
+    CHECK(db_number(db,"SELECT count(*) FROM credentials")==0);
+    /* Player reports go into the database, not reports.log. */
+    reset_messages();setargs(3,"!report","1","db stored reason");client_command(2);
+    CHECK(opened==0&&message_contains(2,"saved"));
+    CHECK(db_number(db,"SELECT count(*) FROM reports WHERE target_guid='guid1' AND reporter_guid='guid2' AND reason='db stored reason'")==1);
+    reset_messages();setargs(1,"dbreports");CHECK(maintenance("dbreports"));CHECK(strstr(console_output,"db stored reason"));
+    reset_messages();setargs(1,"dbstatus");maintenance("dbstatus");CHECK(strstr(console_output,"reports=1"));
+    /* Legacy NQ XP save files are imported once; stored XP always wins. */
+    {
+      char dir[1200];g_xpsave_t data;FILE *f;vmCvar_t *xpdir=sym("g_XPSaveDirectory");
+      snprintf(dir,sizeof(dir),"%s/xpsave",test_mod_dir);CHECK(mkdir(dir,0700)==0);
+      memset(&data,0,sizeof(data));data.signature=XP_SAVE_SIGNATURE;data.timestamp=1700000000;
+      snprintf(data.netname,sizeof(data.netname),"Veteran");
+      for(int i=0;i<SK_NUM_SKILLS;++i)data.skillpoints[i]=(float)(100+i);
+      snprintf(path,sizeof(path),"%s/cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd.xp",dir);f=fopen(path,"wb");CHECK(f&&fwrite(&data,sizeof(data),1,f)==1);fclose(f);
+      snprintf(path,sizeof(path),"%s/not-a-guid.xp",dir);f=fopen(path,"wb");CHECK(f&&fwrite(&data,sizeof(data),1,f)==1);fclose(f);
+      snprintf(xpdir->string,sizeof(xpdir->string),"%s",dir);
+      reset_messages();xp_init();
+      CHECK(strstr(console_output,"imported saved XP of 1 player(s)"));
+      CHECK(db_number(db,"SELECT count(*) FROM saved_xp WHERE guid='cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd'")==SK_NUM_SKILLS);
+      CHECK(db_number(db,"SELECT xp FROM saved_xp WHERE guid='cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd' AND skill=1")==101);
+      CHECK(db_number(db,"SELECT count(*) FROM players WHERE guid='cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd' AND name='Veteran'")==1);
+      CHECK(dbexec(db,"DELETE FROM saved_xp",NULL,NULL,NULL)==SQLITE_OK); /* e.g. an XP reset */
+      reset_messages();xp_init();CHECK(!strstr(console_output,"imported saved XP")); /* once only */
+      CHECK(db_number(db,"SELECT count(*) FROM saved_xp")==0);
+      xpdir->string[0]=0;
+    }
+    CHECK(dbclose(db)==SQLITE_OK);close_db();
+    /* setup_clients installed static fixtures: never hand them to free(). */
+    memset(levels,0,sizeof(*levels)*(MAX_SHRUBBOT_LEVELS+1));
+    memset(admins,0,sizeof(*admins)*(MAX_SHRUBBOT_ADMINS+1));
+    memset(bans,0,sizeof(*bans)*(MAX_SHRUBBOT_BANS+1));
+    memset(sym("g_shrubbot_mutes"),0,sizeof(*bans)*(MAX_SHRUBBOT_BANS+1));
+    memset(sym("g_shrubbot_commands"),0,sizeof(void *)*(MAX_SHRUBBOT_COMMANDS+1));
+    require_admin_auth=0;oz_reset(-1);
+    puts("one player database: keys, scope, reports and legacy XP passed");
+}
 static void test_playerdb(void) {
     void (*init)(void)=sym("G_DB_Init"),(*close_db)(void)=sym("G_DB_Close"),(*frame)(void)=sym("G_DB_Frame");
     void (*begin)(int)=sym("G_DB_Begin"),(*end)(int)=sym("G_DB_End");
@@ -33,7 +175,7 @@ static void test_playerdb(void) {
     snprintf(path,sizeof(path),"%s/players.sqlite3",test_mod_dir);
     struct stat st;CHECK(stat(path,&st)==0&&(st.st_mode&0777)==0600);
     CHECK(dbopen(path,&db)==SQLITE_OK);
-    CHECK(db_number(db,"PRAGMA user_version")==2);
+    CHECK(db_number(db,"PRAGMA user_version")==3);
     CHECK(db_number(db,"SELECT initialized FROM meta")==1);
     setargs(1,"dbimport");CHECK(maintenance("dbimport"));CHECK(db_number(db,"SELECT count(*) FROM levels")==2);
     snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
@@ -113,12 +255,17 @@ static void test_playerdb(void) {
     CHECK(dbclose(copy)==SQLITE_OK);
     /* Verify a version-1 -> version-2 migration with pre-migration backup. */
     close_db();cleanup();
-    CHECK(dbexec(db,"DROP TABLE saved_xp;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
-    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==2);
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE saved_xp;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==3);
+    /* ... and version 2 -> 3 (keys, scope and reports join the database). */
+    close_db();cleanup();
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==3);
+    CHECK(db_number(db,"SELECT count(*) FROM players")==1); /* data survives the migration */
     close_db();cleanup();
     CHECK(dbexec(db,"PRAGMA user_version=999",NULL,NULL,NULL)==SQLITE_OK);
     init();CHECK(!healthy());CHECK(db_number(db,"PRAGMA user_version")==999);close_db();
-    CHECK(dbexec(db,"PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);CHECK(dbclose(db)==SQLITE_OK);
+    CHECK(dbexec(db,"PRAGMA user_version=3",NULL,NULL,NULL)==SQLITE_OK);CHECK(dbclose(db)==SQLITE_OK);
     /* Explicit legacy migration in a separate private profile, not boot fallback. */
     CHECK(setenv("OZ_SECURITY_PROFILE","db-import-fixture",1)==0);
     init();CHECK(!healthy());cfg_fixture=1;cfg_missing=0;
@@ -165,26 +312,32 @@ static void test_playerdb(void) {
     /* Fresh server owner: g_ownerGUID gets the top level and a login key. */
     {
     void (*bootstrap)(void)=sym("G_DB_BootstrapOwner");void (*oz_reset)(int)=sym("G_OZ_Reset");
-    int (*getkey)(const char *,unsigned char *,int)=sym("OZ_PrivateKey");unsigned char key[32],again[32];
-    const char *owner="ABCDEFABCDEFABCDEFABCDEFABCDEF12",*ownerKey="admin-abcdefabcdefabcdefabcdefabcdef12";
+    void (*init_scope)(void)=sym("G_OZ_InitScope");char key[80],again[80],ownerdb[1024];
+    const char *owner="ABCDEFABCDEFABCDEFABCDEFABCDEF12";
+    const char *ownerSecret="SELECT hex(secret) FROM credentials WHERE guid='abcdefabcdefabcdefabcdefabcdef12'";
     CHECK(setenv("OZ_SECURITY_PROFILE","fresh-owner",1)==0);oz_reset(-1);
-    cfg_missing=1;owner_guid[0]=0;init();auto_init();CHECK(healthy()&&load());
+    cfg_missing=1;owner_guid[0]=0;init();auto_init();init_scope();CHECK(healthy()&&load());
+    snprintf(ownerdb,sizeof(ownerdb),"%s/fresh-owner.players.sqlite3",test_mod_dir);sqlite3 *odb=NULL;CHECK(dbopen(ownerdb,&odb)==SQLITE_OK);
     reset_messages();bootstrap();CHECK(strstr(console_output,"no admins yet")&&!admins[0]);
     snprintf(owner_guid,sizeof(owner_guid),"not-a-guid");reset_messages();bootstrap();
     CHECK(strstr(console_output,"must be a 32-character hex")&&!admins[0]);
     snprintf(owner_guid,sizeof(owner_guid),"%s",owner);reset_messages();bootstrap();
     CHECK(admins[0]&&!admins[1]&&admins[0]->level==5&&!strcmp(admins[0]->guid,"abcdefabcdefabcdefabcdefabcdef12"));
-    CHECK(strstr(console_output,"set to level 5 (Owner)")&&strstr(console_output,"owner login key created at"));
+    CHECK(strstr(console_output,"set to level 5 (Owner)")&&strstr(console_output,"owner login key created in the player database"));
+    CHECK(strstr(console_output,"A copy for the admin was written to")&&strstr(console_output,"admin-abcdefabcdefabcdefabcdefabcdef12.key")==NULL);
     CHECK(!strstr(console_output,"owner credential unavailable"));
-    CHECK(getkey(ownerKey,key,0));
-    close_db();cleanup();init();CHECK(healthy()&&load()&&admins[0]&&admins[0]->level==5); /* persisted */
+    CHECK(db_text(odb,ownerSecret,key,sizeof(key))&&strlen(key)==64);
+    CHECK(!key_file_exists("fresh-owner.admin-abcdefabcdefabcdefabcdefabcdef12.key")); /* no server key file */
+    CHECK(count_key_copies("fresh-owner.admin-")==1);
+    close_db();cleanup();init();init_scope();CHECK(healthy()&&load()&&admins[0]&&admins[0]->level==5); /* persisted */
     reset_messages();bootstrap();CHECK(!strstr(console_output,"set to level")&&!strstr(console_output,"key created")); /* idempotent */
-    CHECK(getkey(ownerKey,again,0)&&!memcmp(key,again,32)); /* key never replaced */
+    CHECK(db_text(odb,ownerSecret,again,sizeof(again))&&!strcmp(key,again)); /* key never replaced */
     snprintf(owner_guid,sizeof(owner_guid),"%s","11111111111111111111111111111111");
     reset_messages();bootstrap();CHECK(strstr(console_output,"another admin already holds level 5"));
     CHECK(admins[0]&&!admins[1]); /* a second owner is never added */
-    owner_guid[0]=0;close_db();cleanup();
+    owner_guid[0]=0;close_db();cleanup();CHECK(dbclose(odb)==SQLITE_OK);
     }
+    test_playerdb_all_in_one();
     cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
 }

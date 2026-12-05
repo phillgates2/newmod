@@ -140,7 +140,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"page",        G_nm_page,               'h', 0, "view a page from the latest long report", "(number)"},
 	{"seen",        G_nm_seen,               'i', 0, "search stored profiles (legacy: recent admins)", "[name]"},
 	{"useredit", G_DB_Command, 's', 0, "edit unified profile level/note (flags console-only)", "[target] [-level|-note|-flags] [value]"},
-	{"userdelete", G_DB_Command, 's', 0, "delete an offline profile (not sanctions or credentials)", "[target]"},
+	{"userdelete", G_DB_Command, 's', 0, "delete an offline profile with its level and login key (not bans/mutes)", "[target]"},
 	{"userhistory", G_DB_Command, 'e', 0, "show private persistent profile history", "[target]"},
 	{"levadd", G_DB_Command, 's', 0, "console-only: add an admin level", "[level] [name] [flags]"},
 	{"levedit", G_DB_Command, 's', 0, "console-only: edit an admin level", "[level] [-name|-flags] [value]"},
@@ -2995,6 +2995,16 @@ qboolean G_shrubbot_report(gentity_t *ent, int skiparg) {
 		"[%04d-%02d-%02d %02d:%02d:%02d] reporter=\"%s\" reporter_guid=\"%s\" target=\"%s\" target_guid=\"%s\" reason=\"%s\"\n",
 		now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec,
 		reporter, reporterGuid, target, targetGuid, reason);
+	/* Overzealous, Arena.ai, 2026-12-06: with g_playerDB 1 reports are kept
+	 * in the player database with everything else about the player (console:
+	 * dbreports); g_ReportFile "" still turns reporting off. */
+	if (G_DB_Enabled()) {
+		if (!G_DB_Report(reporterGuid, reporter, targetGuid, target, reason)) {
+			G_Printf("report: could not store the report in the player database\n");
+			SP("^dreport: ^9could not save report\n");
+			return qfalse;
+		}
+	} else {
 	if (trap_FS_FOpenFile(g_ReportFile.string, &f, FS_APPEND) < 0 || !f) {
 		G_Printf("report: could not open %s\n", g_ReportFile.string);
 		SP("^dreport: ^9could not save report\n");
@@ -3006,6 +3016,7 @@ qboolean G_shrubbot_report(gentity_t *ent, int skiparg) {
 	if (i != len) {
 		SP("^dreport: ^9could not save report\n");
 		return qfalse;
+	}
 	}
 	++ent->client->pers.reportsSent;
 	SP("^dreport: ^9your report was saved\n");
