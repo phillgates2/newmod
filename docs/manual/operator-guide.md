@@ -34,7 +34,9 @@ Main features:
   (`g_ozObserve`). It alerts authenticated admins and never kicks or bans on
   its own.
 * **Experimental medic tools**: the shared adrenaline syringe and `/adrenother`
-  (`g_medics` bits 8192 and 16384).
+  (`g_medics` bits 8192 and 16384). Bit 32768 removes adrenaline from medics.
+* **No /kill during combat**: `g_slashKill` bit 256, for everyone, including
+  trip mine and other explosive damage.
 * **Bots**: Omni-Bot support with `bots` and `difficulty` votes, when built
   with `WITH_OMNIBOT=1`.
 * **Lua**: the ET/NQ Lua API (`lua_modules`). Part III lists its functions and
@@ -163,6 +165,14 @@ restrict anything.
   `g_ReportFile`. Levels at or above `g_viewreport_level` can read them.
 * **Country flags.** GeoIP.dat is not shipped, so keep `g_countryflags 0`
   unless you supply the file yourself.
+* **Bit-flag settings.** Many cvars are bit fields: add the numbers of the
+  options you want. Part III, *Bit-flag settings*, lists every one with all
+  its values (also in `docs/server-flags.md`). Two common ones:
+  * `set g_medics 32833`: the default 65 plus 32768, so medics have no
+    adrenaline.
+  * `set g_slashKill 256`: nobody can `/kill` for `g_slashKillCombatTime`
+    seconds (default 5) after dealing or taking enemy damage. This includes
+    trip mines, landmines and other explosives.
 
 ## 6. Running several servers on one machine
 

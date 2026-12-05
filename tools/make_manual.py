@@ -32,6 +32,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from manual_cvars import DESCRIPTIONS as CVAR_DESC  # noqa: E402
+import flag_reference  # noqa: E402
 
 # ---------------------------------------------------------------- fonts/styles
 FONT_DIRS = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
@@ -664,8 +665,9 @@ def build(out):
                      ["Part I", "Operator guide: install, fresh server, admins, operation, troubleshooting"],
                      ["Part II", "Project documentation: README, INSTALL, security, database, inventory, legal"],
                      ["Part III", "Reference from source: %d shrubbot commands, %d admin flags, %d votes, "
-                      "%d server cvars, %d client cvars, %d weapons, %d Lua functions"
-                      % (len(shrub), len(flags), len(votes), len(gcv), len(ccv), len(weapons),
+                      "%d bit-flag cvars, %d server cvars, %d client cvars, %d weapons, %d Lua functions"
+                      % (len(shrub), len(flags), len(votes),
+                         len(flag_reference.SERVER) + len(flag_reference.CLIENT), len(gcv), len(ccv), len(weapons),
                          sum(len(g[1]) for g in lua_groups))],
                      ["Appendix", "Change log, contributors"]], [24, 76])]
     story.append(NextPageTemplate("body"))
@@ -804,6 +806,7 @@ def build(out):
     story.append(table([["Setting", "Effect"],
                         ["g_medics + 8192", "Enable WP_ADRENALINE_SHARE (shared syringe, slot 63). Needs g_adrenaline 256."],
                         ["g_medics + 16384", "Enable /adrenother for level-4 medics holding the syringe."],
+                        ["g_medics + 32768", "Medics never have adrenaline (overrides g_adrenaline 256); also disables the shared syringe and blocks injecting medics."],
                         ["g_medics 8257", "Default 65 plus the shared syringe."],
                         ["g_medics 24641", "Default 65 plus both features."]], [25, 75], mono_cols=(0,)))
 
@@ -819,6 +822,32 @@ def build(out):
     story.append(H("Callbacks", 2))
     story.append(P("Define any of these global functions in a script: " +
                    ", ".join("<font name='DVM'>%s</font>" % c for c in lua_cb) + "."))
+
+    # Bit-flag settings (same data as docs/server-flags.md)
+    flag_server, flag_client = flag_reference.all_tables()
+    story.append(H("Bit-flag settings", 1))
+    story.append(P("These cvars are bit fields: add the numbers of the options you want and set the total, for "
+                   "example <font name='DVM'>set g_medics 32833</font> (default 65 + 32768, no adrenaline for "
+                   "medics) or <font name='DVM'>set g_slashKill 256</font> (no /kill during combat). Values are read "
+                   "from the source headers when the manual is built; the same tables are in "
+                   "<font name='DVM'>docs/server-flags.md</font>. %d server and %d client bit-field cvars."
+                   % (len(flag_server), len(flag_client))))
+    story.append(table([["Want", "Setting"],
+                        ["Medics have no adrenaline", "add **32768** to g_medics (default 65 → 32833)"],
+                        ["Nobody can /kill during combat", "add **256** to g_slashKill; length with "
+                         "g_slashKillCombatTime (seconds, default 5)"],
+                        ["Old NQ rule: no /kill 3 s after being hit", "add 64 to g_slashKill"],
+                        ["Do trip mines count as combat?", "Yes, with 256: when a trip mine damages an enemy, the mine's "
+                         "owner and the victim are both in combat"]], [40, 60]))
+    for heading, tables in (("Server", flag_server), ("Client (player)", flag_client)):
+        for cvar, default, scope, summary, rows in tables:
+            story.append(H("%s — %s" % (escape(cvar), heading.lower()), 2))
+            story.append(P(inline("%s Default **%s**; %s." % (summary, default, scope))))
+            story.append(table([["Value", "Name", "Effect"]] + [[str(v), n, m] for v, n, m in rows],
+                               [9, 33, 58], mono_cols=(0, 1)))
+    story.append(H("Related numeric settings", 2))
+    story.append(table([["Cvar", "Default", "Meaning"]] + [list(r) for r in flag_reference.OTHER],
+                       [24, 14, 62], mono_cols=(0,)))
 
     # Cvars
     story.append(H("Server cvars", 1))

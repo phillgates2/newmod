@@ -278,6 +278,30 @@ are combined with the server's existing settings; these numbers intentionally
   it is unavailable while spectating, following or in limbo. It is not Oz's
   full throwing-knife implementation.
 
+## Medic adrenaline and /kill rules
+
+* `g_medics` bit `32768` (`MEDIC_NOADRENALINE`) removes adrenaline from medics
+  even when `g_adrenaline` has the medic bit `256`: no needle at spawn or at
+  First Aid level 4, no `/buy adrenaline`, no adrenaline pickups, and the
+  shared syringe and `/adrenother` cannot inject a medic. Because the shared
+  syringe uses the medic's own needles, it is disabled too. Other classes keep
+  whatever `g_adrenaline` gives them. Example: `set g_medics 32833` (default
+  65 + 32768).
+* `g_slashKill` bit `256` (`SLASHKILL_NOCOMBAT`) stops everyone, including
+  admins and bots, from using `/kill` during combat: for
+  `g_slashKillCombatTime` seconds (default 5, range 1-300) after damaging an
+  enemy player or being damaged by one. Every weapon counts because the check
+  sits in the game's damage code, so this includes grenades, dynamite,
+  landmines, **trip mines**, artillery, mortar, fire and poison. When a trip
+  mine hurts an enemy, both the mine's owner and the victim count as in combat.
+  Teammate, self and world damage do not count. The older bit `64` only
+  blocks `/kill` for 3 seconds after *taking* damage.
+
+[docs/server-flags.md](docs/server-flags.md) lists every bit-flag setting
+(g_medics, g_adrenaline, g_slashKill, g_friendlyFire, g_weapons, jp_insanity,
+nq_War and the rest, plus the client ones) with all values. It is generated
+from the headers by `python3 tools/flag_reference.py`.
+
 ## Identity, admin authentication, and detection
 
 **New default:** `g_requireAdminAuth 1`. A copied ET GUID no longer unlocks
@@ -480,7 +504,7 @@ platform-dependent.
 in one document: an operator guide (docs/manual/operator-guide.md), this README,
 INSTALL.txt, the docs/ files, legal/provenance notes, the change log, and
 reference tables generated from the source (every shrubbot command and flag,
-vote, client/console command, Lua function, weapon and cvar). Rebuild it after
+every bit-flag setting, vote, client/console command, Lua function, weapon and cvar). Rebuild it after
 changes with `python3 tools/make_manual.py` (needs `pip install reportlab`).
 
 ## Tests and release checklist

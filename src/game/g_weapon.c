@@ -950,6 +950,12 @@ qboolean Weapon_Poison(gentity_t *ent) {
 ======================
 */
 extern "C" void Weapon_AdrenalineSyringe(gentity_t *ent) {
+	/* NewMod, 2026-12-05: g_medics 32768 - a medic never gets adrenaline,
+	 * even if a stale inventory bit survived until the next frame check. */
+	if (G_NM_NoAdrenalineFor(ent->client)) {
+		COM_BitClear(ent->client->ps.weapons, WP_MEDIC_ADRENALINE);
+		return;
+	}
 	/* NewMod, 2026-11-21: avoid float-to-int overflow and the indefinite
 	 * INT_MAX sentinel near the end of the signed engine clock. */
 	ent->client->ps.powerups[PW_ADRENALINE] = G_NM_AdrenalineDeadline(level.time);
@@ -1006,6 +1012,8 @@ static gentity_t *G_NM_AdrenalineTarget(gentity_t *ent) {
 	    (target->client->ps.pm_flags & (PMF_LIMBO | PMF_FOLLOW)) ||
 	    (target->client->ps.eFlags & EF_PLAYDEAD) ||
 	    target->client->sess.sessionTeam != ent->client->sess.sessionTeam ||
+	    /* NewMod, 2026-12-05: g_medics 32768, medics cannot be injected. */
+	    G_NM_NoAdrenalineFor(target->client) ||
 	    /* Match NQ self-injection: a nonzero deadline includes an active
 	     * effect or cooldown. An expired positive value may not yet have been
 	     * processed by ClientEndFrame; accepting it would bypass cooldown. */
