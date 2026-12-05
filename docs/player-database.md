@@ -16,7 +16,7 @@ it. An uninitialized, incompatible, inaccessible or failed enabled database
 never a fallback to the legacy files.
 
 **First start (automatic, `g_playerDBAutoInit 1`, the default).** The server
-creates its private directory, key and `players.sqlite3`, then fills the new
+creates its scope key and `players.sqlite3` in the mod folder, then fills the new
 store once:
 
 * If a non-empty `g_shrubbot` file (default `shrubbot.cfg`) exists, it is
@@ -31,7 +31,7 @@ store once:
 **Owner on a fresh server.** Put `set g_ownerGUID "<32-hex ET GUID>"` in the
 startup config (it must be set before the map loads). While nobody holds the
 top level, startup assigns that GUID the top level (`Owner` after `dbinit`),
-saves it, and creates its login key `admin-<GUID>.key` in the private store
+saves it, and creates its login key `admin-<GUID>.key` in the mod folder
 if none exists, printing the path. It never demotes anyone, never adds a
 second owner, and never replaces a key. Afterwards the setting is harmless
 and can stay. Without it, a store with no admins logs a reminder.
@@ -81,17 +81,26 @@ permissions. There are never two automatic authorities.
 
 ## Private location and backups
 
-The database is native OS storage, never `trap_FS`, a PK3 or a download:
+The database is `players.sqlite3` directly in the mod's root folder (the
+folder `qagame` is loaded from, e.g. `ozmod/`). It is opened with native OS
+calls, never `trap_FS`, and is never in a PK3 or offered for download
+(ET: Legacy only serves referenced `.pk3` files):
 
-* Unix: `$HOME/.overzealous-private[-PROFILE]/players.sqlite3`, directory 0700,
-  file 0600, owner/link/symlink checks.
-* Windows: `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\players.sqlite3`;
-  reparse points/hardlinks are rejected. The operator must restrict account
-  and directory ACLs, as for the key store.
+* Unix: file mode 0600, owned by the server user, a single link and not a
+  symlink. The mod folder must be owned by the server user and must not be
+  writable by everyone (group-writable is fine).
+* Windows: reparse points/hardlinks are rejected. The operator must restrict
+  account and folder ACLs, as for the key store.
+* Builds before 2026-12-06 used `$HOME/.overzealous-private[-PROFILE]/`
+  (Windows `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\`). On first start
+  the files there are moved into the mod folder automatically; nothing in the
+  mod folder is overwritten, and the log reports what moved.
+* `dbbackup` copies are `players-backup-<random>.sqlite3` in the same folder.
 
-`PROFILE` is the optional validated `OZ_SECURITY_PROFILE` process environment
-variable. Give every server process its **own profile**. Do not share a live
-store between game processes: compatibility views are process-local caches.
+If several server processes share one mod folder, give each its own optional
+`OZ_SECURITY_PROFILE=<name>` process environment variable: its files are then
+`<name>.players.sqlite3` and so on. Do not share a live store between game
+processes: compatibility views are process-local caches.
 SQLite is statically bundled, so no SQLite server or runtime package is needed.
 
 Trusted-console-only maintenance (no `!` prefix, no arguments):

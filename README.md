@@ -365,6 +365,11 @@ Owners must enroll existing admins before deployment; otherwise they retain
 only public level-zero access. See the complete
 [setup, privacy notice and threat model](docs/security-identity.md).
 
+* Keys and the player database (`*.key`, `players.sqlite3`) are kept directly
+  in the mod folder (`ozmod/`, next to qagame; on players' PCs the game's
+  `ozmod` folder), mode 600, read with native OS calls only and never offered
+  for download. Files from the old `~/.overzealous-private` folder are moved
+  there automatically on first start.
 * Owner console: `oz_security`, `oz_enroll <GUID>`, `oz_revoke <GUID>`.
 * Client: `/ozauth <verified-server-scope>` after secure key provisioning.
 * Optional: `/ozfingerprint <verified-server-scope>` explicitly consents to

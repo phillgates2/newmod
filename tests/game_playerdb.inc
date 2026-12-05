@@ -30,7 +30,7 @@ static void test_playerdb(void) {
     setargs(1,"dbinit");CHECK(maintenance("dbinit")&&healthy());
     CHECK(levels[0]&&levels[0]->level==0&&levels[1]->level==5);
     sqlite3 *db=NULL;char path[1024];
-    snprintf(path,sizeof(path),"%s/.overzealous-private/players.sqlite3",getenv("HOME"));
+    snprintf(path,sizeof(path),"%s/players.sqlite3",test_mod_dir);
     struct stat st;CHECK(stat(path,&st)==0&&(st.st_mode&0777)==0600);
     CHECK(dbopen(path,&db)==SQLITE_OK);
     CHECK(db_number(db,"PRAGMA user_version")==2);
@@ -125,7 +125,7 @@ static void test_playerdb(void) {
     const char *legacy="[level]\nlevel = 0\nname = Player\nflags = h\n[level]\nlevel = 5\nname = Owner\nflags = *\n[admin]\nguid = dddddddddddddddddddddddddddddddd\nname = Legacy\nlevel = 5\nflags = \"\"\n[ban]\nname = Banned\nguid = eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\nip = 192.0.2.10\nreason = \"test ban\"\nmade = fixture\nexpires = 0\nbanner = Console\n[mute]\nname = Muted\nguid = ffffffffffffffffffffffffffffffff\nip = 192.0.2.11\nreason = \"test mute\"\nmade = fixture\nexpires = 0\nmuter = Console\n[command]\ncommand = fixturecmd\nexec = \"echo harmless\"\ndesc = test-command\nlevels = 5\n";
     cfg_data=(const unsigned char *)legacy;cfg_len=strlen(legacy);
     setargs(1,"dbimport");CHECK(maintenance("dbimport")&&healthy());CHECK(admins[0]&&admins[0]->level==5);
-    snprintf(path,sizeof(path),"%s/.overzealous-private-db-import-fixture/players.sqlite3",getenv("HOME"));
+    snprintf(path,sizeof(path),"%s/db-import-fixture.players.sqlite3",test_mod_dir);
     CHECK(dbopen(path,&db)==SQLITE_OK);
     CHECK(db_number(db,"SELECT count(*) FROM sanctions")==2);
     CHECK(db_number(db,"SELECT count(*) FROM commands")==1);

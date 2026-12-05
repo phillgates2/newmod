@@ -48,8 +48,8 @@ Main features:
   III), level/flag permissions, seven fine-grained deny flags, and Jaymod-style
   user and level management.
 * **Player database**: profiles, levels, admins, bans, mutes, custom commands,
-  persistent XP and bounded history, kept in a private SQLite file outside the
-  game folder.
+  persistent XP and bounded history, kept in a private (mode 600) SQLite file
+  in the mod folder, never in a PK3 or a download.
 * **Security**: owners provision admins with private 256-bit keys. A copied
   ET GUID alone does not unlock admin rights (`g_requireAdminAuth 1`).
 * **Detection**: an observe-only command-clock anomaly detector
@@ -90,21 +90,30 @@ set g_ownerGUID "<your 32-hex ET GUID>"
 
 | Path | Purpose |
 | --- | --- |
-| `~/.overzealous-private/` | Private folder. Mode 700, owned by the server user. |
-| `~/.overzealous-private/server-scope.key` | Server scope, used in admin login names. |
-| `~/.overzealous-private/players.sqlite3` | Player/admin database (level 0 Player, level 5 Owner). |
-| `~/.overzealous-private/admin-<GUID>.key` | Your owner login key, from `g_ownerGUID`. |
+| `ozmod/server-scope.key` | Server scope, used in admin login names. Mode 600. |
+| `ozmod/players.sqlite3` | Player/admin database (level 0 Player, level 5 Owner). Mode 600. |
+| `ozmod/admin-<GUID>.key` | Your owner login key, from `g_ownerGUID`. Mode 600. |
 | `ozmod/nq_weapons.cfg` | Weapon-limit template. No limits are set. |
 | `ozmod/overzealous-server.cfg` | Settings guide. It is not executed automatically. |
 | `ozmod/default_pub.cfg` | Empty template run by the `pub` vote. |
 | `ozmod/default_comp.cfg` | Empty template run by the `comp` vote. |
 | `ozmod/mapvoteinfo.txt` | Map-vote history (`g_gametype 6`). |
 
+Everything stays in the mod folder: the keys and the database are written
+next to `qagame`, and LinuxGSM's `+set fs_homepath` makes the engine write
+configs and logs there too. The log line `OZ security: private files (keys,
+player database) are in the mod folder ...` shows the folder. If the engine's
+`fs_homepath` points elsewhere, the log says so and how to fix it.
+
 5. Copy `admin-<GUID>.key` to your PC privately, using SFTP or SCP. Rename it
    to `admin-<scope>-<GUID>.key`; the server log prints the exact name. Put it
-   in your client's private folder:
-   * Linux/macOS: `~/.overzealous-private/`
-   * Windows: `%LOCALAPPDATA%\Overzealous-private\`
+   in the `ozmod` folder of your game (where ET: Legacy keeps the mod; join
+   the server once first so the folder exists):
+   * Linux: `~/.etlegacy/ozmod/`
+   * Windows: `Documents\ETLegacy\ozmod\`
+   * macOS: `~/Library/Application Support/etlegacy/ozmod/`
+
+   If `/ozauth` cannot find it, the console prints the exact path it checked.
 6. Join the server and type `/ozauth <scope>`. Then `!admintest` should show
    level 5 (Owner).
 
@@ -114,7 +123,8 @@ owner and never replaces an existing key. Every action is written to the log.
 
 ## 3. Upgrading an existing server
 
-1. Stop the server. Back up `ozmod/`, your configs and the private folder.
+1. Stop the server. Back up `ozmod/` (it holds the keys and the database) and
+   your configs.
 2. Replace `overzealous-all.pk3`, and replace the qagame file that matches the
    engine's architecture. The server does not load qagame from inside the PK3.
 3. Start the server and check the log for these lines:
@@ -123,12 +133,21 @@ owner and never replaces an existing key. Every action is written to the log.
    * `Overzealous:` (first-start files)
 4. If you still have a `shrubbot.cfg` and the database is empty, the first
    start imports it automatically. Back up the file first. `nq_noq` must be 0.
-5. **Builds from 2026-12-05 on (tripmines and later) change the weapon
+5. **Builds from 2026-12-06 on keep the keys and the database in `ozmod/`.**
+   On the first start they move `server-scope.key`, `players.sqlite3` and the
+   `admin-*.key` files out of the old `~/.overzealous-private` folder into
+   `ozmod/` and delete the old folder when it is empty. Nothing in `ozmod/` is
+   overwritten; the log lists what moved and what was left behind. The scope
+   stays the same, so admins' keys keep working. Players move their own
+   `admin-<scope>-<GUID>.key` from `~/.overzealous-private` (Windows:
+   `%LOCALAPPDATA%\Overzealous-private`) into their game's `ozmod` folder;
+   the new client moves it itself the first time they type `/ozauth`.
+6. **Builds from 2026-12-05 on (tripmines and later) change the weapon
    numbering.** Server and clients must use the same PK3: keep `sv_pure 1`
    and allow downloads so players get the new `overzealous-all.pk3`
    automatically, and delete older Overzealous PK3s from the server. Saved
    `nq_weapons.cfg` limits are by name and keep working.
-6. New cvars keep the old game unless you set them: `g_weaponsOff 0`,
+7. New cvars keep the old game unless you set them: `g_weaponsOff 0`,
    `g_weaponsOff2 4096` (only the molotov off) and `g_tripmines 2`. Add them
    to your server config to make the choice explicit.
 
@@ -219,18 +238,22 @@ restrict anything.
 
 ## 6. Running several servers on one machine
 
-Each server instance needs its own private store. Use a different OS user for
-each, or set the environment variable `OZ_SECURITY_PROFILE=<name>` before
-starting each instance. The private folder then becomes
-`~/.overzealous-private-<name>/`. Two instances that share a folder also share
-one database and one scope.
+Give each server instance its own mod folder (its own LinuxGSM instance
+directory); then each has its own keys and database automatically. If several
+instances really share one `ozmod` folder, set the environment variable
+`OZ_SECURITY_PROFILE=<name>` before starting each one: its files are then
+named `<name>.players.sqlite3`, `<name>.server-scope.key` and so on. Instances
+that share files also share one database and one scope.
 
 ## 7. Troubleshooting
 
 | Symptom in the log | Cause and fix |
 | --- | --- |
-| `...has mode 777; it must be 700` (or 755) | Run `chmod 700 ~/.overzealous-private`. Do not loosen permissions. |
-| `...is owned by uid 0 but the server runs as uid 1000` | The folder was created as root. Run `chown -R <server user> ~/.overzealous-private`. |
+| `mod folder ... has mode 777; it must not be writable by everyone` | Run `chmod o-w ozmod`. |
+| `...is owned by uid 0 but the server runs as uid 1000` | The folder or file was created as root. Run `chown -R <server user> ozmod`. |
+| `... has mode 644; it must be 600` | A key or the database was copied with loose permissions. Run `chmod 600 ozmod/*.key ozmod/*.sqlite3`. |
+| `... left in ~/.overzealous-private because the mod folder already has a file with that name` | Both folders had the file. Keep the right one in `ozmod/`, then delete the old folder. |
+| `the engine writes this mod's config ... files to ...` | `fs_homepath` is not the server folder. Add `+set fs_homepath <server folder>` to the start parameters (LinuxGSM does this by default). |
 | `EOVERFLOW` / `Value too large` on 32-bit Linux | Builds before 2026-12-04 had this bug. Upgrade the qagame module. |
 | Crash at map load mentioning `anim_mt_revive` | The NQ animation tokens were missing in builds before 2026-12-04. Upgrade. |
 | `PlayerDB: ... uninitialized`, players refused | The automatic import failed. Fix `shrubbot.cfg`, or set `g_playerDBAutoInit 0` and run `dbinit`, then restart. |
@@ -247,9 +270,13 @@ one database and one scope.
 
 ## 8. Backups and privacy
 
-* Back up the whole private folder: the scope, the database and the keys.
+* Back up `ozmod/`: it holds the scope, the database and the keys.
   `dbbackup` writes a consistent database copy.
-* Never put `.key` files in `ozmod`, a PK3, Git, chat or a download folder.
+* Keys and the database are mode 600 and owned by the server user. ET: Legacy
+  only offers `.pk3` files for download, so players cannot fetch them. If a
+  web server mirrors `ozmod/` for fast downloads (`sv_wwwBaseURL`), run it as
+  a different user (it then cannot read mode-600 files) or exclude `*.key` and
+  `*.sqlite3*`. Never put `.key` files in a PK3, Git or chat.
 * IP storage is off by default (`g_playerDBStoreIP 0`).
 * The device fingerprint is collected only after the player opts in with
   `/ozfingerprint <scope>`, and then only a server-scoped keyed hash is

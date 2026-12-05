@@ -21,6 +21,8 @@ void Q_strncpyz(char *out,const char *text,int size) {snprintf(out,size,"%s",tex
 int Q_stricmp(const char *a,const char *b) {return strcasecmp(a,b);}
 char *QDECL va(const char *fmt,...) {static char out[1024];va_list a;va_start(a,fmt);vsnprintf(out,sizeof(out),fmt,a);va_end(a);return out;}
 int OZ_PrivateKey(const char *,unsigned char key[32],int mode) {assert(mode==0);++keys;memset(key,7,32);return 1;}
+int OZ_KeyPath(const char *,char *out,size_t size) {snprintf(out,size,"%s","ozmod/admin.key");return 1;}
+const char *OZ_PrivateError(void) {return "fixture";}
 int OZ_DeviceFingerprint(const char *,char out[65]) {++reads;memset(out,'c',64);out[64]=0;return 1;}
 #include "src/cgame/cg_oz_security.c"
 static const char *scope="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

@@ -44,6 +44,18 @@ void G_OZ_Reset(int slot) {
     OZ_SHA256(key,32,hash);OZ_Hex(hash,32,hex);memcpy(serverScope,hex,32);serverScope[32]=0;scopeReady=1;
   } else G_Printf("OZ security: private scope key unavailable (%s); admin authentication fails closed.\n",OZ_PrivateError());
   OZ_Erase(key,32);OZ_Erase(hash,32);
+  /* Overzealous, Arena.ai, 2026-12-06: everything is kept in the mod folder. */
+  {
+    char dir[2048],note[1024],home[MAX_OSPATH],game[MAX_QPATH];
+    if(OZ_PrivateDir(dir,sizeof(dir)))G_Printf("OZ security: private files (keys, player database) are in the mod folder %s\n",dir);
+    if(OZ_TakePrivateNotice(note,sizeof(note)))G_Printf("OZ security: %s\n",note);
+    trap_Cvar_VariableStringBuffer("fs_homepath",home,sizeof(home));
+    trap_Cvar_VariableStringBuffer("fs_game",game,sizeof(game));
+    if(home[0]&&game[0]&&OZ_IsModuleFolder(va("%s/%s",home,game))!=1)
+      G_Printf("^3Overzealous: the engine writes this mod's config, map-vote, report and log files to %s/%s, not the mod folder %s. "
+               "To keep everything in the mod folder, start the server with +set fs_homepath set to the folder that contains %s.\n",
+               home,game,OZ_PrivateDir(dir,sizeof(dir))?dir:"(unknown)",game);
+  }
 }
 qboolean G_OZ_AdminTrusted(gentity_t *ent) {
   if(!ent)return qtrue;
@@ -114,14 +126,14 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
  * the path and filename instructions, never key material. */
 int G_OZ_EnsureAdminKey(const char *input) {
   char guid[33],name[64],path[2304];unsigned char key[32];int result=0;
-  if(!guid_text(input,guid)||!scopeReady){G_Printf("OZ: owner credential not created (private key store unavailable).\n");return 0;}
+  if(!guid_text(input,guid)||!scopeReady){G_Printf("OZ: owner credential not created (key store in the mod folder unavailable).\n");return 0;}
   key_name(guid,name);
   if(OZ_PrivateKey(name,key,0))result=2;
   else if(OZ_PrivateKey(name,key,2))result=1;
   OZ_Erase(key,32);
   if(!result){G_Printf("OZ: owner credential unavailable (%s).\n",OZ_PrivateError());return 0;}
   if(result==1&&OZ_KeyPath(name,path,sizeof(path)))
-    G_Printf("OZ: owner login key created at %s\n  Copy it privately (SFTP/SCP, never chat or downloads) to the owner's PC, named admin-%s-%s.key in their private folder, then type /ozauth %s in the game console.\n",path,serverScope,guid,serverScope);
+    G_Printf("OZ: owner login key created at %s\n  Copy it privately (SFTP/SCP, never chat or downloads) to the owner's PC, named admin-%s-%s.key in their ozmod folder (where the game keeps the mod), then type /ozauth %s in the game console.\n",path,serverScope,guid,serverScope);
   return result;
 }
 qboolean G_OZ_ConsoleCommand(const char *cmd) {
@@ -144,7 +156,7 @@ qboolean G_OZ_ConsoleCommand(const char *cmd) {
   if(enroll){
     if(!scopeReady||!OZ_PrivateKey(name,key,2)){G_Printf("OZ enrollment failed: unavailable storage or credential already exists. Never overwritten.\n");OZ_Erase(key,32);return qtrue;}
     OZ_Erase(key,32);OZ_KeyPath(name,path,sizeof(path));
-    G_Printf("OZ credential created at %s\nTransfer this binary file privately to the verified admin as admin-%s-%s.key in their private directory. Never send it through game chat/downloads.\n",path,serverScope,guid);
+    G_Printf("OZ credential created at %s\nTransfer this binary file privately to the verified admin as admin-%s-%s.key in their ozmod folder. Never send it through game chat/downloads.\n",path,serverScope,guid);
   } else {
     int ok=OZ_DeleteKey(name);
     for(int i=0;i<MAX_CLIENTS;++i)if(!Q_stricmp(connections[i].guid,guid))G_OZ_Reset(i);

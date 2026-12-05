@@ -98,11 +98,12 @@ FRESH SERVER (only ET: Legacy installed)
      set fs_game ozmod            (or +set fs_game ozmod on the command line)
      set g_ownerGUID "<your 32-hex ET GUID>"   (type cl_guid in your game)
 3. Start the server. The first start creates, and never overwrites later:
-     ~/.overzealous-private/          private folder (mode 700)
-       server-scope.key               server scope for admin logins
-       players.sqlite3                player/admin database, filled once:
+     ozmod/server-scope.key           server scope for admin logins
+     ozmod/players.sqlite3            player/admin database, filled once:
                                       level 0 Player, level 5 Owner
-       admin-<your GUID>.key          your owner login key (g_ownerGUID)
+     ozmod/admin-<your GUID>.key      your owner login key (g_ownerGUID)
+                                      (keys and database: mode 600, never
+                                      in a PK3 and never offered for download)
      ozmod/nq_weapons.cfg             weapon limits template (none set)
      ozmod/overzealous-server.cfg     settings guide (not run automatically)
      ozmod/default_pub.cfg            empty template for the pub vote

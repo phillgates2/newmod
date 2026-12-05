@@ -40,11 +40,11 @@ use only as an emergency owner-console migration option, not as a secure mode.
    shrubbot level or flags.
 4. Transfer that file privately, outside ET (for example authenticated SSH/SCP
    or a trusted encrypted file transfer), to the verified admin. Do not put it
-   in the mod directory, PK3, Git, chat, demo, report, downloadable directory,
-   userinfo, or a cvar. Do not paste its bytes into a console command.
-5. On the admin's computer, create the private directory below, restrict its
-   permissions, and install the transferred file with this exact lowercase
-   filename: `admin-<server-scope>-<GUID>.key`. Keep the binary bytes unchanged.
+   in a PK3, Git, chat, demo, report, web download mirror, userinfo, or a
+   cvar. Do not paste its bytes into a console command.
+5. On the admin's computer, put the transferred file in the game's `ozmod`
+   folder (below) with this exact lowercase filename:
+   `admin-<server-scope>-<GUID>.key`, mode 600. Keep the binary bytes unchanged.
 6. After connecting, the admin types **`/ozauth <verified-server-scope>`** in
    their local client console. Reauthenticate after reconnects, map changes,
    or client restarts. Successful proof restores only the level/flags already
@@ -58,23 +58,37 @@ clients during admin login.
 
 ### Private storage and multiple server instances
 
-* Linux/macOS: `$HOME/.overzealous-private/`. Directory must be owned by the
-  process user and mode `0700`; keys must be regular, singly linked,
-  process-user-owned, exactly 32-byte files with no group/other permissions
-  (`0600` recommended). Symlink keys/directories and invalid files are rejected,
-  not repaired or overwritten. Example: `mkdir -m 700 ~/.overzealous-private`.
-* Windows: `%LOCALAPPDATA%\Overzealous-private\`. Create/use it under the
-  player's/service account and restrict its inherited NTFS ACL to that account
-  and trusted system administrators. This implementation rejects reparse-point
-  directories/key files, but does **not** audit Windows ACLs. Do not use a shared
-  or broadly readable LocalAppData directory. Windows system RNG and adapter
-  APIs are loaded from the system directory.
-* Optional process environment `OZ_SECURITY_PROFILE=<name>` appends `-<name>`
-  to the directory name on either OS. Names are 1–64 lowercase letters, digits,
-  or hyphens. **Set a distinct profile (or distinct OS HOME/account) for each
-  server instance** running under one OS account. Otherwise those instances
-  share the scope/credential store. The client can normally use the default
-  profile; copy its credential into its own selected private directory.
+Keys (and the player database) live **directly in the mod's root folder**:
+the folder the game module was loaded from. On the server that is `ozmod/`
+next to `qagame`; on a player's PC it is the `ozmod` folder ET: Legacy unpacks
+the mod into: `~/.etlegacy/ozmod/` (Linux), `Documents\ETLegacy\ozmod\`
+(Windows), `~/Library/Application Support/etlegacy/ozmod/` (macOS). They are
+read with native OS calls only, never through the engine's file system, and
+ET: Legacy only offers referenced `.pk3` files for download.
+
+* Linux/macOS: keys must be regular, singly linked, process-user-owned,
+  exactly 32-byte files with no group/other permissions (mode `0600`).
+  Symlinked and invalid files are rejected, not repaired or overwritten. The
+  mod folder must be owned by the process user and must not be writable by
+  everyone (`chmod o-w`); group-writable is accepted because every file is
+  still checked.
+* Windows: restrict the folder's inherited NTFS ACL to the player's/service
+  account and trusted system administrators. This implementation rejects
+  reparse-point key files, but does **not** audit Windows ACLs. Windows system
+  RNG and adapter APIs are loaded from the system directory.
+* A web server that mirrors `ozmod/` for fast downloads must run as another
+  user (so mode-600 files are unreadable to it) or exclude `*.key` and
+  `*.sqlite3*`.
+* Builds before 2026-12-06 used `$HOME/.overzealous-private[-PROFILE]/`
+  (Windows `%LOCALAPPDATA%\Overzealous-private[-PROFILE]\`). The first time a
+  new build needs a key, our files there (`*.key`, `*.sqlite3*`) are moved into
+  the mod folder; existing files in the mod folder are never overwritten and
+  the old folder is removed once empty. The server log (or client console)
+  reports what moved.
+* Optional process environment `OZ_SECURITY_PROFILE=<name>` (1–64 lowercase
+  letters, digits or hyphens) prefixes the file names with `<name>.`. Only
+  needed when several server instances share one mod folder; otherwise they
+  share the scope/credential store.
 
 Server files: `server-scope.key` determines the persistent public scope, and
 `admin-<GUID>.key` contains each shared credential. Back them up privately.
@@ -86,12 +100,12 @@ If storage is refused, the server log names the path and the exact reason, for
 example:
 
 ```
-OZ security: private scope key unavailable (/home/gsm/.overzealous-private has mode 755; it must be 700 with no group/other access (chmod 700)); admin authentication fails closed.
-PlayerDB: operation failed (/home/gsm/.overzealous-private is owned by uid 0 but the server runs as uid 1000 (chown it)); ...
+OZ security: private scope key unavailable (mod folder /home/gsm/serverfiles/ozmod has mode 777; it must not be writable by everyone (chmod o-w)); admin authentication fails closed.
+PlayerDB: operation failed (mod folder /home/gsm/serverfiles/ozmod is owned by uid 0 but the server runs as uid 1000 (chown it)); ...
 ```
 
-Other reasons include HOME not set, an invalid `OZ_SECURITY_PROFILE`, a
-symlinked directory, a key of the wrong size (keys are 32 raw bytes, not hex),
+Other reasons include an invalid `OZ_SECURITY_PROFILE`, a symlinked or
+loosely permitted key, a key of the wrong size (keys are 32 raw bytes, not hex),
 or extra hard links. 32-bit Linux modules use 64-bit `stat`/`open`, so they
 also work on filesystems with 64-bit inode numbers (XFS, btrfs, large ext4).
 Builds before 2026-12-04 refused there with `EOVERFLOW`, whatever the

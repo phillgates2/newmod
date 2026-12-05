@@ -1,6 +1,7 @@
 /* NewMod regression harness, Arena.ai, 2026-11-21.
  * Loads the actual qagame module and supplies a small fake engine. This is
  * not a substitute for a real client/server integration or gameplay test. */
+#include <dirent.h>
 #include <dlfcn.h>
 #include <limits.h>
 #include <math.h>
@@ -3049,17 +3050,45 @@ static void test_first_start_files(void) {
     vfs_reset(); vfs_active = 0;
 }
 
+/* Overzealous, Arena.ai, 2026-12-06: private files (keys, player database)
+ * live in the folder the module was loaded from, so the harness loads a copy
+ * of the module from a temporary "ozmod" folder and removes it afterwards. */
+static char test_mod_dir[512];
+static void copy_module(const char *from, const char *to) {
+    FILE *in = fopen(from, "rb"), *out = fopen(to, "wb");
+    char buf[65536]; size_t n;
+    CHECK(in && out);
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) CHECK(fwrite(buf, 1, n, out) == n);
+    CHECK(fclose(in) == 0 && fclose(out) == 0);
+}
+static void remove_tree(const char *dir) {
+    DIR *d = opendir(dir); struct dirent *e; char path[1024];
+    if (!d) return;
+    while ((e = readdir(d)) != NULL) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        if (unlink(path) != 0) remove_tree(path);
+    }
+    closedir(d); rmdir(dir);
+}
+
 #include "game_security.inc"
 #include "game_playerdb.inc"
 
 int main(int argc, char **argv) {
     char home[] = "/tmp/oz-native-security-XXXXXX";
-    char cleanup[256];
+    char copy[1024];
+    const char *base;
     CHECK(mkdtemp(home) && setenv("HOME", home, 1) == 0);
     unsetenv("OZ_SECURITY_PROFILE");
     void (*entry)(intptr_t (*)(intptr_t, ...));
     CHECK(argc == 2);
-    module = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+    snprintf(test_mod_dir, sizeof(test_mod_dir), "%s/ozmod", home);
+    CHECK(mkdir(test_mod_dir, 0755) == 0);
+    base = strrchr(argv[1], '/'); base = base ? base + 1 : argv[1];
+    snprintf(copy, sizeof(copy), "%s/%s", test_mod_dir, base);
+    copy_module(argv[1], copy);
+    module = dlopen(copy, RTLD_NOW | RTLD_LOCAL);
     if (!module) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
     entry = (void (*)(intptr_t (*)(intptr_t, ...)))sym("dllEntry");
     entry(fake_syscall);
@@ -3072,7 +3101,7 @@ int main(int argc, char **argv) {
     check_command = sym("G_shrubbot_cmd_check"); say_command = sym("Cmd_Say_f");
     client_command = sym("ClientCommand"); find_clients = sym("ClientNumbersFromString");
     bit_set = sym("COM_BitSet"); bit_clear = sym("COM_BitClear"); bit_check = sym("COM_BitCheck");
-    if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); rmdir(home); return 0; }
+    if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); remove_tree(home); return 0; }
     test_server_check();
     test_default_weapon_restrictions(); test_first_start_files();
     test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_showbans_paging(); test_mute_commands();
@@ -3096,9 +3125,17 @@ int main(int argc, char **argv) {
     test_shutdown_gravity();
     test_oz_security();
     test_playerdb();
-    snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private/server-scope.key", home); unlink(cleanup);
-    snprintf(cleanup, sizeof(cleanup), "%s/.overzealous-private", home); rmdir(cleanup); rmdir(home);
+    {   /* nothing private may be created outside the mod folder */
+        DIR *d = opendir(home); struct dirent *e; int others = 0;
+        CHECK(d);
+        while ((e = readdir(d)) != NULL)
+            if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && strcmp(e->d_name, "ozmod")) ++others;
+        closedir(d); CHECK(others == 0);
+        snprintf(copy, sizeof(copy), "%s/server-scope.key", test_mod_dir);
+        CHECK(access(copy, F_OK) == 0);
+    }
     puts("game command/permission/report/packet/XP/Lua tests passed");
     dlclose(module);
+    remove_tree(home);
     return 0;
 }

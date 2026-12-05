@@ -9,6 +9,33 @@
 NewMod change log
 =================
 
+2026-12-06 (storage in the mod folder) — Arena.ai Agent Mode
+------------------------------------------------------------
+Keys and the player database are saved in the mod's root folder
+* Private files (server-scope.key, admin-<GUID>.key, device keys,
+  players.sqlite3 and dbbackup copies) are now stored directly in the folder
+  the game module was loaded from: ozmod/ next to qagame on the server, the
+  game's ozmod folder (where ET: Legacy unpacks cgame) on clients. Nothing is
+  written to $HOME/.overzealous-private or %LOCALAPPDATA% any more.
+  The folder is found from the loaded module itself (dladdr/realpath;
+  GetModuleFileName on Windows), not from a cvar.
+* Automatic move: the first time a key or the database is needed, our files
+  in the old folder (*.key, *.sqlite3 and SQLite side files) are moved into
+  the mod folder (rename, or exclusive copy + fsync across file systems).
+  Files already in the mod folder are never overwritten; the old folder is
+  removed once empty; the server log reports what moved or stayed.
+* Checks: every file must still be mode 600, owned by the server user, a
+  single link and not a symlink. The mod folder must be owned by the server
+  user and not writable by everyone; it no longer has to be mode 700, so a
+  normal 755/775 mod folder works.
+* OZ_SECURITY_PROFILE now prefixes file names (<profile>.players.sqlite3)
+  for several servers sharing one mod folder.
+* The server logs where the files are and warns when fs_homepath makes the
+  engine write configs/logs to a different folder. /ozauth on the client
+  prints the exact key path it checked.
+* Tests load a copy of the module from a temporary mod folder; new tests
+  cover the location, the move, no-overwrite and profile names.
+
 2026-12-06 (weapon switches) — Arena.ai Agent Mode
 --------------------------------------------------
 Per-weapon on/off bits, molotov grenade type

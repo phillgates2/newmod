@@ -2154,7 +2154,7 @@ void G_CreateFirstStartFiles( void ) {
 		"// Your 32-hex ET GUID (type cl_guid in your game console). It must be set\n"
 		"// before the map loads, i.e. in the startup config. On the next start the\n"
 		"// server makes this GUID the Owner (top level) and writes your login key\n"
-		"// to ~/.overzealous-private/admin-<GUID>.key; copy it to your PC privately.\n"
+		"// to admin-<GUID>.key in this mod folder; copy it to your PC privately.\n"
 		"//set g_ownerGUID \"\"\n"
 		"\n"
 		"// --- Admins and player database (defaults shown) ---\n"
