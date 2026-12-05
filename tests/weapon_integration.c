@@ -1334,6 +1334,101 @@ static void test_underwater_landmines(void) {
     point_contents = 0; weapons->integer = saved;
 }
 
+/* g_weaponsOff / g_weaponsOff2: per-weapon on/off bits. */
+static void test_weapons_off(void) {
+    int (*off_bit)(int, int *) = sym("BG_WeaponOffBit");
+    qboolean (*inv_off)(int, int, int) = sym("BG_InventoryWeaponIsOff");
+    int (*strip)(gentity_t *, qboolean) = sym("G_StripWeaponsOff");
+    weapon_t (*nade_type)(const gentity_t *, weapon_t) = sym("G_GrenadeTypeWeapon");
+    weapon_t (*mine_weapon)(const gentity_t *) = sym("G_LandmineTypeWeapon");
+    qboolean (*disabled)(gentity_t *, weapon_t, qboolean) = sym("G_IsWeaponDisabled");
+    qboolean (*grabbable)(const entityState_t *, const playerState_t *, int *, int) = sym("BG_CanItemBeGrabbed");
+    gitem_t *(*find_item)(weapon_t) = sym("BG_FindItemForWeapon");
+    gitem_t *itemlist = sym("bg_itemlist");
+    vmCvar_t *off1 = sym("g_weaponsOff"), *off2 = sym("g_weaponsOff2");
+    gclient_t *cl = &clients[0];
+    entityState_t item_es;
+    int w, which, bit, seen1 = 0, seen2 = 0;
+
+    /* Every inventory weapon except the internal slots has a bit; the two
+     * cvars stay below bit 31 and the _ALL masks match. */
+    for (w = WP_KNIFE; w < WP_NUM_WEAPONS; ++w) {
+        bit = off_bit(w, &which);
+        if (w == WP_DUMMY_MG42 || w == WP_SMOKETRAIL || w == VERYBIGEXPLOSION || w == WP_MAPMORTAR) {
+            CHECK(!bit && !which); continue;
+        }
+        CHECK(bit > 0 && (bit & (bit - 1)) == 0 && (which == 1 || which == 2));
+        if (which == 1) seen1 |= bit; else seen2 |= bit;
+    }
+    seen2 |= WOF2_THROWING_KNIVES;      /* a move, not a weapon ID */
+    CHECK(seen1 == WOF_ALL && seen2 == WOF2_ALL && WOF_ALL < 0x40000000 && WOF2_ALL < 0x40000000);
+    /* modes follow the base weapon */
+    CHECK(off_bit(WP_GARAND_SCOPE, NULL) == WOF_GARAND && off_bit(WP_MOBILE_MG42_SET, NULL) == WOF_MOBILE_MG42);
+    CHECK(off_bit(WP_SILENCER, NULL) == WOF_LUGER && off_bit(WP_SATCHEL_DET, NULL) == WOF2_SATCHEL);
+    CHECK(off_bit(WP_M97, NULL) == WOF_SHOTGUN && off_bit(WP_MOLOTOV, &which) == WOF2_MOLOTOV && which == 2);
+    /* slot rules */
+    CHECK(!inv_off(WP_LANDMINE, 0, WOF2_LANDMINE | WOF2_BBETTY));
+    CHECK(inv_off(WP_LANDMINE, 0, WOF2_LANDMINE | WOF2_BBETTY | WOF2_PGAS));
+    CHECK(!inv_off(WP_GRENADE_LAUNCHER, 0, WOF2_GRENADE));                 /* molotovs on */
+    CHECK(inv_off(WP_GRENADE_LAUNCHER, 0, WOF2_GRENADE | WOF2_MOLOTOV));
+    CHECK(!inv_off(WP_ARTY, 0, WOF2_ALL) && !inv_off(WP_FOOTKICK, 0, WOF2_ALL));
+
+    setup_server(); lev->time = 60000;
+    off1->integer = 0; off2->integer = WOF2_MOLOTOV;
+    memset(cl->ps.weapons, 0, sizeof(cl->ps.weapons));
+    memset(cl->ps.ammo, 0, sizeof(cl->ps.ammo)); memset(cl->ps.ammoclip, 0, sizeof(cl->ps.ammoclip));
+    set_bit(cl->ps.weapons, WP_MP40); set_bit(cl->ps.weapons, WP_LUGER);
+    set_bit(cl->ps.weapons, WP_AKIMBO_LUGER); set_bit(cl->ps.weapons, WP_GRENADE_LAUNCHER);
+    set_bit(cl->ps.weapons, WP_LANDMINE);
+    cl->ps.ammoclip[WP_MP40] = 30; cl->ps.ammo[WP_LUGER] = 24; cl->ps.ammoclip[WP_LUGER] = 8;
+    cl->ps.ammoclip[WP_AKIMBO_LUGER] = 8; cl->ps.ammoclip[WP_GRENADE_LAUNCHER] = 4;
+    cl->ps.stats[STAT_KEYS] = 1 << INV_BINOCS; cl->ps.weapon = WP_MP40;
+    cl->ps.ammo[WP_FOOTKICK] = 3; cl->ps.ammoclip[WP_ARTY] = 2;     /* HUD skill slots */
+
+    /* Nothing off (molotov is off by default): nothing changes. */
+    CHECK(strip(&ents[0], qtrue) == 0 && check_bit(cl->ps.weapons, WP_MP40));
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+    cl->pers.grenadeType = 1; CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+
+    /* MP40 and akimbo Lugers off: removed, pistol ammo kept (shared), hand
+     * switches to the best weapon left; HUD skill slots untouched. */
+    off1->integer = WOF_MP40 | WOF_AKIMBO_LUGERS;
+    CHECK(strip(&ents[0], qtrue) == 2);
+    CHECK(!check_bit(cl->ps.weapons, WP_MP40) && !check_bit(cl->ps.weapons, WP_AKIMBO_LUGER));
+    CHECK(check_bit(cl->ps.weapons, WP_LUGER) && cl->ps.weapon == WP_LUGER);
+    CHECK(cl->ps.ammoclip[WP_MP40] == 0 && cl->ps.ammo[WP_LUGER] == 24 && cl->ps.ammoclip[WP_LUGER] == 8);
+    CHECK(cl->ps.ammo[WP_FOOTKICK] == 3 && cl->ps.ammoclip[WP_ARTY] == 2);
+    CHECK(disabled(&ents[0], WP_MP40, qtrue) && !disabled(&ents[0], WP_THOMPSON, qtrue));
+    CHECK(strip(&ents[0], qtrue) == 0);
+
+    /* Dropped/map items of a switched-off weapon can't be picked up. */
+    memset(&item_es, 0, sizeof(item_es));
+    item_es.modelindex = (int)(find_item(WP_MP40) - itemlist);
+    CHECK(!grabbable(&item_es, &cl->ps, cl->sess.skillBits, TEAM_AXIS));
+    off1->integer = 0; CHECK(grabbable(&item_es, &cl->ps, cl->sess.skillBits, TEAM_AXIS));
+
+    /* Molotovs on, frag off: the grenade slot stays and throws molotovs. */
+    off2->integer = WOF2_GRENADE;
+    CHECK(strip(&ents[0], qfalse) == 0 && check_bit(cl->ps.weapons, WP_GRENADE_LAUNCHER));
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_MOLOTOV);
+    off2->integer = 0; cl->pers.grenadeType = 0;
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+    cl->pers.grenadeType = 1; CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_MOLOTOV);
+    cl->pers.grenadeType = 0;
+
+    /* Landmine types: an off type is skipped; all three off removes the slot. */
+    cl->pers.landmineType = 0; off2->integer = WOF2_LANDMINE | WOF2_MOLOTOV;
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_BBETTY);
+    off2->integer = WOF2_LANDMINE | WOF2_BBETTY | WOF2_MOLOTOV;
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_PGAS && strip(&ents[0], qfalse) == 0);
+    off2->integer = WOF2_LANDMINE | WOF2_BBETTY | WOF2_PGAS | WOF2_BINOCULARS | WOF2_MOLOTOV;
+    cl->ps.weapon = WP_LANDMINE;
+    CHECK(strip(&ents[0], qfalse) == 2 && !check_bit(cl->ps.weapons, WP_LANDMINE));
+    CHECK(!(cl->ps.stats[STAT_KEYS] & (1 << INV_BINOCS)) && cl->ps.weapon == WP_NONE);
+
+    off1->integer = 0; off2->integer = 0;
+}
+
 static void test_spectator_lifecycle(void) {
     void (*spectator_frame)(gentity_t *) = sym("SpectatorClientEndFrame");
     void (*stop_following)(gentity_t *) = sym("StopFollowing");
@@ -1567,7 +1662,7 @@ int main(int argc, char **argv) {
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
     test_server_fire(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
-    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines();
+    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
 #else

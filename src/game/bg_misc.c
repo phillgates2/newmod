@@ -25,6 +25,8 @@ extern	vmCvar_t		cg_gameType;
 #define gametypeCvar	cg_gameType
 #define BG_ADRENALINE	cgs.adrenaline
 #define BG_MEDICS		cgs.medics
+#define BG_WEAPONSOFF	cgs.weaponsOff		// NewMod, 2026-12-06
+#define BG_WEAPONSOFF2	cgs.weaponsOff2
 
 #elif GAMEDLL // QAGAME
 
@@ -35,6 +37,10 @@ extern vmCvar_t			g_adrenaline;
 #define BG_ADRENALINE	g_adrenaline.integer
 extern vmCvar_t			g_medics;
 #define BG_MEDICS		g_medics.integer
+extern vmCvar_t			g_weaponsOff;
+extern vmCvar_t			g_weaponsOff2;
+#define BG_WEAPONSOFF	g_weaponsOff.integer	// NewMod, 2026-12-06
+#define BG_WEAPONSOFF2	g_weaponsOff2.integer
 
 #else // UI
 
@@ -42,6 +48,8 @@ extern	vmCvar_t		ui_gameType;
 #define gametypeCvar	ui_gameType
 #define BG_ADRENALINE	0
 #define BG_MEDICS		0
+#define BG_WEAPONSOFF	0
+#define BG_WEAPONSOFF2	0
 
 #endif
 
@@ -2574,6 +2582,125 @@ qboolean BG_IsAkimboSideArm( int weaponNum, playerState_t *ps ) {
 BG_AkimboSidearm
 ==============
 */
+/*
+ * NewMod, 2026-12-06: per-weapon on/off bits (g_weaponsOff / g_weaponsOff2).
+ * Shared by game, cgame and ui so prediction and menus agree with the server.
+ */
+int BG_WeaponOffBit( int weapon, int *which ) {
+	int w = 1;
+	int bit = 0;
+
+	switch ( weapon ) {
+		case WP_KNIFE:					bit = WOF_KNIFE; break;
+		case WP_KNIFE_KABAR:			bit = WOF_KABAR; break;
+		case WP_LUGER:
+		case WP_SILENCER:				bit = WOF_LUGER; break;
+		case WP_COLT:
+		case WP_SILENCED_COLT:			bit = WOF_COLT; break;
+		case WP_AKIMBO_LUGER:
+		case WP_AKIMBO_SILENCEDLUGER:	bit = WOF_AKIMBO_LUGERS; break;
+		case WP_AKIMBO_COLT:
+		case WP_AKIMBO_SILENCEDCOLT:	bit = WOF_AKIMBO_COLTS; break;
+		case WP_MP40:					bit = WOF_MP40; break;
+		case WP_THOMPSON:				bit = WOF_THOMPSON; break;
+		case WP_STEN:					bit = WOF_STEN; break;
+		case WP_MP34:					bit = WOF_MP34; break;
+		case WP_STG44:					bit = WOF_STG44; break;
+		case WP_BAR:
+		case WP_BAR_SET:				bit = WOF_BAR; break;
+		case WP_VENOM:					bit = WOF_VENOM; break;
+		case WP_MOBILE_MG42:
+		case WP_MOBILE_MG42_SET:		bit = WOF_MOBILE_MG42; break;
+		case WP_MOBILE_BROWNING:
+		case WP_MOBILE_BROWNING_SET:	bit = WOF_BROWNING; break;
+		case WP_PANZERFAUST:			bit = WOF_PANZERFAUST; break;
+		case WP_BAZOOKA:				bit = WOF_BAZOOKA; break;
+		case WP_FLAMETHROWER:			bit = WOF_FLAMETHROWER; break;
+		case WP_MORTAR:
+		case WP_MORTAR_SET:				bit = WOF_MORTAR; break;
+		case WP_MORTAR2:
+		case WP_MORTAR2_SET:			bit = WOF_MORTAR2; break;
+		case WP_KAR98:					bit = WOF_KAR98; break;
+		case WP_CARBINE:				bit = WOF_CARBINE; break;
+		case WP_GARAND:
+		case WP_GARAND_SCOPE:			bit = WOF_GARAND; break;
+		case WP_K43:
+		case WP_K43_SCOPE:				bit = WOF_K43; break;
+		case WP_FG42:
+		case WP_FG42SCOPE:				bit = WOF_FG42; break;
+		case WP_SHOTGUN:
+		case WP_M97:					bit = WOF_SHOTGUN; break;
+		case WP_JOHNSON:
+		case WP_JOHNSON_SCOPE:			bit = WOF_JOHNSON; break;
+		default:
+			w = 2;
+			switch ( weapon ) {
+				case WP_GRENADE_LAUNCHER:	bit = WOF2_GRENADE; break;
+				case WP_GRENADE_PINEAPPLE:	bit = WOF2_PINEAPPLE; break;
+				case WP_GPG40:				bit = WOF2_GPG40; break;
+				case WP_M7:					bit = WOF2_M7; break;
+				case WP_DYNAMITE:			bit = WOF2_DYNAMITE; break;
+				case WP_LANDMINE:			bit = WOF2_LANDMINE; break;
+				case WP_LANDMINE_BBETTY:	bit = WOF2_BBETTY; break;
+				case WP_LANDMINE_PGAS:		bit = WOF2_PGAS; break;
+				case WP_SATCHEL:
+				case WP_SATCHEL_DET:		bit = WOF2_SATCHEL; break;
+				case WP_TRIPMINE:			bit = WOF2_TRIPMINE; break;
+				case WP_SMOKE_BOMB:			bit = WOF2_SMOKE_BOMB; break;
+				case WP_POISON_GAS:			bit = WOF2_POISON_GAS; break;
+				case WP_MOLOTOV:			bit = WOF2_MOLOTOV; break;
+				case WP_SMOKE_MARKER:		bit = WOF2_AIRSTRIKE; break;
+				case WP_ARTY:				bit = WOF2_ARTILLERY; break;
+				case WP_BINOCULARS:			bit = WOF2_BINOCULARS; break;
+				case WP_MEDIC_SYRINGE:		bit = WOF2_SYRINGE; break;
+				case WP_MEDIC_ADRENALINE:	bit = WOF2_ADRENALINE; break;
+				case WP_POISON_SYRINGE:		bit = WOF2_POISON_SYRINGE; break;
+				case WP_ADRENALINE_SHARE:	bit = WOF2_ADRENALINE_SHARE; break;
+				case WP_MEDKIT:				bit = WOF2_MEDKIT; break;
+				case WP_AMMO:				bit = WOF2_AMMOPACK; break;
+				case WP_PLIERS:				bit = WOF2_PLIERS; break;
+				case WP_FOOTKICK:			bit = WOF2_FOOTKICK; break;
+				default:					bit = 0; break;
+			}
+			break;
+	}
+	if ( which ) {
+		*which = bit ? w : 0;
+	}
+	return bit;
+}
+
+qboolean BG_WeaponTypeIsOff( int weapon, int off1, int off2 ) {
+	int which = 0;
+	int bit = BG_WeaponOffBit( weapon, &which );
+
+	if ( !bit ) {
+		return qfalse;
+	}
+	return ( ((which == 1) ? off1 : off2) & bit ) ? qtrue : qfalse;
+}
+
+qboolean BG_InventoryWeaponIsOff( int weapon, int off1, int off2 ) {
+	switch ( weapon ) {
+		case WP_LANDMINE:
+			return ( (off2 & (WOF2_LANDMINE|WOF2_BBETTY|WOF2_PGAS)) == (WOF2_LANDMINE|WOF2_BBETTY|WOF2_PGAS) ) ? qtrue : qfalse;
+		case WP_GRENADE_LAUNCHER:
+		case WP_GRENADE_PINEAPPLE:
+			if ( !(off2 & WOF2_MOLOTOV) ) {
+				return qfalse;		// the slot throws molotovs
+			}
+			break;
+		case WP_ARTY:				// blocked where it is used; its ammoclip is a HUD skill slot
+		case WP_FOOTKICK:			// blocked where it is used; its ammo is a HUD skill slot
+		case WP_NONE:
+		case WP_DUMMY_MG42:
+			return qfalse;
+		default:
+			break;
+	}
+	return BG_WeaponTypeIsOff( weapon, off1, off2 );
+}
+
 int BG_AkimboSidearm( int weaponNum ) {
 	switch( weaponNum ) {
 		case WP_AKIMBO_COLT:			return WP_COLT;				break;
@@ -2925,6 +3052,8 @@ qboolean BG_CanItemBeGrabbed( const entityState_t *ent, const playerState_t *ps,
 			/* NewMod, 2026-11-21: class tool cannot be map-picked to bypass
 			 * the medic/skill/server-setting gate. Shared with prediction. */
 			if (item->giTag == WP_ADRENALINE_SHARE) return qfalse;
+			/* NewMod, 2026-12-06: switched-off weapons stay on the ground. */
+			if ( BG_InventoryWeaponIsOff( item->giTag, BG_WEAPONSOFF, BG_WEAPONSOFF2 ) ) return qfalse;
 			if( item->giTag == WP_AMMO ) {
 				// magic ammo for any two-handed weapon
 				// xkan, 11/21/2002 - only pick up if ammo is not full, numClips is 0, so ps will

@@ -12,10 +12,12 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 | Nobody can /kill during combat | add **256** to g_slashKill; length with g_slashKillCombatTime (seconds, default 5) |
 | Old NQ rule: no /kill 3 s after being hit | add 64 to g_slashKill |
 | Trip mines count as combat | yes, with 256: the mine's owner and the victim are both in combat when it damages an enemy |
+| Switch off panzerfaust and bazooka | `set g_weaponsOff 98304` (32768 + 65536) |
+| Turn the Jaymod molotov on | `set g_weaponsOff2 0` (default 4096 = molotov off) |
 
 ## Server settings
 
-[g_medics](#g_medics), [g_adrenaline](#g_adrenaline), [g_slashKill](#g_slashkill), [g_friendlyFire](#g_friendlyfire), [g_weapons](#g_weapons), [g_weaponItems](#g_weaponitems), [g_unlockWeapons](#g_unlockweapons), [g_skills](#g_skills), [g_classChange](#g_classchange), [g_asblock](#g_asblock), [g_goombaFlags](#g_goombaflags), [g_realism](#g_realism), [g_realHead](#g_realhead), [g_XPSave](#g_xpsave), [g_XPDecay](#g_xpdecay), [g_announcer](#g_announcer), [g_censorPenalty](#g_censorpenalty), [g_disableComplaints](#g_disablecomplaints), [g_voting](#g_voting), [g_mapVoteFlags](#g_mapvoteflags), [g_logOptions](#g_logoptions), [jp_insanity](#jp_insanity), [nq_War](#nq_war), [nq_security](#nq_security), [nq_noq](#nq_noq), [nq_playerspawning](#nq_playerspawning), [omnibot_flags](#omnibot_flags)
+[g_medics](#g_medics), [g_adrenaline](#g_adrenaline), [g_slashKill](#g_slashkill), [g_friendlyFire](#g_friendlyfire), [g_weapons](#g_weapons), [g_weaponsOff](#g_weaponsoff), [g_weaponsOff2](#g_weaponsoff2), [g_weaponItems](#g_weaponitems), [g_unlockWeapons](#g_unlockweapons), [g_skills](#g_skills), [g_classChange](#g_classchange), [g_asblock](#g_asblock), [g_goombaFlags](#g_goombaflags), [g_realism](#g_realism), [g_realHead](#g_realhead), [g_XPSave](#g_xpsave), [g_XPDecay](#g_xpdecay), [g_announcer](#g_announcer), [g_censorPenalty](#g_censorpenalty), [g_disableComplaints](#g_disablecomplaints), [g_voting](#g_voting), [g_mapVoteFlags](#g_mapvoteflags), [g_logOptions](#g_logoptions), [jp_insanity](#jp_insanity), [nq_War](#nq_war), [nq_security](#nq_security), [nq_noq](#nq_noq), [nq_playerspawning](#nq_playerspawning), [omnibot_flags](#omnibot_flags)
 
 ### g_medics
 
@@ -103,6 +105,72 @@ Weapon tweaks. Default **0**; server.
 | 16 | `WPF_TM_AIRSTRIKE_RESTORE_HALF` | A failed or blocked air strike gives back half the charge. |
 | 32 | `WPF_LANDMINES_TIMEOUT` | Landmines are kept (and time out) when the owner disconnects or changes team. |
 | 64 | `WPF_UNDERWATER_LANDMINES` | Landmines that sink to the ground under water can be armed and defused (the floor does not need surfaceparm landmine). |
+
+### g_weaponsOff
+
+Guns to switch off: a set bit takes that weapon out of the game (limbo menu, spawn, pickups, /give, live). Scoped, deployed and silenced modes follow their base weapon. If every primary of a class is off, it spawns with its pistol. Default **0**; server.
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `WOF_KNIFE` | Axis knife. |
+| 2 | `WOF_KABAR` | Allied KA-BAR knife. |
+| 4 | `WOF_LUGER` | Luger (and the covert ops silenced Luger). |
+| 8 | `WOF_COLT` | Colt .45 (and the silenced Colt). |
+| 16 | `WOF_AKIMBO_LUGERS` | Akimbo Lugers (normal and silenced). |
+| 32 | `WOF_AKIMBO_COLTS` | Akimbo Colts (normal and silenced). |
+| 64 | `WOF_MP40` | MP40. |
+| 128 | `WOF_THOMPSON` | Thompson. |
+| 256 | `WOF_STEN` | Sten. |
+| 512 | `WOF_MP34` | Solothurn S1-100 / MP34 (NQ). |
+| 1024 | `WOF_STG44` | StG44 (NQ). |
+| 2048 | `WOF_BAR` | Browning Automatic Rifle (NQ), with bipod. |
+| 4096 | `WOF_VENOM` | Venom (NQ). |
+| 8192 | `WOF_MOBILE_MG42` | Mobile MG42, deployed or not. |
+| 16384 | `WOF_BROWNING` | Browning .30 (NQ), deployed or not. |
+| 32768 | `WOF_PANZERFAUST` | Panzerfaust. |
+| 65536 | `WOF_BAZOOKA` | Bazooka (NQ). |
+| 131072 | `WOF_FLAMETHROWER` | Flamethrower. |
+| 262144 | `WOF_MORTAR` | Allied mortar. |
+| 524288 | `WOF_MORTAR2` | Axis mortar (NQ). |
+| 1048576 | `WOF_KAR98` | Axis engineer rifle (K43/Kar98). Its rifle grenade is g_weaponsOff2 4. |
+| 2097152 | `WOF_CARBINE` | Allied engineer M1 Garand. Its rifle grenade is g_weaponsOff2 8. |
+| 4194304 | `WOF_GARAND` | Covert ops scoped M1 Garand. |
+| 8388608 | `WOF_K43` | Covert ops scoped K43. |
+| 16777216 | `WOF_FG42` | FG42, scoped or not. |
+| 33554432 | `WOF_SHOTGUN` | Winchester M1897 shotgun (NQ shotgun = Jaymod M97). |
+| 67108864 | `WOF_JOHNSON` | Johnson M1941 (NQ), scoped or not. |
+
+### g_weaponsOff2
+
+Grenades, explosives, tools and moves to switch off, same rules as g_weaponsOff. The default 4096 keeps the Jaymod molotov off; set 0 (or remove 4096) to turn it on. Default **4096**; server.
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `WOF2_GRENADE` | Axis stick grenade (the slot stays if molotovs are on, and throws molotovs). |
+| 2 | `WOF2_PINEAPPLE` | Allied frag grenade (same rule). |
+| 4 | `WOF2_GPG40` | Axis rifle grenade. |
+| 8 | `WOF2_M7` | Allied rifle grenade. |
+| 16 | `WOF2_DYNAMITE` | Dynamite. Careful: dynamite objectives can't be done. |
+| 32 | `WOF2_LANDMINE` | Standard landmine type. |
+| 64 | `WOF2_BBETTY` | Bouncing Betty landmine type (Jaymod). |
+| 128 | `WOF2_PGAS` | Poison-gas landmine type (Jaymod). With all three mine types off, engineers have no landmines. |
+| 256 | `WOF2_SATCHEL` | Covert ops satchel charge and detonator. |
+| 512 | `WOF2_TRIPMINE` | Engineer laser tripmine (Jaymod). |
+| 1024 | `WOF2_SMOKE_BOMB` | Covert ops smoke grenade. |
+| 2048 | `WOF2_POISON_GAS` | Covert ops poison-gas grenade (Jaymod). |
+| 4096 | `WOF2_MOLOTOV` | Molotov (Jaymod), thrown from the grenade slot: alt-fire with grenades or /nadetype picks frag or molotov. Off by default. |
+| 8192 | `WOF2_AIRSTRIKE` | Field ops airstrike marker. |
+| 16384 | `WOF2_ARTILLERY` | Field ops artillery call with binoculars. |
+| 32768 | `WOF2_BINOCULARS` | Binoculars (this also stops artillery calls). |
+| 65536 | `WOF2_SYRINGE` | Medic revive syringe. Careful: nobody can be revived. |
+| 131072 | `WOF2_ADRENALINE` | Adrenaline syringe. |
+| 262144 | `WOF2_POISON_SYRINGE` | Poison syringe (NQ). |
+| 524288 | `WOF2_ADRENALINE_SHARE` | Adrenaline-share syringe (Jaymod). |
+| 1048576 | `WOF2_MEDKIT` | Medic health packs. |
+| 2097152 | `WOF2_AMMOPACK` | Field ops ammo packs. |
+| 4194304 | `WOF2_PLIERS` | Engineer pliers. Careful: nothing can be built, repaired, armed or defused. |
+| 8388608 | `WOF2_FOOTKICK` | The kick (NQ). |
+| 16777216 | `WOF2_THROWING_KNIVES` | Throwing knives with knife alt-fire (NQ). |
 
 ### g_weaponItems
 

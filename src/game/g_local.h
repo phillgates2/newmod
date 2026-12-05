@@ -947,6 +947,8 @@ typedef struct
 
 	// NewMod, 2026-12-05: which landmine the engineer plants (LANDMINE_TYPE_*)
 	int					landmineType;
+	// NewMod, 2026-12-06: frag or molotov from the grenade slot (GRENADE_TYPE_*)
+	int					grenadeType;
 
 } clientPersistant_t;
 
@@ -1758,6 +1760,19 @@ typedef enum {
 	LANDMINE_TYPE_NUM
 } landmineType_t;
 weapon_t G_LandmineTypeWeapon( const gentity_t *ent );
+/* NewMod, 2026-12-06: per-weapon on/off switches and grenade types */
+typedef enum {
+	GRENADE_TYPE_FRAG,
+	GRENADE_TYPE_MOLOTOV,
+	GRENADE_TYPE_NUM
+} grenadeType_t;
+qboolean G_WeaponOff( int weapon );
+qboolean G_InventoryWeaponOff( int weapon );
+weapon_t G_BestOwnedWeapon( const gclient_t *client );
+int G_StripWeaponsOff( gentity_t *ent, qboolean spawning );
+weapon_t G_GrenadeTypeWeapon( const gentity_t *ent, weapon_t slot );
+void G_SetGrenadeType( gentity_t *ent, int type, qboolean announce );
+void Cmd_NadeType_f( gentity_t *ent );
 void G_CycleLandmineType( gentity_t *ent, int step, qboolean announce );
 void Cmd_MineType_f( gentity_t *ent );
 qboolean G_DefuseTripmine( gentity_t *ent, gentity_t *mine );
@@ -2300,6 +2315,8 @@ extern vmCvar_t		g_canisterKickOwner;
 extern vmCvar_t		g_slashKill;
 extern vmCvar_t		g_slashKillCombatTime;
 extern vmCvar_t		g_tripmines;
+extern vmCvar_t		g_weaponsOff;		// NewMod, 2026-12-06
+extern vmCvar_t		g_weaponsOff2;
 
 #ifdef ET_LUA
 // *LUA*

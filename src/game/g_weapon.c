@@ -3337,6 +3337,14 @@ void Weapon_Artillery(gentity_t *ent) {
 	float		traceheight, bottomtraceheight;
 	gentity_t	*bomb, *bomb2;
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_ARTILLERY */
+	if ( G_WeaponOff( WP_ARTY ) ) {
+		if ( ent && ent->client ) {
+			trap_SendServerCommand( ent - g_entities, "cp \"^3Artillery is switched off on this server.\" 1" );
+		}
+		return;
+	}
+
 	// core: no binocs (arty) in war mode..
 	if ( ((nq_War.integer & WARMODE_ENABLE)? qtrue : qfalse) ) {
 		return;
@@ -3691,28 +3699,47 @@ static const char *landmineTypeNames[LANDMINE_TYPE_NUM] = {
 	"Poison gas mine",
 };
 
+static const weapon_t landmineTypeWeapons[LANDMINE_TYPE_NUM] = {
+	WP_LANDMINE, WP_LANDMINE_BBETTY, WP_LANDMINE_PGAS
+};
+
+/* NewMod, 2026-12-06: a switched-off type (g_weaponsOff2) is skipped; the
+ * next type that is on is used instead. */
 weapon_t G_LandmineTypeWeapon( const gentity_t *ent ) {
-	if ( !ent || !ent->client ) {
-		return WP_LANDMINE;
+	int type, i;
+
+	type = ( ent && ent->client ) ? ent->client->pers.landmineType : LANDMINE_TYPE_STANDARD;
+	if ( type < 0 || type >= LANDMINE_TYPE_NUM ) {
+		type = LANDMINE_TYPE_STANDARD;
 	}
-	switch ( ent->client->pers.landmineType ) {
-		case LANDMINE_TYPE_BBETTY:	return WP_LANDMINE_BBETTY;
-		case LANDMINE_TYPE_PGAS:	return WP_LANDMINE_PGAS;
-		default:					return WP_LANDMINE;
+	for ( i = 0; i < LANDMINE_TYPE_NUM; ++i ) {
+		weapon_t w = landmineTypeWeapons[(type + i) % LANDMINE_TYPE_NUM];
+		if ( !G_WeaponOff( w ) ) {
+			return w;
+		}
 	}
+	return WP_LANDMINE;	// all off: the slot itself is stripped
 }
 
 void G_CycleLandmineType( gentity_t *ent, int step, qboolean announce ) {
-	int type;
+	int type, i;
 
 	if ( !ent || !ent->client ) {
 		return;
 	}
 
-	type = ent->client->pers.landmineType + step;
-	type %= LANDMINE_TYPE_NUM;
-	if ( type < 0 ) {
-		type += LANDMINE_TYPE_NUM;
+	type = ent->client->pers.landmineType;
+	for ( i = 0; i < LANDMINE_TYPE_NUM; ++i ) {
+		type = (type + step) % LANDMINE_TYPE_NUM;
+		if ( type < 0 ) {
+			type += LANDMINE_TYPE_NUM;
+		}
+		if ( !G_WeaponOff( landmineTypeWeapons[type] ) ) {
+			break;
+		}
+		if ( !step ) {
+			step = 1;	// the requested type is off: move to the next one
+		}
 	}
 	ent->client->pers.landmineType = type;
 
@@ -3749,6 +3776,206 @@ void Cmd_MineType_f( gentity_t *ent ) {
 		return;
 	}
 	G_CycleLandmineType( ent, 0, qtrue );
+}
+
+/*
+==============
+Per-weapon on/off switches
+
+NewMod, 2026-12-06: g_weaponsOff (guns, WOF_*) and g_weaponsOff2 (grenades,
+explosives, tools, WOF2_*). A set bit takes that weapon out of the game:
+ - limbo/selection refuses it (G_IsWeaponDisabled) and spawn falls back to
+   the next allowed class weapon;
+ - G_StripWeaponsOff() removes it from every inventory each frame, so it
+   also covers /give, war modes, level-up grants and a live cvar change;
+ - map/dropped weapon items of that kind can't be picked up (shared
+   BG_CanItemBeGrabbed, predicted from CS_NOQUARTERINFO "WO"/"WO2");
+ - artillery, the kick and throwing knives are blocked where they fire;
+ - landmine and grenade types that are off are skipped.
+Molotovs (WOF2_MOLOTOV) are a grenade type and are off by default.
+==============
+*/
+qboolean G_WeaponOff( int weapon ) {
+	return BG_WeaponTypeIsOff( weapon, g_weaponsOff.integer, g_weaponsOff2.integer );
+}
+
+qboolean G_InventoryWeaponOff( int weapon ) {
+	return BG_InventoryWeaponIsOff( weapon, g_weaponsOff.integer, g_weaponsOff2.integer );
+}
+
+static qboolean G_OwnedWeaponUsesSlot( const gclient_t *client, int slot, qboolean clip ) {
+	int i;
+
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( !COM_BitCheck( client->ps.weapons, i ) ) {
+			continue;
+		}
+		if ( clip ? (WeaponTable[i].clipindex == slot) : (WeaponTable[i].ammoindex == slot) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/* Preferred replacement when the weapon in hand is switched off. */
+static const weapon_t weaponsOffFallback[] = {
+	WP_MP40, WP_THOMPSON, WP_STEN, WP_MP34, WP_STG44, WP_BAR, WP_SHOTGUN,
+	WP_KAR98, WP_CARBINE, WP_GARAND, WP_K43, WP_FG42, WP_JOHNSON,
+	WP_MOBILE_MG42, WP_MOBILE_BROWNING, WP_VENOM, WP_PANZERFAUST, WP_BAZOOKA,
+	WP_FLAMETHROWER, WP_MORTAR, WP_MORTAR2,
+	WP_AKIMBO_LUGER, WP_AKIMBO_COLT, WP_AKIMBO_SILENCEDLUGER, WP_AKIMBO_SILENCEDCOLT,
+	WP_LUGER, WP_COLT, WP_SILENCER, WP_SILENCED_COLT,
+	WP_KNIFE, WP_KNIFE_KABAR
+};
+
+weapon_t G_BestOwnedWeapon( const gclient_t *client ) {
+	int i;
+
+	for ( i = 0; i < (int)(sizeof(weaponsOffFallback) / sizeof(weaponsOffFallback[0])); ++i ) {
+		if ( COM_BitCheck( client->ps.weapons, weaponsOffFallback[i] ) ) {
+			return weaponsOffFallback[i];
+		}
+	}
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( i != WP_FOOTKICK && i != WP_ARTY && i != WP_DUMMY_MG42 && COM_BitCheck( client->ps.weapons, i ) ) {
+			return (weapon_t)i;
+		}
+	}
+	return WP_NONE;
+}
+
+/* Returns how many inventory weapons were removed. 'spawning': pick the
+ * replacement directly instead of asking the client to switch. */
+int G_StripWeaponsOff( gentity_t *ent, qboolean spawning ) {
+	gclient_t	*client;
+	int			i, removed = 0;
+
+	if ( !ent || !ent->client ) {
+		return 0;
+	}
+	client = ent->client;
+	if ( client->sess.sessionTeam == TEAM_SPECTATOR ) {
+		return 0;
+	}
+	if ( !g_weaponsOff.integer && !g_weaponsOff2.integer ) {
+		return 0;
+	}
+
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( COM_BitCheck( client->ps.weapons, i ) && G_InventoryWeaponOff( i ) ) {
+			COM_BitClear( client->ps.weapons, i );
+			++removed;
+#ifdef OMNIBOTS
+			Bot_Event_RemoveWeapon( client->ps.clientNum, Bot_WeaponGameToBot( i ) );
+#endif
+		}
+	}
+
+	if ( removed ) {
+		/* Empty only the ammo/clip slots no remaining weapon uses (pistols
+		 * and akimbos, rifles and their grenades share some). */
+		for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+			if ( i == WP_ARTY || i == WP_FOOTKICK || !G_InventoryWeaponOff( i ) ) {
+				continue;
+			}
+			if ( WeaponTable[i].clipindex == i && !G_OwnedWeaponUsesSlot( client, i, qtrue ) ) {
+				client->ps.ammoclip[i] = 0;
+			}
+			if ( WeaponTable[i].ammoindex == i && !G_OwnedWeaponUsesSlot( client, i, qfalse ) ) {
+				client->ps.ammo[i] = 0;
+			}
+		}
+	}
+
+	if ( (g_weaponsOff2.integer & WOF2_BINOCULARS) && (client->ps.stats[STAT_KEYS] & (1 << INV_BINOCS)) ) {
+		client->ps.stats[STAT_KEYS] &= ~(1 << INV_BINOCS);
+		client->ps.eFlags &= ~EF_ZOOMING;
+		++removed;
+	}
+
+	if ( removed && client->ps.weapon != WP_NONE && !COM_BitCheck( client->ps.weapons, client->ps.weapon ) ) {
+		if ( spawning ) {
+			client->ps.weapon = G_BestOwnedWeapon( client );
+			client->ps.weaponstate = WEAPON_READY;
+		}
+		else {
+			client->ps.weapon = WP_NONE;
+			G_AddEvent( ent, EV_WEAPONSWITCHED, 0 );	// client picks the next best weapon
+		}
+	}
+	return removed;
+}
+
+/*
+==============
+Grenade types
+
+NewMod, 2026-12-06: the Jaymod molotov uses the frag-grenade slot (the engine
+has no free inventory bit for it). With molotovs on (g_weaponsOff2 without
+WOF2_MOLOTOV), alt-fire with grenades selected or /nadetype switches between
+frag and molotov; both use the grenade ammo. If the team's frag grenade is
+switched off but molotovs are on, the slot throws only molotovs.
+==============
+*/
+weapon_t G_GrenadeTypeWeapon( const gentity_t *ent, weapon_t slot ) {
+	if ( G_WeaponOff( WP_MOLOTOV ) ) {
+		return slot;
+	}
+	if ( G_WeaponOff( slot ) ) {
+		return WP_MOLOTOV;
+	}
+	if ( ent && ent->client && ent->client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ) {
+		return WP_MOLOTOV;
+	}
+	return slot;
+}
+
+void G_SetGrenadeType( gentity_t *ent, int type, qboolean announce ) {
+	weapon_t	slot;
+	const char	*name;
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+	if ( type < 0 || type >= GRENADE_TYPE_NUM ) {
+		type = GRENADE_TYPE_FRAG;
+	}
+	ent->client->pers.grenadeType = type;
+
+	if ( !announce ) {
+		return;
+	}
+	slot = ent->client->sess.sessionTeam == TEAM_AXIS ? WP_GRENADE_LAUNCHER : WP_GRENADE_PINEAPPLE;
+	if ( G_WeaponOff( WP_MOLOTOV ) ) {
+		name = "Frag grenade (molotovs are switched off)";
+	}
+	else {
+		name = ( G_GrenadeTypeWeapon( ent, slot ) == WP_MOLOTOV ) ? "Molotov" : "Frag grenade";
+	}
+	trap_SendServerCommand( ent - g_entities, va( "cp \"Grenade type: ^3%s\" 1", name ) );
+}
+
+/* /nadetype [frag|molotov] - with no argument, switch to the other type */
+void Cmd_NadeType_f( gentity_t *ent ) {
+	char arg[MAX_TOKEN_CHARS];
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+	if ( trap_Argc() < 2 ) {
+		G_SetGrenadeType( ent, ent->client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ? GRENADE_TYPE_FRAG : GRENADE_TYPE_MOLOTOV, qtrue );
+		return;
+	}
+	trap_Argv( 1, arg, sizeof(arg) );
+	if ( !Q_stricmp( arg, "frag" ) || !Q_stricmp( arg, "grenade" ) || !Q_stricmp( arg, "0" ) ) {
+		G_SetGrenadeType( ent, GRENADE_TYPE_FRAG, qtrue );
+	}
+	else if ( !Q_stricmp( arg, "molotov" ) || !Q_stricmp( arg, "fire" ) || !Q_stricmp( arg, "1" ) ) {
+		G_SetGrenadeType( ent, GRENADE_TYPE_MOLOTOV, qtrue );
+	}
+	else {
+		trap_SendServerCommand( ent - g_entities, "print \"usage: nadetype [frag|molotov]\n\"" );
+	}
 }
 
 /*
@@ -4853,6 +5080,11 @@ void ThrowKnife( gentity_t *ent ) {
 	float		r = crandom()*(BG_Weapons[ent->s.weapon].spread/1000);
 	float 		u = crandom()*(BG_Weapons[ent->s.weapon].spread/1000);
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_THROWING_KNIVES */
+	if ( (g_weaponsOff2.integer & WOF2_THROWING_KNIVES) || G_WeaponOff( ent->s.weapon ) ) {
+		return;
+	}
+
 	CalcMuzzlePoints(ent, ent->s.weapon);
 
 	VectorScale(forward, 16, dir);
@@ -5350,6 +5582,11 @@ void Kick_Fire( gentity_t *ent ) {
 	vec3_t			forward, right, up, offset;
 	gentity_t		*tent;
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_FOOTKICK */
+	if ( G_WeaponOff( WP_FOOTKICK ) ) {
+		return;
+	}
+
 	// core: add a footkick "shot" to the weaponstats ...
 	// IRATA: do it here to count any usage
 	ent->client->sess.aWeaponStats[WS_FOOTKICK].atts++;
@@ -5605,7 +5842,9 @@ void FireWeapon( gentity_t *ent ) {
 
 		case WP_GRENADE_LAUNCHER:
 		case WP_GRENADE_PINEAPPLE:
-			pFiredShot = weapon_grenadelauncher_fire( ent, ent->s.weapon );
+			/* NewMod, 2026-12-06: the grenade slot throws a molotov when that
+			 * type is selected (or frags are off) and molotovs are on. */
+			pFiredShot = weapon_grenadelauncher_fire( ent, G_GrenadeTypeWeapon( ent, (weapon_t)ent->s.weapon ) );
 			break;
 
 		case WP_DYNAMITE:

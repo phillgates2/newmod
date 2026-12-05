@@ -287,6 +287,8 @@ vmCvar_t		g_truePing;
 // dvl
 vmCvar_t		g_slashKill;
 vmCvar_t		g_slashKillCombatTime;
+vmCvar_t		g_weaponsOff;		// NewMod, 2026-12-06: per-weapon off bits, guns (WOF_*)
+vmCvar_t		g_weaponsOff2;		// NewMod, 2026-12-06: per-weapon off bits, tools/explosives (WOF2_*)
 vmCvar_t		g_tripmines;		// NewMod, 2026-12-05: max armed laser tripmines per engineer (0 = off)
 
 // Michael
@@ -732,6 +734,8 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_filtercams,						"g_filtercams",							"0", 									CVAR_ARCHIVE,												0,		qfalse },
 	{ &g_slashKill,							"g_slashKill",							"0",									0 },
 	{ &g_slashKillCombatTime,				"g_slashKillCombatTime",				"5",									0 },	// NewMod: seconds a player stays in combat (g_slashKill 256)
+	{ &g_weaponsOff,						"g_weaponsOff",							"0",									0 },	// NewMod: set bits switch guns off (WOF_*)
+	{ &g_weaponsOff2,						"g_weaponsOff2",						WOF2_DEFAULT,							0 },	// NewMod: set bits switch tools/explosives off (WOF2_*); default = molotov off
 	{ &g_tripmines,							"g_tripmines",							"2",									0 },	// NewMod: laser tripmines per engineer, 0 disables them
 	{ &g_fastBackStab,						"g_fastBackStab",						"0",									0 },
 	{ &g_weaponItems,						"g_weaponItems",						"1",									0 },
@@ -1977,6 +1981,8 @@ qboolean G_IsNQinfoCvar(vmCvar_t *c) {
 				|| c == &g_realism
 				|| c == &g_adrenaline
 				|| c == &g_medics
+				|| c == &g_weaponsOff
+				|| c == &g_weaponsOff2
 				|| c == &team_maxSoldiers
 				|| c == &team_maxMedics
 				|| c == &team_maxEngineers
@@ -2000,6 +2006,9 @@ void G_UpdateNQinfo(void) {
 	Info_SetValueForKey(cs, "R", va("%i", g_realism.integer));
 	Info_SetValueForKey(cs, "A", va("%i", g_adrenaline.integer));
 	Info_SetValueForKey(cs, "M", va("%i", g_medics.integer));
+	/* NewMod, 2026-12-06: per-weapon on/off bits for pickup prediction and limbo */
+	Info_SetValueForKey(cs, "WO", va("%i", g_weaponsOff.integer));
+	Info_SetValueForKey(cs, "WO2", va("%i", g_weaponsOff2.integer));
 
 	// MAPVOTE
 	if (g_gametype.integer == GT_WOLF_MAPVOTE ) {
@@ -2163,6 +2172,8 @@ void G_CreateFirstStartFiles( void ) {
 		"//set g_slashKill 256          // nobody can /kill during combat (incl. trip mines)\n"
 		"//set g_slashKillCombatTime 5  // seconds a player stays in combat\n"
 		"//set g_tripmines 2            // laser tripmines per engineer (0 = no tripmines)\n"
+		"//set g_weaponsOff 0           // guns to switch off (bits, e.g. 32768+65536 = panzer+bazooka)\n"
+		"//set g_weaponsOff2 4096       // tools/explosives to switch off (4096 = molotov, the default)\n"
 		"\n"
 		"// --- Optional extras ---\n"
 		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"

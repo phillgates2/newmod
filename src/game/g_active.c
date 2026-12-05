@@ -2133,6 +2133,12 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	}
 
 
+	/* NewMod, 2026-12-06: g_weaponsOff/g_weaponsOff2 - take switched-off
+	 * weapons away whatever gave them (also applies a live cvar change). */
+	if ( client->ps.pm_type != PM_SPECTATOR && !(client->ps.pm_flags & PMF_LIMBO) ) {
+		G_StripWeaponsOff( ent, qfalse );
+	}
+
 	ClientThink_doPmove( ent, ucmd );
 
 	// swap and latch button actions
@@ -2149,6 +2155,14 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	if ( (client->latched_wbuttons & WBUTTON_ATTACK2) && client->ps.weapon == WP_LANDMINE &&
 		ent->health > 0 && !(client->ps.pm_flags & PMF_LIMBO) && client->ps.pm_type == PM_NORMAL ) {
 		G_CycleLandmineType( ent, 1, qtrue );
+	}
+	/* NewMod, 2026-12-06: ... and with grenades selected switches frag/molotov
+	 * (only while molotovs are on, so stock servers see no change). */
+	else if ( (client->latched_wbuttons & WBUTTON_ATTACK2) &&
+		(client->ps.weapon == WP_GRENADE_LAUNCHER || client->ps.weapon == WP_GRENADE_PINEAPPLE) &&
+		!G_WeaponOff( WP_MOLOTOV ) && !G_WeaponOff( client->ps.weapon ) &&
+		ent->health > 0 && !(client->ps.pm_flags & PMF_LIMBO) && client->ps.pm_type == PM_NORMAL ) {
+		G_SetGrenadeType( ent, client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ? GRENADE_TYPE_FRAG : GRENADE_TYPE_MOLOTOV, qtrue );
 	}
 
 	// Rafael - Activate

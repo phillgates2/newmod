@@ -2230,6 +2230,8 @@ typedef struct cgs_s
 	int					realism;
 	// g_medics
 	int					medics;
+	int					weaponsOff;		// NewMod, 2026-12-06: g_weaponsOff (WOF_*)
+	int					weaponsOff2;	// NewMod, 2026-12-06: g_weaponsOff2 (WOF2_*)
 	// g_adrenaline
 	int					adrenaline;
 
@@ -2913,6 +2915,7 @@ void CG_RumbleEfx ( float pitch, float yaw );
 
 void InitSmokeSprites( void );
 void CG_RenderSmokeGrenadeSmoke( centity_t *cent, const weaponInfo_t *weapon );
+void CG_RenderMolotovFire( centity_t *cent );	// NewMod, 2026-12-06
 void CG_AddSmokeSprites( void );
 
 //

@@ -835,7 +835,7 @@ typedef enum weapon_s
 	WP_SMOKETRAIL,			// 65 - Smoke on arty hit as well as it's explosion (effect only)
 	WP_LANDMINE_BBETTY,		// 66 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_BBETTY)
 	WP_LANDMINE_PGAS,		// 67 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_PGAS)
-	WP_MOLOTOV,				// 68 - parked: Jaymod molotov, not given to any class
+	WP_MOLOTOV,				// 68 - Jaymod molotov: thrown from the grenade slot (GRENADE_TYPE_MOLOTOV, g_weaponsOff2)
 	VERYBIGEXPLOSION,		// 69 - explosion effect for airplanes (effect only)
 	WP_MAPMORTAR,			// 70 - Jaymod map mortar (artillery shell, effect only)
 
@@ -884,6 +884,84 @@ typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
 #define WPF_TM_AIRSTRIKE_RESTORE_HALF	16
 #define WPF_LANDMINES_TIMEOUT			32 // IRATA; was g_landminetimeout before
 #define WPF_UNDERWATER_LANDMINES		64 // NewMod, 2026-12-05: landmines can be armed/defused on the ground under water
+
+/*
+ * NewMod, 2026-12-06: per-weapon on/off switches.
+ *
+ * A set bit takes that weapon out of the game. Two cvars because the game
+ * has more weapons than fit one 32-bit cvar, and bit 31 is unusable on a
+ * 32-bit server (the engine's atoi() saturates). Each bit is one real
+ * weapon: scoped, deployed (set), silenced and detonator modes follow their
+ * base weapon. The server sends both values in CS_NOQUARTERINFO ("WO",
+ * "WO2") so item-pickup prediction and the limbo menu agree.
+ *
+ * g_weaponsOff: guns.
+ */
+#define WOF_KNIFE				1			// Axis knife
+#define WOF_KABAR				2			// Allied KA-BAR knife
+#define WOF_LUGER				4			// Luger (+ silenced Luger)
+#define WOF_COLT				8			// Colt .45 (+ silenced Colt)
+#define WOF_AKIMBO_LUGERS		16			// akimbo Lugers (+ silenced)
+#define WOF_AKIMBO_COLTS		32			// akimbo Colts (+ silenced)
+#define WOF_MP40				64
+#define WOF_THOMPSON			128
+#define WOF_STEN				256
+#define WOF_MP34				512			// Solothurn S1-100 (NQ)
+#define WOF_STG44				1024		// StG44 (NQ)
+#define WOF_BAR					2048		// Browning Automatic Rifle (NQ, + bipod)
+#define WOF_VENOM				4096		// Venom (NQ)
+#define WOF_MOBILE_MG42			8192		// (+ deployed)
+#define WOF_BROWNING			16384		// Browning .30 (NQ, + deployed)
+#define WOF_PANZERFAUST			32768
+#define WOF_BAZOOKA				65536		// (NQ)
+#define WOF_FLAMETHROWER		131072
+#define WOF_MORTAR				262144		// Allied mortar (+ set)
+#define WOF_MORTAR2				524288		// Axis mortar (NQ, + set)
+#define WOF_KAR98				1048576		// Axis engineer K43/Kar98 (rifle grenade: WOF2_GPG40)
+#define WOF_CARBINE				2097152		// Allied engineer M1 Garand (rifle grenade: WOF2_M7)
+#define WOF_GARAND				4194304		// covert ops M1 Garand (+ scope)
+#define WOF_K43					8388608		// covert ops K43 (+ scope)
+#define WOF_FG42				16777216	// (+ scope)
+#define WOF_SHOTGUN				33554432	// Winchester M1897 (NQ shotgun = Jaymod M97)
+#define WOF_JOHNSON				67108864	// Johnson M1941 (NQ, + scope)
+#define WOF_ALL					134217727	// every WOF_ bit above
+
+/* g_weaponsOff2: grenades, explosives, tools and moves. */
+#define WOF2_GRENADE			1			// Axis stick grenade
+#define WOF2_PINEAPPLE			2			// Allied frag grenade
+#define WOF2_GPG40				4			// Axis rifle grenade
+#define WOF2_M7					8			// Allied rifle grenade
+#define WOF2_DYNAMITE			16
+#define WOF2_LANDMINE			32			// standard landmine type
+#define WOF2_BBETTY				64			// Bouncing Betty landmine type (Jaymod)
+#define WOF2_PGAS				128			// poison-gas landmine type (Jaymod)
+#define WOF2_SATCHEL			256			// (+ detonator)
+#define WOF2_TRIPMINE			512			// laser tripmine (Jaymod)
+#define WOF2_SMOKE_BOMB			1024		// covert ops smoke grenade
+#define WOF2_POISON_GAS			2048		// poison-gas grenade (Jaymod)
+#define WOF2_MOLOTOV			4096		// molotov grenade type (Jaymod); OFF by default
+#define WOF2_AIRSTRIKE			8192		// field ops airstrike marker
+#define WOF2_ARTILLERY			16384		// field ops binocular artillery call
+#define WOF2_BINOCULARS			32768
+#define WOF2_SYRINGE			65536		// medic revive syringe
+#define WOF2_ADRENALINE			131072		// adrenaline syringe
+#define WOF2_POISON_SYRINGE		262144		// poison syringe (NQ)
+#define WOF2_ADRENALINE_SHARE	524288		// adrenaline-share syringe (Jaymod)
+#define WOF2_MEDKIT				1048576		// health packs
+#define WOF2_AMMOPACK			2097152		// ammo packs
+#define WOF2_PLIERS				4194304
+#define WOF2_FOOTKICK			8388608		// kick (NQ)
+#define WOF2_THROWING_KNIVES	16777216	// knife alt-fire throw (NQ)
+#define WOF2_ALL				33554431	// every WOF2_ bit above
+#define WOF2_DEFAULT			"4096"		// g_weaponsOff2 default: molotov off
+
+/* Which bit (and which cvar: 1 or 2) switches this weapon ID. 0 = none. */
+int BG_WeaponOffBit( int weapon, int *which );
+/* Is this specific weapon/type off? (thrown/placed entity type, or a gun) */
+qboolean BG_WeaponTypeIsOff( int weapon, int off1, int off2 );
+/* Is this inventory slot off? A landmine slot is off only when all three
+ * mine types are; a frag-grenade slot stays while molotovs are on. */
+qboolean BG_InventoryWeaponIsOff( int weapon, int off1, int off2 );
 
 typedef struct {
 	int kills, teamkills, killedby;
@@ -2986,6 +3064,7 @@ float BG_GetFromTable( float* table, int *skillBits, int skillType );
 #define SETVIEWPOS_HASH		137480
 #define SHRUG_HASH			66902
 #define MINETYPE_HASH		107201	// NewMod, 2026-12-05: /minetype
+#define NADETYPE_HASH		105150	// NewMod, 2026-12-06: /nadetype
 #define MYCREDITS_HASH		120547
 #define BET_HASH			37818
 #define ACCEPT_HASH			75884

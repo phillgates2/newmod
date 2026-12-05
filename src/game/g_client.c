@@ -1213,14 +1213,30 @@ void G_AddClassWeapons(gclient_t *client) {
 	// add primary
 	if ( primary <= WP_NONE || primary >= MAX_WEAPONS || !BG_ClassHasWeapon(classInfo, primary ) || G_IsWeaponDisabled( &g_entities[client->ps.clientNum], primary, qtrue )) {
 		primary = classInfo->classWeapons[0];
+		/* NewMod, 2026-12-06: if that one is switched off (g_weaponsOff), use the
+		 * next class weapon that is on; none = spawn without a primary. */
+		if ( G_InventoryWeaponOff( primary ) ) {
+			int k;
+			weapon_t found = WP_NONE;
+			for ( k = 1; k < MAX_WEAPS_PER_CLASS && classInfo->classWeapons[k] != WP_NONE; ++k ) {
+				if ( IS_INVENTORY_WEAPON(classInfo->classWeapons[k]) && !G_InventoryWeaponOff( classInfo->classWeapons[k] ) ) {
+					found = classInfo->classWeapons[k];
+					break;
+				}
+			}
+			primary = found;
+		}
 	}
 
-	if ( pc != PC_MEDIC || !( g_medics.integer & MEDIC_PISTOLONLY )) {
+	if ( primary == WP_NONE ) {
+		/* every primary weapon of this class is switched off */
+	}
+	else if ( pc != PC_MEDIC || !( g_medics.integer & MEDIC_PISTOLONLY )) {
 		AddWeaponToPlayer( client, primary, GetWeaponTableData(primary)->defaultStartingAmmo*numClips, GetWeaponTableData(primary)->defaultStartingClip, qtrue );
 	}
 
 	// add alt weapon if available
-	if ( weapAlts[primary] != WP_NONE && !G_IsWeaponDisabled(&g_entities[client->ps.clientNum], (weapon_t)weapAlts[primary], qtrue) ){
+	if ( primary != WP_NONE && weapAlts[primary] != WP_NONE && !G_IsWeaponDisabled(&g_entities[client->ps.clientNum], (weapon_t)weapAlts[primary], qtrue) ){
 		AddWeaponToPlayer( client, (weapon_t)weapAlts[primary], GetWeaponTableData(weapAlts[primary])->defaultStartingAmmo*numClips, GetWeaponTableData(weapAlts[primary])->defaultStartingClip, qfalse );
 	}
 
@@ -3156,6 +3172,7 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean teamChange, qboolea
 	}
 
 	SetWolfSpawnWeapons( client );
+	G_StripWeaponsOff( ent, qtrue );	// NewMod, 2026-12-06: g_weaponsOff/g_weaponsOff2
 
 	AddMedicTeamBonus( client );
 

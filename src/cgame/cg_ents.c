@@ -934,6 +934,9 @@ static void CG_Missile( centity_t *cent ) {
 		// Arnout: the smoke effect
 		CG_RenderSmokeGrenadeSmoke( cent, weapon );
 	}
+	else if( s1->weapon == WP_MOLOTOV ) {
+		CG_RenderMolotovFire( cent );	// NewMod, 2026-12-06
+	}
 	else if( s1->weapon == WP_SATCHEL && s1->clientNum == cg.snap->ps.clientNum ) {
 		// rain - use snap client number so that the detonator works
 		// right when spectating (#218)

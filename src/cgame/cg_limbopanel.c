@@ -2984,6 +2984,11 @@ qboolean CG_LimboPanel_RealWeaponIsDisabled( weapon_t weap ) {
 		return qtrue;
 	}
 
+	/* NewMod, 2026-12-06: switched off with g_weaponsOff/g_weaponsOff2 */
+	if ( IS_INVENTORY_WEAPON(weap) && BG_InventoryWeaponIsOff( weap, cgs.weaponsOff, cgs.weaponsOff2 ) ) {
+		return qtrue;
+	}
+
 	// if the weapon is not restricted, then we're done..
 	if ( !weapon_restrictions[weap].restricted ) {
 		return qfalse;

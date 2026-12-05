@@ -23,8 +23,9 @@ Main features:
   poison-gas grenade, the adrenaline-share syringe, and Bouncing Betty and
   poison-gas landmine types (alt-fire with landmines or `/minetype`), which
   `g_weapons` bit 64 lets engineers arm on the ground under water. The M97
-  is merged into the shotgun; molotov and map mortar exist only as parked
-  entity IDs above the 64 inventory slots.
+  is merged into the shotgun; the molotov is a mode of the grenade slot (off
+  by default); the map mortar is an entity-only ID. Every weapon can be
+  switched off with `g_weaponsOff`/`g_weaponsOff2`.
 * **Admin system**: the shrubbot command set (101 commands, listed in Part
   III), level/flag permissions, seven fine-grained deny flags, and Jaymod-style
   user and level management.
@@ -181,6 +182,14 @@ restrict anything.
   engineer's kit. The laser is visible to everyone and only enemies set it
   off. Players switch landmine type (standard, Bouncing Betty, poison gas)
   with alt-fire while holding landmines, or with `/minetype`.
+* **Switching weapons off.** `g_weaponsOff` (guns) and `g_weaponsOff2`
+  (grenades, explosives, tools) have one bit per weapon, covering every ET,
+  No Quarter and Jaymod weapon. Add the numbers of the weapons you want gone,
+  e.g. `set g_weaponsOff 98304` for no Panzerfaust and no Bazooka. It works
+  live. The Jaymod molotov is off by default (`g_weaponsOff2 4096`); set
+  `g_weaponsOff2 0` to give every grenade slot a molotov mode (alt-fire or
+  `/nadetype`). Switching off pliers, dynamite or the revive syringe can make
+  objectives or revives impossible.
 
 ## 6. Running several servers on one machine
 

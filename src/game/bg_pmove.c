@@ -27,6 +27,7 @@
 #define PM_FIXEDPHYSICS			cgs.fixedphysics
 #define PM_FIXEDPHYSICSFPS		cgs.fixedphysicsfps
 #define PM_ADRENALINE			cgs.adrenaline
+#define PM_WEAPONSOFF2			cgs.weaponsOff2		// NewMod, 2026-12-06
 // #define PM_SV_FPS			// IRATA: TODO/FIXME
 
 #elif GAMEDLL
@@ -45,6 +46,8 @@ extern  vmCvar_t				sv_fps;
 #define PM_INSANITY				jp_insanity.integer
 #define PM_REALISM				g_realism.integer
 #define PM_ADRENALINE			g_adrenaline.integer
+extern	vmCvar_t				g_weaponsOff2;
+#define PM_WEAPONSOFF2			g_weaponsOff2.integer	// NewMod, 2026-12-06
 #define PM_SV_FPS				sv_fps.integer
 #endif
 
@@ -3558,6 +3561,9 @@ qboolean PM_AltFire ( void )
 {
 	if ( pm->cmd.wbuttons & WBUTTON_ATTACK2 ) {
 		if ( pm->ps->weapon == WP_KNIFE ||  pm->ps->weapon == WP_KNIFE_KABAR ) {
+			/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_THROWING_KNIVES */
+			if ( PM_WEAPONSOFF2 & WOF2_THROWING_KNIVES )
+				return qfalse;
 			if ( pm->skillBits[SK_LIGHT_WEAPONS] & (1<<8) )
 				return qtrue;
 		}
@@ -5079,6 +5085,10 @@ static void PM_Foot( void ) {
 
 	// don't allow attack until all buttons are up
 	if ( pm->ps->pm_flags & PMF_RESPAWNED )
+		return;
+
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_FOOTKICK */
+	if ( PM_WEAPONSOFF2 & WOF2_FOOTKICK )
 		return;
 
 	// ignore if spectator

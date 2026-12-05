@@ -112,6 +112,9 @@ media notice at `licenses/NoQuarter-media-readme.txt`.
   every 500ms via `G_MolotovExplode`. Models, sounds, and `.weap`
   definition imported from Jaymod; explosion handler ported to a
   C-compatible implementation following the poison-gas timeline pattern.
+  Since 2026-12-06 it is a type of the frag-grenade slot (entity-only ID,
+  no inventory bit), enabled by clearing g_weaponsOff2 4096; the burning
+  fire is drawn with flamethrower flame chunks (`CG_RenderMolotovFire`).
 - **`WP_ADRENALINE_SHARE`** (weapon ID 63): uses the Jaymod
   `adrenaline_share.weap` definition, reusing the syringe first-person
   model and adding the adrenaline-share shader fluid.

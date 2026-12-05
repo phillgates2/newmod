@@ -1879,6 +1879,14 @@ int G_WeaponCount( gentity_t* ent, weapon_t weap ) {
 qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet ) {
 	int wcount;
 
+	/* NewMod, 2026-12-06: switched off with g_weaponsOff/g_weaponsOff2 */
+	if ( IS_INVENTORY_WEAPON(weapon) && G_InventoryWeaponOff( weapon ) ) {
+		if ( !quiet && ent && ent->client && !(ent->client->ps.pm_flags & PMF_LIMBO) ) {
+			CP(va("cp \"^1* ^3%s is switched off on this server. ^1*^7\" 1", BG_Weapons[weapon].name));
+		}
+		return qtrue;
+	}
+
 	// core: no restrictions during war mode.. // IRATA: does the client knows this ?
 	if ( nq_War.integer & WARMODE_ENABLE ) {
 		return qfalse;
@@ -5525,6 +5533,10 @@ void ClientCommand( int clientNum ) {
 
 		case MINETYPE_HASH:	// NewMod, 2026-12-05
 			Cmd_MineType_f(ent);
+			return;
+
+		case NADETYPE_HASH:	// NewMod, 2026-12-06
+			Cmd_NadeType_f(ent);
 			return;
 
 		default:

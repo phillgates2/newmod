@@ -33,8 +33,9 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   match the `.weap` file references. The engineer laser tripmine,
   poison-gas grenade, adrenaline-share syringe, and the Bouncing Betty and
   poison-gas landmine types are Jaymod-sourced additions. ET:Legacy
-  networks exactly 64 weapon slots, so the M97 is merged into the shotgun
-  and molotov/map mortar are parked entity-only IDs (64-70); see
+  networks exactly 64 weapon slots, so the M97 is merged into the shotgun,
+  the molotov is a type of the frag-grenade slot (off by default), and the
+  map mortar is an entity-only ID; see
   [pak/MEDIA-PROVENANCE.md](pak/MEDIA-PROVENANCE.md) for asset provenance.
 * `!spree` and `!tspree` use NQ's current streaks; `!spreerecord` is only a
   map-local NQ-derived high watermark, not Oz's persistent map and overall
@@ -323,7 +324,33 @@ are combined with the server's existing settings; these numbers intentionally
   needed there, and pliers work under water for landmines only (bit 4 still
   controls everything else).
 * The mod uses ET:Legacy's 64-weapon limit again. The M97 is merged into the
-  shotgun (it was the same gun) and molotovs stay disabled.
+  shotgun (it was the same gun).
+
+## Switching weapons on and off
+
+Two bit-field cvars switch every weapon from ET, No Quarter and Jaymod on or
+off. A set bit takes that weapon out of the game: it is greyed out in the
+limbo menu, never given at spawn or by `/give`, can't be picked up, and is
+taken away from anyone holding it when the cvar changes mid-game.
+
+* `g_weaponsOff` (default `0`): guns, one bit each: knives, pistols,
+  akimbos, SMGs, StG44, BAR, Venom, MG42, Browning, Panzerfaust, Bazooka,
+  flamethrower, both mortars, engineer and covert rifles, FG42, shotgun
+  (= Jaymod M97) and Johnson. Scoped, deployed and silenced modes follow
+  their base weapon.
+* `g_weaponsOff2` (default `4096`): grenades, rifle grenades, dynamite, the
+  three landmine types, satchel, tripmine, smoke and poison-gas grenades,
+  **molotov**, airstrike, artillery, binoculars, all syringes, health and
+  ammo packs, pliers, the kick and throwing knives.
+* **Molotov** (Jaymod) is off by default (that is the 4096). Set
+  `g_weaponsOff2 0` to turn it on: then alt-fire with grenades selected (or
+  `/nadetype frag|molotov`) switches the grenade slot between frag and
+  molotov. Both use the grenade ammo. The molotov burns for 8 seconds.
+* Example: `set g_weaponsOff 98304` switches off the Panzerfaust (32768)
+  and Bazooka (65536). If every primary weapon of a class is off, that class
+  spawns with its pistol.
+
+All values are in [docs/server-flags.md](docs/server-flags.md).
 
 [docs/server-flags.md](docs/server-flags.md) lists every bit-flag setting
 (g_medics, g_adrenaline, g_slashKill, g_friendlyFire, g_weapons, jp_insanity,
