@@ -177,10 +177,13 @@ class SecurityTests(unittest.TestCase):
             os.environ["OZ_SECURITY_PROFILE"] = "../escape"
             self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             del os.environ["OZ_SECURITY_PROFILE"]
-            self.moddir.chmod(0o777)
-            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 0)
             self.moddir.chmod(0o775)                                       # group-writable is fine
             self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 1)
+            self.assertEqual(self.moddir.stat().st_mode & 0o777, 0o775)    # and left alone
+            self.moddir.chmod(0o1777)                                      # sticky (like /tmp) is accepted as is
+            self.assertEqual(lib.OZ_PrivateKey(b"fixture", key, 1), 1)
+            self.assertEqual(self.moddir.stat().st_mode & 0o7777, 0o1777)
+            self.moddir.chmod(0o755)
 
     def test_private_storage_failures_explain_why(self):
         # Overzealous, Arena.ai, 2026-12-04: every refusal names the path and
@@ -190,12 +193,24 @@ class SecurityTests(unittest.TestCase):
         out = ctypes.create_string_buffer(2304)
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home):
             os.environ.pop("OZ_SECURITY_PROFILE", None)
+            # Overzealous, Arena.ai, 2026-12-05: a world-writable mod folder
+            # owned by the server user is tightened (777 -> 775), not refused,
+            # and the startup notice says what changed.
+            note = ctypes.create_string_buffer(1024)
+            lib.OZ_TakePrivateNotice(note, len(note))                      # drain older notices
             self.moddir.chmod(0o777)
-            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 0)
-            self.assertIn("mode 777", self.why())
-            self.assertIn("chmod o-w", self.why())
-            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 0)
-            self.assertIn("mode 777", self.why())
+            self.assertEqual(lib.OZ_PrivateDataFile(b"players", out, len(out), 0), 1)
+            self.assertEqual(self.moddir.stat().st_mode & 0o777, 0o775)
+            self.assertEqual(lib.OZ_TakePrivateNotice(note, len(note)), 1)
+            self.assertIn(b"was writable by everyone (mode 777)", note.value)
+            self.assertIn(b"(now 775)", note.value)
+            self.assertEqual(lib.OZ_TakePrivateNotice(note, len(note)), 0)  # reported once
+            (self.moddir / "players.sqlite3").unlink()
+            self.moddir.chmod(0o757)
+            self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
+            self.assertEqual(self.moddir.stat().st_mode & 0o777, 0o755)
+            path = self.moddir / "server-scope.key"
+            path.unlink()
             self.moddir.chmod(0o755)
             self.assertEqual(lib.OZ_PrivateKey(b"server-scope", key, 1), 1)
             path = self.moddir / "server-scope.key"

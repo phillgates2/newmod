@@ -135,7 +135,9 @@ calls, never `trap_FS`, and is never in a PK3 or offered for download
 
 * Unix: file mode 0600, owned by the server user, a single link and not a
   symlink. The mod folder must be owned by the server user and must not be
-  writable by everyone (group-writable is fine).
+  writable by everyone (group-writable is fine). If it is (for example after
+  `chmod -R 777`), the server removes only that bit itself (777 becomes 775)
+  and logs it; a folder owned by another user is still refused.
 * Windows: reparse points/hardlinks are rejected. The operator must restrict
   account and folder ACLs, as for the key store.
 * Builds before 2026-12-06 used `$HOME/.overzealous-private[-PROFILE]/`

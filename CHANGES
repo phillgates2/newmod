@@ -9,6 +9,16 @@
 NewMod change log
 =================
 
+2026-12-08 (world-writable mod folder) — Arena.ai Agent Mode
+-----------------------------------------------------------
+* A mod folder that is writable by everyone (mode 777, e.g. after
+  chmod -R 777) no longer stops the player database and admin logins. When
+  the folder belongs to the server user, the server removes only the
+  "everyone may write" bit (777 -> 775) on the opened folder (no symlinks
+  followed) and logs "the mod folder ... was writable by everyone (mode 777);
+  removed that permission (now 775) ...". Folders owned by another user are
+  still refused; key and database files must still be mode 600.
+
 2026-12-07 (one player database) — Arena.ai Agent Mode
 ------------------------------------------------------
 Everything the server keeps about a player is in players.sqlite3

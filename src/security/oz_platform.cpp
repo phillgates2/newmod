@@ -110,6 +110,12 @@ static int old_root_path(char *out,size_t size) {
   return n>0&&(size_t)n<size;
 }
 static char notice[1024];
+/* Notices accumulate until the startup report takes them. */
+static void add_notice(const char *text) {
+  size_t used=strlen(notice);
+  if(used+3>=sizeof(notice))return;
+  snprintf(notice+used,sizeof(notice)-used,"%s%s",used?"; ":"",text);
+}
 int OZ_TakePrivateNotice(char *out,size_t size) {
   if(!notice[0]||!size)return 0;
   snprintf(out,size,"%s",notice);notice[0]=0;return 1;
@@ -192,11 +198,13 @@ static void migrate_old_files(const char *dir) {
   rmdir(old);
 #endif
   if(!moved&&!kept&&!failed)return;
-  int n=snprintf(notice,sizeof(notice),"moved %d private file(s) from %s into the mod folder %s",moved,old,dir);
-  if(kept&&n>0&&(size_t)n<sizeof(notice))
-    n+=snprintf(notice+n,sizeof(notice)-n,"; %d left in %s because the mod folder already has a file with that name (compare them and delete the old one)",kept,old);
-  if(failed&&n>0&&(size_t)n<sizeof(notice))
-    snprintf(notice+n,sizeof(notice)-n,"; %d could not be moved (wrong owner, link or permissions) - move them by hand",failed);
+  char text[1024];
+  int n=snprintf(text,sizeof(text),"moved %d private file(s) from %s into the mod folder %s",moved,old,dir);
+  if(kept&&n>0&&(size_t)n<sizeof(text))
+    n+=snprintf(text+n,sizeof(text)-n,"; %d left in %s because the mod folder already has a file with that name (compare them and delete the old one)",kept,old);
+  if(failed&&n>0&&(size_t)n<sizeof(text))
+    snprintf(text+n,sizeof(text)-n,"; %d could not be moved (wrong owner, link or permissions) - move them by hand",failed);
+  add_notice(text);
 }
 static int directory(char *out,size_t size,int create) {
   (void)create;
@@ -210,8 +218,25 @@ static int directory(char *out,size_t size,int create) {
   if(stat(out,&st)!=0)return fail("stat %s: %s",out,strerror(errno));
   if(!S_ISDIR(st.st_mode))return fail("%s exists but is not a directory",out);
   if(st.st_uid!=geteuid())return fail("mod folder %s is owned by uid %ld but the server runs as uid %ld (chown it)",out,(long)st.st_uid,(long)geteuid());
-  if((st.st_mode&002)&&!(st.st_mode&S_ISVTX))
-    return fail("mod folder %s has mode %03o; it must not be writable by everyone (chmod o-w)",out,(unsigned)(st.st_mode&0777));
+  if((st.st_mode&002)&&!(st.st_mode&S_ISVTX)){
+    /* Overzealous, Arena.ai, 2026-12-05: a world-writable mod folder (often
+     * left by "chmod -R 777") would let any local account delete or swap the
+     * player database. The folder is ours, so remove only the "everyone may
+     * write" bit (777 -> 775) instead of refusing to start, and say so. The
+     * change is made on the opened directory itself (no symlink following). */
+    int d=open(out,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+    struct stat ds;
+    int fixed=d>=0&&fstat(d,&ds)==0&&S_ISDIR(ds.st_mode)&&ds.st_uid==geteuid()&&ds.st_dev==st.st_dev&&ds.st_ino==st.st_ino&&
+              fchmod(d,(ds.st_mode&07777)&~(mode_t)S_IWOTH)==0;
+    int why=errno;
+    if(d>=0)close(d);
+    if(!fixed)return fail("mod folder %s has mode %03o; it must not be writable by everyone, and removing that failed (%s) - run chmod o-w on it",
+                          out,(unsigned)(st.st_mode&0777),strerror(why));
+    char text[2304];
+    snprintf(text,sizeof(text),"the mod folder %s was writable by everyone (mode %03o); removed that permission (now %03o) so other accounts cannot delete or replace the player database",
+             out,(unsigned)(st.st_mode&0777),(unsigned)(st.st_mode&0777&~S_IWOTH));
+    add_notice(text);
+  }
 #endif
   migrate_old_files(out);
   return 1;
