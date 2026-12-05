@@ -102,6 +102,7 @@ Weapon tweaks. Default **0**; server.
 | 8 | `WPF_TM_AIRSTRIKE_RESTORE_FULL` | A failed or blocked air strike gives back the full charge. |
 | 16 | `WPF_TM_AIRSTRIKE_RESTORE_HALF` | A failed or blocked air strike gives back half the charge. |
 | 32 | `WPF_LANDMINES_TIMEOUT` | Landmines are kept (and time out) when the owner disconnects or changes team. |
+| 64 | `WPF_UNDERWATER_LANDMINES` | Landmines that sink to the ground under water can be armed and defused (the floor does not need surfaceparm landmine). |
 
 ### g_weaponItems
 

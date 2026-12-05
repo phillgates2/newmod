@@ -883,6 +883,7 @@ typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
 #define WPF_TM_AIRSTRIKE_RESTORE_FULL	8
 #define WPF_TM_AIRSTRIKE_RESTORE_HALF	16
 #define WPF_LANDMINES_TIMEOUT			32 // IRATA; was g_landminetimeout before
+#define WPF_UNDERWATER_LANDMINES		64 // NewMod, 2026-12-05: landmines can be armed/defused on the ground under water
 
 typedef struct {
 	int kills, teamkills, killedby;

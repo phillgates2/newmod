@@ -1307,6 +1307,33 @@ static void test_tripmines(void) {
     tripmine_fixture = 0;
 }
 
+/* g_weapons 64 (WPF_UNDERWATER_LANDMINES): sunken mines on solid floor count as mine ground. */
+static void test_underwater_landmines(void) {
+    qboolean (*ok)(const gentity_t *, const trace_t *) = sym("G_LandmineUnderwaterGroundOK");
+    gentity_t mine; trace_t ground; int saved = weapons->integer;
+
+    setup_server();
+    memset(&mine, 0, sizeof(mine)); memset(&ground, 0, sizeof(ground));
+    mine.s.weapon = WP_LANDMINE; mine.s.eType = ET_MISSILE;
+    ground.fraction = 0.5f; ground.entityNum = ENTITYNUM_WORLD; ground.plane.normal[2] = 1.f;
+    point_contents = CONTENTS_WATER;
+
+    weapons->integer = 0;  CHECK(!ok(&mine, &ground));                /* off by default */
+    weapons->integer = WPF_UNDERWATER_PLIERS; CHECK(!ok(&mine, &ground));
+    weapons->integer = WPF_UNDERWATER_LANDMINES; CHECK(ok(&mine, &ground));
+    mine.s.weapon = WP_LANDMINE_BBETTY; CHECK(ok(&mine, &ground));
+    mine.s.weapon = WP_LANDMINE_PGAS; CHECK(ok(&mine, &ground));
+    point_contents = 0; CHECK(!ok(&mine, &ground));                  /* dry: surfaceparm rule */
+    point_contents = CONTENTS_WATER;
+    ground.fraction = 1.f; CHECK(!ok(&mine, &ground));               /* still sinking / mid-water */
+    ground.fraction = 0.5f; ground.plane.normal[2] = 0.3f; CHECK(!ok(&mine, &ground)); /* wall */
+    ground.plane.normal[2] = 1.f; ground.entityNum = 5; CHECK(!ok(&mine, &ground));     /* not world */
+    ground.entityNum = ENTITYNUM_WORLD; ground.surfaceFlags = SURF_SKY; CHECK(!ok(&mine, &ground));
+    ground.surfaceFlags = 0; ground.startsolid = qtrue; CHECK(!ok(&mine, &ground));
+    ground.startsolid = qfalse; CHECK(ok(&mine, &ground)); CHECK(!ok(NULL, &ground));
+    point_contents = 0; weapons->integer = saved;
+}
+
 static void test_spectator_lifecycle(void) {
     void (*spectator_frame)(gentity_t *) = sym("SpectatorClientEndFrame");
     void (*stop_following)(gentity_t *) = sym("StopFollowing");
@@ -1540,7 +1567,7 @@ int main(int argc, char **argv) {
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
     test_server_fire(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
-    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines();
+    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
 #else

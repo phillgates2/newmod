@@ -91,6 +91,7 @@ SERVER = [
         ("WPF_TM_AIRSTRIKE_RESTORE_FULL", "A failed or blocked air strike gives back the full charge."),
         ("WPF_TM_AIRSTRIKE_RESTORE_HALF", "A failed or blocked air strike gives back half the charge."),
         ("WPF_LANDMINES_TIMEOUT", "Landmines are kept (and time out) when the owner disconnects or changes team."),
+        ("WPF_UNDERWATER_LANDMINES", "Landmines that sink to the ground under water can be armed and defused (the floor does not need surfaceparm landmine)."),
     ]),
     ("g_weaponItems", "1", "server", "Dropped weapons.", "WIF_", [
         ("WIF_DROPMAIN", "Drop the main gun on death."),

@@ -316,6 +316,12 @@ are combined with the server's existing settings; these numbers intentionally
   Standard -> Bouncing Betty -> Poison gas. `/minetype standard|betty|gas`
   picks one directly. The selected type is what the next landmine you plant
   becomes.
+* **Underwater landmines:** `g_weapons` bit 64 (`WPF_UNDERWATER_LANDMINES`,
+  off by default) lets engineers arm and defuse landmines of every type that
+  have sunk to the floor under water. The mine must rest on solid world
+  ground; a mine still sinking cannot be armed. `surfaceparm landmine` is not
+  needed there, and pliers work under water for landmines only (bit 4 still
+  controls everything else).
 * The mod uses ET:Legacy's 64-weapon limit again. The M97 is merged into the
   shotgun (it was the same gun) and molotovs stay disabled.
 

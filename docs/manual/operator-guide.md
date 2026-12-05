@@ -21,7 +21,8 @@ Main features:
 * **Weapons**: the NQ weapon set in ET:Legacy's 64 networked weapon slots,
   plus Jaymod-sourced additions: the engineer laser tripmine, the covert ops
   poison-gas grenade, the adrenaline-share syringe, and Bouncing Betty and
-  poison-gas landmine types (alt-fire with landmines or `/minetype`). The M97
+  poison-gas landmine types (alt-fire with landmines or `/minetype`), which
+  `g_weapons` bit 64 lets engineers arm on the ground under water. The M97
   is merged into the shotgun; molotov and map mortar exist only as parked
   entity IDs above the 64 inventory slots.
 * **Admin system**: the shrubbot command set (101 commands, listed in Part

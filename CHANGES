@@ -41,6 +41,14 @@ Engineer laser tripmines, landmine types, 64-weapon network limit
   entity-only and can never be put in a player's inventory. HUD skill
   levels use named slots (PS_HUDSKILL_*).
 * The weapon-restriction list no longer offers M97 or the Betty/gas mines.
+* New g_weapons bit 64 (WPF_UNDERWATER_LANDMINES, off by default): landmines
+  of every type that have sunk to the bottom of water can be armed and
+  defused. The 16-unit ground trace must hit solid world floor (normal z >=
+  0.7, not sky/no-impact) with water at the mine, so a mine still sinking or
+  resting on an entity cannot be armed; that floor does not need "surfaceparm
+  landmine". Pliers then reach landmines under water even without bit 4
+  (WPF_UNDERWATER_PLIERS), which still governs everything else.
+  G_LandmineUnderwaterGroundOK() is covered by tests/weapon_integration.c.
 
 2026-12-05 (later) — Arena.ai Agent Mode
 ----------------------------------------

@@ -1053,6 +1053,40 @@ refund:
 	if (consumed && *clip >= 0 && *clip < INT_MAX) ++*clip;
 }
 
+
+/*
+==============
+G_LandmineUnderwaterGroundOK
+
+NewMod, 2026-12-05: g_weapons WPF_UNDERWATER_LANDMINES (64). A landmine
+that has sunk to the bottom of water may be armed if it rests on solid
+world ground (a floor, not a wall, sky or no-impact surface), even when the
+mapper did not give that surface "surfaceparm landmine". 'ground' is the
+16-unit downward trace from the mine. Without the flag nothing changes.
+==============
+*/
+qboolean G_LandmineUnderwaterGroundOK( const gentity_t *mine, const trace_t *ground ) {
+	vec3_t point;
+
+	if ( !(g_weapons.integer & WPF_UNDERWATER_LANDMINES) || !mine || !ground ) {
+		return qfalse;
+	}
+	if ( ground->fraction >= 1.0f || ground->startsolid || ground->allsolid ||
+		ground->entityNum != ENTITYNUM_WORLD ) {
+		return qfalse;
+	}
+	if ( ground->surfaceFlags & (SURF_SKY | SURF_NOIMPACT) ) {
+		return qfalse;
+	}
+	if ( ground->plane.normal[2] < 0.7f ) {		// must be lying on a floor
+		return qfalse;
+	}
+
+	VectorCopy( mine->s.pos.trBase, point );
+	point[2] += 4.f;
+	return (trap_PointContents( point, -1 ) & CONTENTS_WATER) ? qtrue : qfalse;
+}
+
 /* Oz's adrenother uses the revival syringe and a full medic charge, rather
  * than Jaymod's alternate weapon. NewMod retains its own NQ cooldown and
  * target safety checks. This command is opt-in via a distinct g_medics bit. */
@@ -2053,13 +2087,20 @@ void Weapon_Engineer( gentity_t *ent ) {
 			return;
 		}
 
+		traceEnt = &g_entities[ tr.entityNum ];
+
 		// core: don't allow underwater plier if it is not enabled..
+		// NewMod, 2026-12-05: WPF_UNDERWATER_LANDMINES lets pliers reach a
+		// landmine (any type) under water without enabling all underwater pliers.
 		if ( !(g_weapons.integer & WPF_UNDERWATER_PLIERS) ) {
 			int contents = trap_PointContents( end, -1 );
-			if ( contents & CONTENTS_WATER ) return;
+			if ( contents & CONTENTS_WATER ) {
+				if ( !(g_weapons.integer & WPF_UNDERWATER_LANDMINES) ||
+					traceEnt->s.eType != ET_MISSILE || !IS_LANDMINE_ENTITY_WEAPON(traceEnt->s.weapon) ) {
+					return;
+				}
+			}
 		}
-
-		traceEnt = &g_entities[ tr.entityNum ];
 
 		if ( traceEnt->methodOfDeath == MOD_LANDMINE || traceEnt->methodOfDeath == MOD_POISON_GAS ) {
 			trace_t	tr2;
@@ -2078,7 +2119,10 @@ void Weapon_Engineer( gentity_t *ent ) {
 			trap_EngineerTrace( &tr2, traceEnt->s.pos.trBase, NULL, NULL, base, traceEnt->s.number, MASK_SHOT );
 
 			// ydnar: added "surfaceparm landmine" (SURF_LANDMINE) support
-			if( !(tr2.surfaceFlags & SURF_LANDMINE) || (tr2.entityNum != ENTITYNUM_WORLD && (!g_entities[tr2.entityNum].inuse || g_entities[tr2.entityNum].s.eType != ET_CONSTRUCTIBLE))) {
+			// NewMod, 2026-12-05: with WPF_UNDERWATER_LANDMINES, solid ground
+			// under water counts as landmine ground even without the surfaceparm.
+			if( (!(tr2.surfaceFlags & SURF_LANDMINE) && !G_LandmineUnderwaterGroundOK( traceEnt, &tr2 )) ||
+				(tr2.entityNum != ENTITYNUM_WORLD && (!g_entities[tr2.entityNum].inuse || g_entities[tr2.entityNum].s.eType != ET_CONSTRUCTIBLE))) {
 				trap_SendServerCommand(ent-g_entities, "cp \"Landmine cannot be armed here...\" 1");
 
 				G_FreeEntity( traceEnt );

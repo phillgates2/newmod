@@ -1749,6 +1749,7 @@ gentity_t *weapon_grenadelauncher_fire (gentity_t *ent, int grenadeWPID);
 void G_FadeLandmines(gentity_t* ent);		// core: same as G_FadeItems( ent, MOD_LANDMINE), but faster..
 /* NewMod, 2026-12-05: engineer laser tripmine (g_weapon.c) */
 qboolean G_PlaceTripmine( gentity_t *ent );
+qboolean G_LandmineUnderwaterGroundOK( const gentity_t *mine, const trace_t *ground );	// NewMod, 2026-12-05
 /* NewMod, 2026-12-05: landmine types (standard / Bouncing Betty / poison gas) */
 typedef enum {
 	LANDMINE_TYPE_STANDARD,
