@@ -99,19 +99,11 @@ STATE ALERT
 
 STATE COMBAT
 {
-	anim_mt_revive				//Meyer - for Battlefield Resuscitation skill (CPR like)
+	resuscitation				//Meyer - for Battlefield Resuscitation skill (CPR like)
 	{
 		default
 		{
 			both plant_landmine
-		}
-	}
-
-	defending	// jaquboss - level 9 BS - can defend while wounded
-	{
-		default
-		{
-			both wounded_defend_loop
 		}
 	}
 
@@ -1653,11 +1645,6 @@ reload_sg_end
 */
 fireweapon
 {
-// jaquboss - defending while wounded
-	movetype defending
-	{
-		both wounded_defend_fire
-	}
 // ADRENALINE SYRINGE
 	weapons Adrenaline Syringe, movetype walk AND turnleft AND turnright AND idlecr AND idle AND crouching AND run AND swim AND backstep AND swimbk
 	{
@@ -3263,10 +3250,6 @@ DEATH
 	{
 		both death_flame_1
 	}
-	enemy_weapon firebolt 	
-	{ 		
-		both death_flame_1
-	}
 	default
 	{
 		both death_machinegun_1
@@ -3316,98 +3299,6 @@ salute
 	}
 }
 
-pain_head
-{
-	movetype crouching
-	{
-		both pain_cr_head
-	}
-	default
-	{
-		both pain_head
-	}
-}
-
-pain_chest
-{
-	default
-	{
-		both pain_chest	
-	}
-}
-
-pain_gut
-{
-	default
-	{
-		both pain_gut
-	}
-}
-
-pain_groin
-{
-	default
-	{
-		both pain_groin
-	}
-}
-
-pain_shoulder_right
-{
-	movetype crouching
-	{
-		both pain_cr_shoulderR
-	}
-	default
-	{
-		both pain_shoulderR
-	}
-}
-
-pain_shoulder_left
-{
-	movetype crouching
-	{
-		both pain_cr_shoulderL
-	}
-	default
-	{
-		both pain_shoulderL
-	}
-}
-
-pain_knee_right
-{
-	default
-	{
-		both pain_kneeR
-	}
-}
-
-pain_knee_left
-{
-	default
-	{
-		both pain_kneeL
-	}
-}
-
-pain_fire
-{
-	default
-	{
-		both pain_fire
-	}
-}
-
-pain_stun
-{
-	default
-	{
-		both pain_daze
-	}
-}
-
 death_from_behind
 {
 	movetype proning
@@ -3425,13 +3316,6 @@ death_from_behind
 	}
 }
 
-death_from_above
-{
-	default
-	{
-		both pain_daze
-	}
-}
 /*
 leaning_right
 {
@@ -3449,46 +3333,6 @@ leaning_left
 	}
 }
 */
-plant_landmine
-{
-	default
-	{
-		both plant_landmine
-	}
-}
-
-firing_bayonette
-{
-	default
-	{
-		torso firing_bayonette
-	}
-}
-
-overhand_throw		
-{
-	default
-	{
-		torso overhand_throw	
-	}
-}
-
-underhand_throw	
-{
-	default
-	{
-		torso underhand_throw	
-	}
-}
-
-cheer		
-{
-	default
-	{
-		torso cheer
-	}
-}
-
 // end of jP additions
 
 pain
@@ -3676,22 +3520,6 @@ prone_to_crouch
 	default
 	{
 		both prone_to_crch
-	}
-}
-
-defend_raise
-{
-	default
-	{
-		both wounded_defend_raise
-	}
-}
-
-defend_lower
-{
-	default
-	{
-		both wounded_defend_lower
 	}
 }
 

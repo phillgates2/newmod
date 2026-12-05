@@ -95,7 +95,7 @@ void GeoIP_open(void) {
 	gidb->memsize = trap_FS_FOpenFile("GeoIP.dat",&gidb->GeoIPDatabase,FS_READ);
 
 	if ((int)gidb->memsize < 0) {
-		G_LogPrintf("GeoIP: Error opening database\n");
+		G_LogPrintf("GeoIP: GeoIP.dat not found in the mod folder; country flags are off. Add a legacy GeoIP.dat there, or set g_countryflags 0 to silence this.\n");
 		free(gidb);
 		gidb = NULL;
 		return;

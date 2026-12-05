@@ -135,6 +135,56 @@ static void test_playerdb(void) {
     CHECK(db_number(db,"SELECT last_seen FROM players")==0);
     CHECK(db_number(db,"SELECT count(*) FROM sanctions")==2);
     CHECK(dbclose(db)==SQLITE_OK);
-    close_db();cleanup();cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
+    close_db();cleanup();
+    /* First start fills a new store automatically (g_main calls AutoInit). */
+    void (*auto_init)(void)=sym("G_DB_AutoInit");
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-fresh",1)==0);
+    cfg_missing=1;init();CHECK(!healthy());reset_messages();auto_init();CHECK(healthy()&&load());
+    CHECK(strstr(console_output,"creating a new store")&&strstr(console_output,"PlayerDB: initialized"));
+    CHECK(levels[0]&&levels[0]->level==0&&levels[1]&&levels[1]->level==5&&!levels[2]&&!admins[0]);
+    close_db();cleanup();init();CHECK(healthy());reset_messages();auto_init(); /* existing store untouched */
+    CHECK(!strstr(console_output,"first start")&&load()&&levels[1]&&levels[1]->level==5);
+    close_db();cleanup();
+    /* An existing legacy shrubbot file is imported, never discarded. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-import",1)==0);
+    cfg_missing=0;cfg_data=(const unsigned char *)legacy;cfg_len=strlen(legacy);
+    init();reset_messages();auto_init();CHECK(healthy()&&load()&&admins[0]&&admins[0]->level==5&&bans[0]);
+    CHECK(strstr(console_output,"importing legacy shrubbot.cfg automatically"));
+    close_db();cleanup();
+    /* A broken legacy file keeps the store uninitialized: no silent fresh start. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-broken",1)==0);
+    { static const char broken[]="[level]\nlevel = 0\0[admin]\n";
+      cfg_data=(const unsigned char *)broken;cfg_len=sizeof(broken)-1; }
+    init();reset_messages();auto_init();CHECK(!healthy()&&strstr(console_output,"automatic import failed"));
+    close_db();cleanup();init();CHECK(!healthy());close_db();cleanup(); /* still uninitialized next start */
+    /* g_playerDBAutoInit 0 restores the manual step. */
+    CHECK(setenv("OZ_SECURITY_PROFILE","auto-off",1)==0);
+    db_auto_init=0;cfg_missing=1;init();reset_messages();auto_init();
+    CHECK(!healthy()&&strstr(console_output,"g_playerDBAutoInit is 0"));
+    db_auto_init=1;close_db();cleanup();
+    /* Fresh server owner: g_ownerGUID gets the top level and a login key. */
+    {
+    void (*bootstrap)(void)=sym("G_DB_BootstrapOwner");void (*oz_reset)(int)=sym("G_OZ_Reset");
+    int (*getkey)(const char *,unsigned char *,int)=sym("OZ_PrivateKey");unsigned char key[32],again[32];
+    const char *owner="ABCDEFABCDEFABCDEFABCDEFABCDEF12",*ownerKey="admin-abcdefabcdefabcdefabcdefabcdef12";
+    CHECK(setenv("OZ_SECURITY_PROFILE","fresh-owner",1)==0);oz_reset(-1);
+    cfg_missing=1;owner_guid[0]=0;init();auto_init();CHECK(healthy()&&load());
+    reset_messages();bootstrap();CHECK(strstr(console_output,"no admins yet")&&!admins[0]);
+    snprintf(owner_guid,sizeof(owner_guid),"not-a-guid");reset_messages();bootstrap();
+    CHECK(strstr(console_output,"must be a 32-character hex")&&!admins[0]);
+    snprintf(owner_guid,sizeof(owner_guid),"%s",owner);reset_messages();bootstrap();
+    CHECK(admins[0]&&!admins[1]&&admins[0]->level==5&&!strcmp(admins[0]->guid,"abcdefabcdefabcdefabcdefabcdef12"));
+    CHECK(strstr(console_output,"set to level 5 (Owner)")&&strstr(console_output,"owner login key created at"));
+    CHECK(!strstr(console_output,"owner credential unavailable"));
+    CHECK(getkey(ownerKey,key,0));
+    close_db();cleanup();init();CHECK(healthy()&&load()&&admins[0]&&admins[0]->level==5); /* persisted */
+    reset_messages();bootstrap();CHECK(!strstr(console_output,"set to level")&&!strstr(console_output,"key created")); /* idempotent */
+    CHECK(getkey(ownerKey,again,0)&&!memcmp(key,again,32)); /* key never replaced */
+    snprintf(owner_guid,sizeof(owner_guid),"%s","11111111111111111111111111111111");
+    reset_messages();bootstrap();CHECK(strstr(console_output,"another admin already holds level 5"));
+    CHECK(admins[0]&&!admins[1]); /* a second owner is never added */
+    owner_guid[0]=0;close_db();cleanup();
+    }
+    cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
 }

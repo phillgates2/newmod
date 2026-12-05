@@ -3150,6 +3150,10 @@ void G_SendWeaponRestrictions( gentity_t *ent );
 void G_WeaponRestrictions_set( int weapNum, int value, qboolean isDefault, qboolean isMinPlayers, qboolean isMaxWeap, qboolean isPercentage);
 // write the weapon restrictions file..
 qboolean G_WriteWeaponRestrictions( qboolean mapSpecific );
+qboolean G_CreateDefaultWeaponRestrictions( void );
+qboolean G_ReadWeaponRestrictions( void );
+qboolean G_CreateFileIfMissing( const char *name, const char *text );
+void G_CreateFirstStartFiles( void );
 
 // credits
 #define CREDITS_KILLBONUS	1
@@ -3168,6 +3172,7 @@ void G_OZ_Reset(int slot);
 qboolean G_OZ_AdminTrusted(gentity_t *ent);
 qboolean G_OZ_ClientCommand(int slot, const char *cmd);
 qboolean G_OZ_ConsoleCommand(const char *cmd);
+int G_OZ_EnsureAdminKey(const char *guid);
 void G_OZ_Observe(int slot, const usercmd_t *cmd);
 
 #ifdef __cplusplus

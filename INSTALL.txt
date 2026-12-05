@@ -91,12 +91,37 @@ Required live multiplayer, platform runtime and independent security review
 remain outstanding. Fingerprints are spoofable, shared credentials can be
 stolen, and challenge-response is not TLS or protection from active relay.
 
+FRESH SERVER (only ET: Legacy installed)
+----------------------------------------
+1. Extract the Linux server tarball into a new ozmod folder next to etmain.
+2. In the config your host/LinuxGSM starts with, add:
+     set fs_game ozmod            (or +set fs_game ozmod on the command line)
+     set g_ownerGUID "<your 32-hex ET GUID>"   (type cl_guid in your game)
+3. Start the server. The first start creates, and never overwrites later:
+     ~/.overzealous-private/          private folder (mode 700)
+       server-scope.key               server scope for admin logins
+       players.sqlite3                player/admin database, filled once:
+                                      level 0 Player, level 5 Owner
+       admin-<your GUID>.key          your owner login key (g_ownerGUID)
+     ozmod/nq_weapons.cfg             weapon limits template (none set)
+     ozmod/overzealous-server.cfg     settings guide (not run automatically)
+     ozmod/default_pub.cfg            empty template for the pub vote
+     ozmod/default_comp.cfg           empty template for the comp vote
+     ozmod/mapvoteinfo.txt            map-vote history (g_gametype 6)
+   The log prints each file it creates and the path of your login key.
+4. Copy admin-<your GUID>.key privately (SFTP/SCP) to your PC, rename it
+   admin-<scope>-<GUID>.key as printed, put it in your client's private
+   folder (docs/security-identity.md), then type /ozauth <scope> in game.
+Not created (third-party data): GeoIP.dat for g_countryflags 1.
+
 UNIFIED PLAYER/ADMIN DATABASE (enabled by default)
 ------------------------------------------------
-Before admitting players, read docs/player-database.md. Back up your old
-shrubbot file; set nq_noq 0 and g_shrubbot to its path, then run dbimport in
-the trusted console. For a brand-new server use dbinit instead. Uninitialized
-or failed enabled databases reject connections; no automatic legacy fallback.
+Read docs/player-database.md. On first start the database is filled
+automatically: an existing non-empty shrubbot file is imported (back it up
+first; nq_noq must be 0), otherwise levels 0 Player and 5 Owner are created.
+A failed import keeps the database uninitialized and refuses connections so
+nothing is lost; fix the file and restart. g_playerDBAutoInit 0 restores the
+manual dbimport/dbinit step. There is no automatic legacy fallback.
 SQLite stores profiles, levels, admins, bans/mutes, custom commands and XP
 outside downloadable files, in the existing private security profile.
 Run dbstatus and dbbackup; keep private keys separately backed up. No legacy

@@ -82,6 +82,21 @@ Deleting/changing `server-scope.key` changes the scope and requires new client
 filenames/consent and coordination. Do not change profiles while running.
 Do not weaken filesystem permissions to make an error disappear.
 
+If storage is refused, the server log names the path and the exact reason, for
+example:
+
+```
+OZ security: private scope key unavailable (/home/gsm/.overzealous-private has mode 755; it must be 700 with no group/other access (chmod 700)); admin authentication fails closed.
+PlayerDB: operation failed (/home/gsm/.overzealous-private is owned by uid 0 but the server runs as uid 1000 (chown it)); ...
+```
+
+Other reasons include HOME not set, an invalid `OZ_SECURITY_PROFILE`, a
+symlinked directory, a key of the wrong size (keys are 32 raw bytes, not hex),
+or extra hard links. 32-bit Linux modules use 64-bit `stat`/`open`, so they
+also work on filesystems with 64-bit inode numbers (XFS, btrfs, large ext4).
+Builds before 2026-12-04 refused there with `EOVERFLOW`, whatever the
+permissions.
+
 ### Revocation and recovery
 
 `oz_revoke <GUID>` deletes that server credential and clears online sessions

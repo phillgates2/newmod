@@ -9,6 +9,155 @@
 NewMod change log
 =================
 
+2026-12-05 — Arena.ai Agent Mode
+--------------------------------
+Manual
+* Added docs/Overzealous-Manual.pdf, built by tools/make_manual.py from the
+  repository: a new operator guide (docs/manual/operator-guide.md), README,
+  INSTALL.txt, docs/*.md, LEGAL, PROVENANCE, CHANGES and CONTRIB, plus
+  reference tables extracted from the source (shrubbot commands/flags, votes,
+  client/console/cgame commands, Lua API, weapons, game and cgame cvars,
+  Makefile targets). Cvar descriptions are in tools/manual_cvars.py.
+  No game code changed.
+
+2026-12-04 (night) — Arena.ai Agent Mode
+---------------------------------------
+Fresh server with only ET: Legacy installed
+* Owner bootstrap: new cvar g_ownerGUID (default empty). After the database
+  loads, G_DB_BootstrapOwner() gives that GUID the top level while nobody
+  holds it, saves the record, and calls the new G_OZ_EnsureAdminKey() to
+  create admin-<GUID>.key if it is missing. The log prints the key path and
+  the client filename/ozauth instructions, never key material. It never
+  demotes anyone, never adds a second owner and never replaces a key. Every
+  assignment is audited. With no admins and no g_ownerGUID, the log prints
+  a reminder.
+* First-start files: G_CreateFirstStartFiles() writes overzealous-server.cfg
+  (commented settings guide, not run automatically) and empty
+  default_pub.cfg/default_comp.cfg (exec'd by the pub/comp votes) when they
+  exist nowhere in the search path. All lines are comments, so gameplay is
+  unchanged. Uses the new G_CreateFileIfMissing(), which never overwrites.
+* Together with the earlier changes, a fresh server now creates the private
+  folder, scope key, database contents, owner login key, nq_weapons.cfg and
+  the templates above on its first start. The map-vote list comes from the
+  installed maps. GeoIP.dat (third-party) is the only optional file not
+  created.
+* INSTALL.txt: new "FRESH SERVER" section; database section updated.
+* Tests: the harness now has a small in-memory mod folder. Added tests for
+  template creation, the comment-only property, no overwrite (including an
+  existing owner file), the read-only folder, and owner bootstrap: no-admin
+  reminder, invalid GUID, assignment and persistence, key created and then
+  never replaced, idempotent restarts, and refusal of a second owner.
+
+2026-12-04 (evening) — Arena.ai Agent Mode
+-----------------------------------------
+First start creates what the server needs
+* PlayerDB: new G_DB_AutoInit(), called from G_InitGame right after G_DB_Init.
+  A healthy but uninitialized store is filled once, without a console step:
+  a non-empty g_shrubbot file is imported (same code path as dbimport),
+  otherwise levels 0 Player / 5 Owner are created (same as dbinit). A failed
+  import leaves the store uninitialized and logs why. Players stay refused
+  rather than losing admins/bans to a silent fresh start. An initialized
+  store is never touched. New cvar g_playerDBAutoInit (default 1, archive);
+  0 restores the manual dbinit/dbimport requirement. The console commands
+  share the same db_initialize() helper; the audit log records the actor
+  ("startup" or "console").
+* nq_weapons.cfg: when neither nq_weapons_<map>.cfg nor nq_weapons.cfg
+  exists, G_CreateDefaultWeaponRestrictions() writes a commented template
+  with empty [minplayers]/[maxweap]/[percentage] sections and the list of
+  restrictable weapons. It restricts nothing, so gameplay is unchanged, and
+  existing files are never rewritten. If the mod folder is read-only, the old
+  warning is printed.
+* GeoIP: the missing-database message now names GeoIP.dat and how to silence
+  it. The file is a third-party database and cannot be generated.
+* The private directory, server-scope.key and players.sqlite3 were already
+  created automatically. Their permission checks are unchanged.
+* Tests (tests/game_commands.c, tests/game_playerdb.inc): fresh store,
+  existing store untouched, automatic legacy import, broken legacy file stays
+  uninitialized across restarts, opt-out, template contents, template
+  read-back restricts nothing, no rewrite, read-only fallback.
+  G_ReadWeaponRestrictions is now declared in g_local.h (C linkage) so the
+  harness can call it.
+
+2026-12-04 (later) — Arena.ai Agent Mode
+----------------------------------------
+Private key store / PlayerDB refused on the i386 LinuxGSM server
+* Every start logged "OZ security: private scope key unavailable" and
+  "PlayerDB: operation failed", even after a restart. Both use
+  $HOME/.overzealous-private and its owner/mode checks
+  (src/security/oz_platform.cpp).
+* Probable cause (not reproduced; it needs a 32-bit host on a 64-bit-inode
+  filesystem): the 32-bit Linux modules were built without large-file
+  support, so they linked the old 32-bit lstat/fstat/open. The kernel and
+  glibc return EOVERFLOW for those calls when an inode number exceeds 2^32,
+  which is normal on XFS and btrfs and can happen on large ext4. The
+  directory check then failed regardless of permissions. 64-bit modules were
+  never affected.
+* Makefile: every Linux build now uses -D_FILE_OFFSET_BITS=64
+  -D_LARGEFILE64_SOURCE (LFS_FLAGS). oz_platform.cpp also defines
+  _FILE_OFFSET_BITS 64 itself as a fallback. The i386 object now links
+  lstat64/fstat64/open64; checked with nm. This also covers g_osfile.c,
+  g_client.c and cg_osfile.c. No off_t or struct stat crosses the engine ABI,
+  and SQLite already enabled LFS internally. No change on x86_64.
+* Diagnostics: OZ_PrivateError() records why the last private-storage call
+  was refused. It holds the path plus the reason: errno text, owning uid vs
+  server uid, octal mode, link count, key size, symlink, HOME, or an invalid
+  OZ_SECURITY_PROFILE. Key material is never logged. Both log lines now print
+  it in parentheses; PlayerDB prints the SQLite error when the database is
+  open. The checks themselves are unchanged: storage still fails closed and
+  nothing is repaired or overwritten.
+* tests/test_security.py: added tests for the reason strings (directory mode
+  755, key mode 644 with "never overwritten", 64-byte hex key, database mode
+  640, invalid profile, symlinked directory, relative HOME). It also checks
+  that the generated Linux i386 and x86_64 compile lines carry
+  -D_FILE_OFFSET_BITS=64.
+
+2026-12-04 — Arena.ai Agent Mode
+--------------------------------
+Animation script startup crash (BG_IndexForString: unknown token 'anim_mt_revive')
+* The server reached Game Initialization and then aborted on
+  "BG_IndexForString: unknown token 'anim_mt_revive':
+  (animations/scripts/human_base.script, line 102)". pak's human_base.script
+  is No Quarter beta 1.0.2 media. That beta used movement-type and event
+  names that this code base's string tables in src/game/bg_animation.c
+  (animMoveTypesStr / animEventTypesStr) do not have. Released NQ
+  (1.2.x) has the same tables as this code and renamed or dropped those
+  entries in its own script. Because qagame stops at the first bad token, the
+  StenMkII fix below only exposed the next one. Fixing line 102 alone would
+  have crashed again at the next of these:
+    - movetype 'anim_mt_revive' -> renamed 'resuscitation' (ANIM_MT_REVIVE,
+      the name released NQ media uses; same block, same plant_landmine anim);
+    - movetype 'defending' (STATE COMBAT) and condition 'movetype defending'
+      (fireweapon), plus events 'defend_raise'/'defend_lower': removed. These
+      were the beta-only "BS level 9 defend while wounded" feature. It has no
+      movetype, event or code here, so nothing could ever select them;
+    - 'enemy_weapon firebolt' (death): removed. It is the same unregistered
+      weapon as before, but the 2026-11-30 test only checked 'weapons' lines;
+    - events pain_head/chest/gut/groin/shoulder_left/shoulder_right/
+      knee_left/knee_right/fire/stun, death_from_above, plant_landmine,
+      firing_bayonette, overhand_throw, underhand_throw, cheer: removed. There
+      is no ANIM_ET_* for any of them, so no code path could play them. The
+      generic 'pain' event and the rest are unchanged.
+  No engine table or enum changed, so this is a media-only fix for qagame and
+  cgame. Every animation the script still names is either in the packaged
+  .aninc files or used by released NQ's script, which loads against the
+  retail etmain .aninc files.
+* tests/anim_script_parser.c (run by test_regressions.py as
+  test_packaged_animation_script): dlopens the built qagame and cgame. It
+  runs the real BG_AnimParseAnimScript over the packaged script, so any
+  ERR_DROP fails the test. It also checks that the old beta names
+  (anim_mt_revive, defending) still fail closed. It reproduced the exact
+  server error before this fix. It uses a synthetic animation group because
+  some .aninc includes exist only in the retail pak0.pk3.
+* tests/test_anim_script_tokens.py: a check that needs no build. It reads
+  the state/movetype/event tables from bg_animation.c and checks every
+  STATE, movetype block, event name and 'movetype' condition value in
+  pak/animations/scripts/*.script against them.
+* tests/test_anim_script_weapons.py now also checks 'enemy_weapon' values.
+* Correction to the 2026-11-30 entry: only pak/ was edited then.
+  noquarter_b1.0.2/ is still the untouched beta baseline and is not packaged.
+* Rebuild overzealous-all.pk3 (make pk3-all) and redeploy. The pk3 holds both
+  the script and cgame, so clients pick up the change automatically.
+
 2026-11-30 — Arena.ai Agent Mode
 --------------------------------
 Animation script startup crash (BG_IndexForString: unknown token 'StenMkII')

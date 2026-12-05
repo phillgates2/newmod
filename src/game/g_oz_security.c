@@ -42,7 +42,7 @@ void G_OZ_Reset(int slot) {
   unsigned char key[32],hash[32];char hex[65];
   if(OZ_PrivateKey("server-scope",key,1)){
     OZ_SHA256(key,32,hash);OZ_Hex(hash,32,hex);memcpy(serverScope,hex,32);serverScope[32]=0;scopeReady=1;
-  } else G_Printf("OZ security: private scope key unavailable; admin authentication fails closed.\n");
+  } else G_Printf("OZ security: private scope key unavailable (%s); admin authentication fails closed.\n",OZ_PrivateError());
   OZ_Erase(key,32);OZ_Erase(hash,32);
 }
 qboolean G_OZ_AdminTrusted(gentity_t *ent) {
@@ -108,6 +108,21 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
     tell(slot,"OZ: optional fingerprint received (not an authentication credential).");
   }
   s->nonce[0]=0;return qtrue;
+}
+/* Startup owner bootstrap: create the admin credential for guid unless one
+ * exists. Returns 1 created, 2 already present, 0 unavailable. Prints only
+ * the path and filename instructions, never key material. */
+int G_OZ_EnsureAdminKey(const char *input) {
+  char guid[33],name[64],path[2304];unsigned char key[32];int result=0;
+  if(!guid_text(input,guid)||!scopeReady){G_Printf("OZ: owner credential not created (private key store unavailable).\n");return 0;}
+  key_name(guid,name);
+  if(OZ_PrivateKey(name,key,0))result=2;
+  else if(OZ_PrivateKey(name,key,2))result=1;
+  OZ_Erase(key,32);
+  if(!result){G_Printf("OZ: owner credential unavailable (%s).\n",OZ_PrivateError());return 0;}
+  if(result==1&&OZ_KeyPath(name,path,sizeof(path)))
+    G_Printf("OZ: owner login key created at %s\n  Copy it privately (SFTP/SCP, never chat or downloads) to the owner's PC, named admin-%s-%s.key in their private folder, then type /ozauth %s in the game console.\n",path,serverScope,guid,serverScope);
+  return result;
 }
 qboolean G_OZ_ConsoleCommand(const char *cmd) {
   int enroll=!Q_stricmp(cmd,"oz_enroll"),revoke=!Q_stricmp(cmd,"oz_revoke");
