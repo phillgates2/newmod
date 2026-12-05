@@ -77,8 +77,11 @@ ET: Legacy only offers referenced `.pk3` files for download.
   exactly 32-byte files with no group/other permissions (mode `0600`).
   Symlinked and invalid files are rejected, not repaired or overwritten. The
   mod folder must be owned by the process user and must not be writable by
-  everyone (`chmod o-w`); group-writable is accepted because every file is
-  still checked.
+  everyone; group-writable is accepted because every file is still checked.
+  A world-writable mod folder owned by the process user (common after
+  `chmod -R 777`) is fixed automatically: only the "everyone may write" bit
+  is removed (777 becomes 775), the log says so, and nothing else changes.
+  Folders with the sticky bit are accepted as they are.
 * Windows: restrict the folder's inherited NTFS ACL to the player's/service
   account and trusted system administrators. This implementation rejects
   reparse-point key files, but does **not** audit Windows ACLs. Windows system
@@ -113,7 +116,6 @@ If storage is refused, the server log names the path and the exact reason, for
 example:
 
 ```
-OZ security: private scope key unavailable (mod folder /home/gsm/serverfiles/ozmod has mode 777; it must not be writable by everyone (chmod o-w)); admin authentication fails closed.
 PlayerDB: operation failed (mod folder /home/gsm/serverfiles/ozmod is owned by uid 0 but the server runs as uid 1000 (chown it)); ...
 ```
 
