@@ -27,6 +27,7 @@
 #define PM_FIXEDPHYSICS			cgs.fixedphysics
 #define PM_FIXEDPHYSICSFPS		cgs.fixedphysicsfps
 #define PM_ADRENALINE			cgs.adrenaline
+#define PM_WEAPONSOFF2			cgs.weaponsOff2		// NewMod, 2026-12-06
 // #define PM_SV_FPS			// IRATA: TODO/FIXME
 
 #elif GAMEDLL
@@ -45,6 +46,8 @@ extern  vmCvar_t				sv_fps;
 #define PM_INSANITY				jp_insanity.integer
 #define PM_REALISM				g_realism.integer
 #define PM_ADRENALINE			g_adrenaline.integer
+extern	vmCvar_t				g_weaponsOff2;
+#define PM_WEAPONSOFF2			g_weaponsOff2.integer	// NewMod, 2026-12-06
 #define PM_SV_FPS				sv_fps.integer
 #endif
 
@@ -2531,6 +2534,7 @@ static void PM_BeginWeaponReload( int weapon ) {
 		case WP_POISON_GAS:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_DUMMY_MG42:
 		case WP_MEDIC_ADRENALINE:
 		case WP_ADRENALINE_SHARE: /* NewMod, 2026-11-21: no reload */
@@ -2633,7 +2637,7 @@ void PM_BeginWeaponChange( int oldweapon, int newweapon, qboolean reload )
 	}
 
 	// don't allow switching to an undefined weapon
-	if ( newweapon <= WP_NONE || newweapon >= WP_NUM_WEAPONS || newweapon == WP_FOOTKICK) {
+	if ( newweapon <= WP_NONE || newweapon >= MAX_WEAPONS || newweapon == WP_FOOTKICK) {
 		return;
 	}
 
@@ -2680,6 +2684,7 @@ void PM_BeginWeaponChange( int oldweapon, int newweapon, qboolean reload )
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			// initialize the timer on the grenade you're switching to
 			pm->ps->grenadeTimeLeft = 0;
 			PM_AddEvent( EV_CHANGE_WEAPON );
@@ -2869,7 +2874,7 @@ static void PM_FinishWeaponChange( void )
 	qboolean doSwitchAnim  = qtrue;
 
 	// Cannot switch to an invalid weapon
-	if ( newweapon < WP_NONE || newweapon >= WP_NUM_WEAPONS || newweapon == WP_FOOTKICK) {
+	if ( newweapon < WP_NONE || newweapon >= MAX_WEAPONS || newweapon == WP_FOOTKICK) {
 		newweapon = WP_NONE;
 	}
 
@@ -3104,6 +3109,7 @@ void PM_CheckForReload( int weapon )
 		case WP_POISON_GAS:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_DUMMY_MG42:
 		case WP_MEDIC_ADRENALINE:
 		case WP_ADRENALINE_SHARE: /* NewMod, 2026-11-21: no reload */
@@ -3211,6 +3217,7 @@ static void PM_SwitchIfEmpty(void)
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_KNIFE:
 		case WP_KNIFE_KABAR:
 		case WP_SATCHEL_DET:
@@ -3554,6 +3561,9 @@ qboolean PM_AltFire ( void )
 {
 	if ( pm->cmd.wbuttons & WBUTTON_ATTACK2 ) {
 		if ( pm->ps->weapon == WP_KNIFE ||  pm->ps->weapon == WP_KNIFE_KABAR ) {
+			/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_THROWING_KNIVES */
+			if ( PM_WEAPONSOFF2 & WOF2_THROWING_KNIVES )
+				return qfalse;
 			if ( pm->skillBits[SK_LIGHT_WEAPONS] & (1<<8) )
 				return qtrue;
 		}
@@ -4265,6 +4275,7 @@ static void PM_Weapon( void ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
+			case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			case WP_SMOKE_BOMB:
 			case WP_POISON_GAS:
 			case WP_MEDIC_SYRINGE:
@@ -4452,6 +4463,7 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			if(!delayedFire) {
 				if(PM_WeaponAmmoAvailable(pm->ps->weapon)) {
 					if( pm->ps->eFlags & EF_PRONE ) {
@@ -4527,6 +4539,7 @@ static void PM_Weapon( void ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
+			case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			case WP_SMOKE_BOMB:
 			case WP_POISON_GAS:
 			case WP_KNIFE:
@@ -4668,6 +4681,7 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_MORTAR2_SET:
 		case WP_MORTAR_SET:
 			break;	// no animation
@@ -4729,6 +4743,7 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			PM_AddEvent( EV_NOAMMO );
 			break;
 
@@ -5043,6 +5058,7 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
+		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_SMOKE_MARKER:
 			pm->ps->weaponstate = WEAPON_DROPPING;
 			pm->ps->holdable[1] = 0;
@@ -5069,6 +5085,10 @@ static void PM_Foot( void ) {
 
 	// don't allow attack until all buttons are up
 	if ( pm->ps->pm_flags & PMF_RESPAWNED )
+		return;
+
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_FOOTKICK */
+	if ( PM_WEAPONSOFF2 & WOF2_FOOTKICK )
 		return;
 
 	// ignore if spectator

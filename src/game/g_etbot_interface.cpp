@@ -947,6 +947,7 @@ qboolean Simple_EmplacedGunIsRepairable( gentity_t* ent )
 static int _choosePriWeap(gentity_t *bot, int playerClass, int team)
 {
 	int iSelected = 0;
+	int iTries = 0;	// NewMod, 2026-12-06: bounded; every choice may be switched off
 	do
 	{
 		switch (playerClass)
@@ -954,7 +955,7 @@ static int _choosePriWeap(gentity_t *bot, int playerClass, int team)
 		case ET_CLASS_SOLDIER:
 			{
 #ifdef NOQUARTER
-				if (!weapon_restrictions[WP_VENOM].disabled && ( rand() % 6 ) == 5 ){
+				if (!weapon_restrictions[WP_VENOM].disabled && !G_InventoryWeaponOff(WP_VENOM) && ( rand() % 6 ) == 5 ){
 					return 98;
 				}
 				else if(team == ET_TEAM_ALLIES)
@@ -1158,7 +1159,10 @@ static int _choosePriWeap(gentity_t *bot, int playerClass, int team)
 			break;
 		}
 #ifdef NOQUARTER
-	} while(G_IsWeaponDisabled(bot,(weapon_t)_weaponBotToGame(iSelected),qtrue));
+	} while(G_IsWeaponDisabled(bot,(weapon_t)_weaponBotToGame(iSelected),qtrue) && ++iTries < 32);
+	if (iTries >= 32) {
+		iSelected = ET_WP_NONE;	// spawn picks the next class weapon that is on
+	}
 #elif defined(ETPUB_VERSION)
 	} while(G_IsWeaponDisabled(bot,(weapon_t)_weaponBotToGame(iSelected),bot->client->sess.sessionTeam,qtrue));
 #else
@@ -1419,7 +1423,7 @@ static void ReTransmitWeapons(const gentity_t* bot)
 
 	Bot_Event_ResetWeapons(bot-g_entities);
 
-	for (int weapon = WP_NONE + 1; weapon < WP_NUM_WEAPONS; ++weapon)
+	for (int weapon = WP_NONE + 1; weapon < MAX_WEAPONS; ++weapon)
 	{
 		if (COM_BitCheck(bot->client->ps.weapons, weapon))
 		{
@@ -1526,7 +1530,7 @@ static int _GetEntityTeam(gentity_t *_ent)
 	case ET_CORPSE:
 		return Bot_TeamGameToBot(BODY_TEAM(_ent));
 	case ET_MISSILE:
-		if(_ent->s.weapon == WP_LANDMINE || _ent->s.weapon == WP_DYNAMITE)
+		if(IS_LANDMINE_ENTITY_WEAPON(_ent->s.weapon) || _ent->s.weapon == WP_DYNAMITE)
 			return Bot_TeamGameToBot(G_LandmineTeam(_ent));
 		// Let this fall through
 	default:

@@ -30,11 +30,12 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   and more. Their first-person and 3rd-person models (`.md3`/`.mdc`),
   skins, weapon configs, sound effects, and weapon icons have been
   imported from the WET-NoQuarter source into `pak/` and calibrated to
-  match the `.weap` file references. The M97 shotgun, molotov fire
-  grenade, adrenaline-share syringe, bouncing-betty and poison-gas
-  landmines, poison-gas grenade, trip mine, and map mortar are
-  Jaymod-sourced additions. NQ's
-  64 weapon slots are now full; see
+  match the `.weap` file references. The engineer laser tripmine,
+  poison-gas grenade, adrenaline-share syringe, and the Bouncing Betty and
+  poison-gas landmine types are Jaymod-sourced additions. ET:Legacy
+  networks exactly 64 weapon slots, so the M97 is merged into the shotgun,
+  the molotov is a type of the frag-grenade slot (off by default), and the
+  map mortar is an entity-only ID; see
   [pak/MEDIA-PROVENANCE.md](pak/MEDIA-PROVENANCE.md) for asset provenance.
 * `!spree` and `!tspree` use NQ's current streaks; `!spreerecord` is only a
   map-local NQ-derived high watermark, not Oz's persistent map and overall
@@ -296,6 +297,60 @@ are combined with the server's existing settings; these numbers intentionally
   mine hurts an enemy, both the mine's owner and the victim count as in combat.
   Teammate, self and world damage do not count. The older bit `64` only
   blocks `/kill` for 3 seconds after *taking* damage.
+
+## Engineer laser tripmines and landmine types
+
+* Engineers carry a **laser tripmine** while `g_tripmines` is above 0
+  (default `2` = mines each engineer may have placed at once; `0` turns
+  tripmines off). Aim at a nearby wall or floor and fire to stick it there.
+  After 2 seconds it projects a laser up to 400 units straight out from the
+  surface. **Everyone sees the laser** (spectators too): red for Axis mines,
+  blue for Allied mines. An enemy who breaks the beam sets the mine off
+  (300 damage, 300 radius). The owner and teammates can walk through it.
+* Placing a tripmine uses engineer charge like a landmine. Enemy engineers
+  defuse it with pliers (4 Explosives XP); the owner can pick it back up.
+  Tripmines disappear when their owner leaves or changes team.
+* Tripmine damage is combat for `g_slashKill 256`: the owner and the victim
+  both count as in combat. It follows the landmine friendly-fire and
+  complaint settings.
+* **Landmine types:** with landmines selected, alt-fire (`+attack2`) cycles
+  Standard -> Bouncing Betty -> Poison gas. `/minetype standard|betty|gas`
+  picks one directly. The selected type is what the next landmine you plant
+  becomes.
+* **Underwater landmines:** `g_weapons` bit 64 (`WPF_UNDERWATER_LANDMINES`,
+  off by default) lets engineers arm and defuse landmines of every type that
+  have sunk to the floor under water. The mine must rest on solid world
+  ground; a mine still sinking cannot be armed. `surfaceparm landmine` is not
+  needed there, and pliers work under water for landmines only (bit 4 still
+  controls everything else).
+* The mod uses ET:Legacy's 64-weapon limit again. The M97 is merged into the
+  shotgun (it was the same gun).
+
+## Switching weapons on and off
+
+Two bit-field cvars switch every weapon from ET, No Quarter and Jaymod on or
+off. A set bit takes that weapon out of the game: it is greyed out in the
+limbo menu, never given at spawn or by `/give`, can't be picked up, and is
+taken away from anyone holding it when the cvar changes mid-game.
+
+* `g_weaponsOff` (default `0`): guns, one bit each: knives, pistols,
+  akimbos, SMGs, StG44, BAR, Venom, MG42, Browning, Panzerfaust, Bazooka,
+  flamethrower, both mortars, engineer and covert rifles, FG42, shotgun
+  (= Jaymod M97) and Johnson. Scoped, deployed and silenced modes follow
+  their base weapon.
+* `g_weaponsOff2` (default `4096`): grenades, rifle grenades, dynamite, the
+  three landmine types, satchel, tripmine, smoke and poison-gas grenades,
+  **molotov**, airstrike, artillery, binoculars, all syringes, health and
+  ammo packs, pliers, the kick and throwing knives.
+* **Molotov** (Jaymod) is off by default (that is the 4096). Set
+  `g_weaponsOff2 0` to turn it on: then alt-fire with grenades selected (or
+  `/nadetype frag|molotov`) switches the grenade slot between frag and
+  molotov. Both use the grenade ammo. The molotov burns for 8 seconds.
+* Example: `set g_weaponsOff 98304` switches off the Panzerfaust (32768)
+  and Bazooka (65536). If every primary weapon of a class is off, that class
+  spawns with its pistol.
+
+All values are in [docs/server-flags.md](docs/server-flags.md).
 
 [docs/server-flags.md](docs/server-flags.md) lists every bit-flag setting
 (g_medics, g_adrenaline, g_slashKill, g_friendlyFire, g_weapons, jp_insanity,

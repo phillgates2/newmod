@@ -767,8 +767,12 @@ typedef enum weapon_s
 	WP_ARTY,				// 13 - Arty shell, also it's ammo sents airstrike/arty availability to client
 	WP_SILENCER,			// 14 - P08 with silencer on
 	WP_DYNAMITE,			// 15 - Dynamite pack
-	WP_SMOKETRAIL,			// 16 - Smoke on arty hit as well as it's explosion
-	VERYBIGEXPLOSION,		// 17 - explosion effect for airplanes
+	/* NewMod, 2026-12-05: slots 16/17 used to be the effect-only IDs
+	 * WP_SMOKETRAIL/VERYBIGEXPLOSION, which never sit in a player's inventory.
+	 * They moved to the entity-only range below so these two networked
+	 * inventory bits can carry real weapons. */
+	WP_TRIPMINE,			// 16 - engineer laser tripmine (g_tripmines)
+	WP_POISON_GAS,			// 17 - Jaymod thrown poison-gas grenade (covert ops)
 	WP_MEDKIT,				// 18 - Medkit 'launcher'
 	WP_BINOCULARS,			// 19 - Binoculars
 	WP_PLIERS,				// 20 - Enineer's pliers to build/repair/plant/disarm stuff
@@ -818,34 +822,54 @@ typedef enum weapon_s
 	WP_ADRENALINE_SHARE,	// 63
 
 	/*
-	 * NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons, added as real
-	 * weapon IDs following the widening of the engine inventory to 128 bits.
+	 * NewMod, 2026-12-05: ENTITY-ONLY weapon IDs (>= MAX_WEAPONS).
+	 *
+	 * The engine only networks 64 inventory bits and 64 ammo/ammoclip slots
+	 * (playerState_t, msg.c), so nothing at or above MAX_WEAPONS may ever be
+	 * put in ps->weapons, ps->ammo, ps->ammoclip or ps->weapHeat. These IDs are
+	 * only used as entityState_t::weapon (8 bits on the wire), as MOD/stat
+	 * lookups and as indexes into the mod's own WP_NUM_WEAPONS-sized tables.
+	 * Use IS_INVENTORY_WEAPON() before touching playerState arrays.
 	 */
-	WP_M97,				// 64 - Jaymod M97 shotgun (models + M97 fire tuning)
-	WP_POISON_GAS,		// 65 - Jaymod thrown poison-gas grenade
-	WP_LANDMINE_BBETTY,	// 66 - Jaymod bouncing-betty landmine
-	WP_LANDMINE_PGAS,	// 67 - Jaymod poison-gas landmine
-	WP_MOLOTOV,			// 68 - Jaymod molotov fire grenade
-	WP_TRIPMINE,			// 69 - Jaymod trip mine
-	WP_MAPMORTAR,			// 70 - Jaymod map mortar (artillery shell)
+	WP_M97,					// 64 - parked: merged into WP_SHOTGUN (same Winchester M1897)
+	WP_SMOKETRAIL,			// 65 - Smoke on arty hit as well as it's explosion (effect only)
+	WP_LANDMINE_BBETTY,		// 66 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_BBETTY)
+	WP_LANDMINE_PGAS,		// 67 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_PGAS)
+	WP_MOLOTOV,				// 68 - Jaymod molotov: thrown from the grenade slot (GRENADE_TYPE_MOLOTOV, g_weaponsOff2)
+	VERYBIGEXPLOSION,		// 69 - explosion effect for airplanes (effect only)
+	WP_MAPMORTAR,			// 70 - Jaymod map mortar (artillery shell, effect only)
 
-	WP_NUM_WEAPONS		// engine player inventory bit count (see MAX_WEAPONS)
+	WP_NUM_WEAPONS			// size of the mod's weapon tables (inventory + entity-only)
 } weapon_t;
-/* Fail compilation rather than silently exceed the engine-shared inventory. */
-typedef char nm_weapon_count_fits_engine[(WP_NUM_WEAPONS <= MAX_WEAPONS) ? 1 : -1];
+/* NewMod, 2026-12-05: every inventory weapon must fit the engine's 64 bits,
+ * and the first entity-only ID must start exactly at MAX_WEAPONS. */
+#define WP_FIRST_ENTITY_ONLY	WP_M97
+/* NewMod, 2026-12-05: a placed landmine of any type (s.weapon on the mine) */
+#define IS_LANDMINE_ENTITY_WEAPON(w)	((w) == WP_LANDMINE || (w) == WP_LANDMINE_BBETTY || (w) == WP_LANDMINE_PGAS)
+typedef char nm_weapon_inventory_fits_engine[(WP_FIRST_ENTITY_ONLY == MAX_WEAPONS) ? 1 : -1];
+typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
+/* NewMod, 2026-12-05: althud skill points ride in otherwise unused
+ * playerState_t ammo slots. They used to live in VERYBIGEXPLOSION's slots,
+ * which is now an entity-only ID (WP_POISON_GAS took inventory slot 17).
+ * WP_ARTY's clip and WP_FOOTKICK's reserve are never weapon ammo. */
+#define PS_HUDSKILL_BATTLESENSE(ps)	((ps)->ammoclip[WP_ARTY])
+#define PS_HUDSKILL_HEAVYWEAPONS(ps)	((ps)->ammo[WP_FOOTKICK])
+/* True for IDs that may be used to index playerState_t weapon arrays. */
+#define IS_INVENTORY_WEAPON(w)	((int)(w) > WP_NONE && (int)(w) < MAX_WEAPONS)
 
 /*
  * NewMod, Arena.ai, 2026-11-21: Jaymod weapon import.
+ * NewMod, 2026-12-05: weapon ID layout corrected for the engine ABI.
  *
- * The engine-shared player inventory (MAX_WEAPONS) was widened from 64 to 128
- * so Jaymod's weapons can be imported as proper weapon IDs rather than as
- * variant sub-types. The following Jaymod weapons are added after the
- * existing NQ inventory:
+ * The import originally widened MAX_WEAPONS to 128 and appended the Jaymod
+ * weapons at 64..70. The engine's playerState_t cannot be widened, so:
  *
- *   WP_M97             (64)  Jaymod M97 shotgun (models + M97 fire tuning)
- *   WP_POISON_GAS      (65)  Jaymod thrown poison-gas grenade
- *   WP_LANDMINE_BBETTY (66)  Jaymod bouncing-betty landmine
- *   WP_LANDMINE_PGAS   (67)  Jaymod poison-gas landmine
+ *   WP_TRIPMINE        (16)  engineer laser tripmine (inventory)
+ *   WP_POISON_GAS      (17)  Jaymod thrown poison-gas grenade (inventory)
+ *   WP_LANDMINE_BBETTY (66)  -> WP_LANDMINE with LANDMINE_TYPE_BBETTY
+ *   WP_LANDMINE_PGAS   (67)  -> WP_LANDMINE with LANDMINE_TYPE_PGAS
+ *   WP_M97             (64)  -> WP_SHOTGUN (the same Winchester M1897)
+ *   WP_MOLOTOV         (68)  parked (never given to a class)
  *
  * Jaymod M97 fire parameters (src/bgame/bg_jaymod.h).
  */
@@ -859,6 +883,85 @@ typedef char nm_weapon_count_fits_engine[(WP_NUM_WEAPONS <= MAX_WEAPONS) ? 1 : -
 #define WPF_TM_AIRSTRIKE_RESTORE_FULL	8
 #define WPF_TM_AIRSTRIKE_RESTORE_HALF	16
 #define WPF_LANDMINES_TIMEOUT			32 // IRATA; was g_landminetimeout before
+#define WPF_UNDERWATER_LANDMINES		64 // NewMod, 2026-12-05: landmines can be armed/defused on the ground under water
+
+/*
+ * NewMod, 2026-12-06: per-weapon on/off switches.
+ *
+ * A set bit takes that weapon out of the game. Two cvars because the game
+ * has more weapons than fit one 32-bit cvar, and bit 31 is unusable on a
+ * 32-bit server (the engine's atoi() saturates). Each bit is one real
+ * weapon: scoped, deployed (set), silenced and detonator modes follow their
+ * base weapon. The server sends both values in CS_NOQUARTERINFO ("WO",
+ * "WO2") so item-pickup prediction and the limbo menu agree.
+ *
+ * g_weaponsOff: guns.
+ */
+#define WOF_KNIFE				1			// Axis knife
+#define WOF_KABAR				2			// Allied KA-BAR knife
+#define WOF_LUGER				4			// Luger (+ silenced Luger)
+#define WOF_COLT				8			// Colt .45 (+ silenced Colt)
+#define WOF_AKIMBO_LUGERS		16			// akimbo Lugers (+ silenced)
+#define WOF_AKIMBO_COLTS		32			// akimbo Colts (+ silenced)
+#define WOF_MP40				64
+#define WOF_THOMPSON			128
+#define WOF_STEN				256
+#define WOF_MP34				512			// Solothurn S1-100 (NQ)
+#define WOF_STG44				1024		// StG44 (NQ)
+#define WOF_BAR					2048		// Browning Automatic Rifle (NQ, + bipod)
+#define WOF_VENOM				4096		// Venom (NQ)
+#define WOF_MOBILE_MG42			8192		// (+ deployed)
+#define WOF_BROWNING			16384		// Browning .30 (NQ, + deployed)
+#define WOF_PANZERFAUST			32768
+#define WOF_BAZOOKA				65536		// (NQ)
+#define WOF_FLAMETHROWER		131072
+#define WOF_MORTAR				262144		// Allied mortar (+ set)
+#define WOF_MORTAR2				524288		// Axis mortar (NQ, + set)
+#define WOF_KAR98				1048576		// Axis engineer K43/Kar98 (rifle grenade: WOF2_GPG40)
+#define WOF_CARBINE				2097152		// Allied engineer M1 Garand (rifle grenade: WOF2_M7)
+#define WOF_GARAND				4194304		// covert ops M1 Garand (+ scope)
+#define WOF_K43					8388608		// covert ops K43 (+ scope)
+#define WOF_FG42				16777216	// (+ scope)
+#define WOF_SHOTGUN				33554432	// Winchester M1897 (NQ shotgun = Jaymod M97)
+#define WOF_JOHNSON				67108864	// Johnson M1941 (NQ, + scope)
+#define WOF_ALL					134217727	// every WOF_ bit above
+
+/* g_weaponsOff2: grenades, explosives, tools and moves. */
+#define WOF2_GRENADE			1			// Axis stick grenade
+#define WOF2_PINEAPPLE			2			// Allied frag grenade
+#define WOF2_GPG40				4			// Axis rifle grenade
+#define WOF2_M7					8			// Allied rifle grenade
+#define WOF2_DYNAMITE			16
+#define WOF2_LANDMINE			32			// standard landmine type
+#define WOF2_BBETTY				64			// Bouncing Betty landmine type (Jaymod)
+#define WOF2_PGAS				128			// poison-gas landmine type (Jaymod)
+#define WOF2_SATCHEL			256			// (+ detonator)
+#define WOF2_TRIPMINE			512			// laser tripmine (Jaymod)
+#define WOF2_SMOKE_BOMB			1024		// covert ops smoke grenade
+#define WOF2_POISON_GAS			2048		// poison-gas grenade (Jaymod)
+#define WOF2_MOLOTOV			4096		// molotov grenade type (Jaymod); OFF by default
+#define WOF2_AIRSTRIKE			8192		// field ops airstrike marker
+#define WOF2_ARTILLERY			16384		// field ops binocular artillery call
+#define WOF2_BINOCULARS			32768
+#define WOF2_SYRINGE			65536		// medic revive syringe
+#define WOF2_ADRENALINE			131072		// adrenaline syringe
+#define WOF2_POISON_SYRINGE		262144		// poison syringe (NQ)
+#define WOF2_ADRENALINE_SHARE	524288		// adrenaline-share syringe (Jaymod)
+#define WOF2_MEDKIT				1048576		// health packs
+#define WOF2_AMMOPACK			2097152		// ammo packs
+#define WOF2_PLIERS				4194304
+#define WOF2_FOOTKICK			8388608		// kick (NQ)
+#define WOF2_THROWING_KNIVES	16777216	// knife alt-fire throw (NQ)
+#define WOF2_ALL				33554431	// every WOF2_ bit above
+#define WOF2_DEFAULT			"4096"		// g_weaponsOff2 default: molotov off
+
+/* Which bit (and which cvar: 1 or 2) switches this weapon ID. 0 = none. */
+int BG_WeaponOffBit( int weapon, int *which );
+/* Is this specific weapon/type off? (thrown/placed entity type, or a gun) */
+qboolean BG_WeaponTypeIsOff( int weapon, int off1, int off2 );
+/* Is this inventory slot off? A landmine slot is off only when all three
+ * mine types are; a frag-grenade slot stays while molotovs are on. */
+qboolean BG_InventoryWeaponIsOff( int weapon, int off1, int off2 );
 
 typedef struct {
 	int kills, teamkills, killedby;
@@ -928,7 +1031,7 @@ extern int weapTeamConversion[];
 //#define WP_NUM_CAN_DISABLE 35 // IRATA: not used
 //extern int weaponCanDisable[WP_NUM_CAN_DISABLE];
 
-#define WP_NUM_CAN_RESTRICT 20 // used to read/write WeaponRestrictions
+#define WP_NUM_CAN_RESTRICT 17 // used to read/write WeaponRestrictions
 extern int weaponCanRestrict[WP_NUM_CAN_RESTRICT];
 //---
 
@@ -980,14 +1083,16 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 	(	w == WP_AKIMBO_COLT			|| w == WP_AKIMBO_LUGER			|| \
 		w == WP_AKIMBO_SILENCEDCOLT	|| w == WP_AKIMBO_SILENCEDLUGER )
 
+/* NewMod, 2026-12-05: compared an unrelated 'weapon' instead of 'w'. */
 #define IS_EXPLOSIVE_WEAPON(w) \
-	(	w == WP_GRENADE_LAUNCHER	|| weapon==WP_GRENADE_PINEAPPLE	|| \
-		w == WP_GPG40				|| weapon==WP_M7				|| \
-		w == WP_PANZERFAUST			|| weapon==WP_BAZOOKA			|| \
-		w == WP_MORTAR				|| weapon==WP_MORTAR_SET		|| \
-		w == WP_MORTAR2				|| weapon==WP_MORTAR2_SET		|| \
-		w == WP_DYNAMITE			|| weapon==WP_LANDMINE			|| \
-		w == WP_SATCHEL				|| weapon==WP_SATCHEL_DET	)
+	(	(w) == WP_GRENADE_LAUNCHER	|| (w) == WP_GRENADE_PINEAPPLE	|| \
+		(w) == WP_GPG40				|| (w) == WP_M7				|| \
+		(w) == WP_PANZERFAUST		|| (w) == WP_BAZOOKA			|| \
+		(w) == WP_MORTAR			|| (w) == WP_MORTAR_SET		|| \
+		(w) == WP_MORTAR2			|| (w) == WP_MORTAR2_SET		|| \
+		(w) == WP_DYNAMITE			|| (w) == WP_LANDMINE			|| \
+		(w) == WP_SATCHEL			|| (w) == WP_SATCHEL_DET		|| \
+		(w) == WP_TRIPMINE )
 
 // This is used in CG_ClassSkillForPosition and in some #defines here
 #define IS_HEAVY_WEAPON(w)	\
@@ -1080,7 +1185,8 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 		w == WP_ADRENALINE_SHARE	|| \
 		w == WP_PLIERS				|| w == WP_MEDKIT				|| \
 		w == WP_AMMO				|| w == WP_BINOCULARS			|| \
-		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE		 )
+		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE		|| \
+		w == WP_TRIPMINE )
 
 #define IS_SILENCED_WEAPON(w) \
 	(	w == WP_STEN				|| \
@@ -2612,6 +2718,7 @@ void PM_TraceAll( trace_t *trace, vec3_t start, vec3_t end );
 extern float chargeCost_Repair[NUM_SKILL_LEVELS];
 extern float chargeCost_Construct[NUM_SKILL_LEVELS];
 extern float chargeCost_Landmine[NUM_SKILL_LEVELS];
+extern float chargeCost_Tripmine[NUM_SKILL_LEVELS];	// NewMod: engineer laser tripmine
 extern float chargeCost_Dynamite[NUM_SKILL_LEVELS];
 extern float chargeCost_Satchel[NUM_SKILL_LEVELS];
 extern float chargeCost_Smoke[NUM_SKILL_LEVELS];
@@ -2689,7 +2796,7 @@ typedef struct BGweaponInfo_s {
 
 } weaponStatsInfo_t;
 
-extern weaponStatsInfo_t BG_Weapons[MAX_WEAPONS];
+extern weaponStatsInfo_t BG_Weapons[WP_NUM_WEAPONS];
 // end
 
 // for charge bar and pmove
@@ -2956,6 +3063,8 @@ float BG_GetFromTable( float* table, int *skillBits, int skillType );
 #define WHERE_HASH			65193
 #define SETVIEWPOS_HASH		137480
 #define SHRUG_HASH			66902
+#define MINETYPE_HASH		107201	// NewMod, 2026-12-05: /minetype
+#define NADETYPE_HASH		105150	// NewMod, 2026-12-06: /nadetype
 #define MYCREDITS_HASH		120547
 #define BET_HASH			37818
 #define ACCEPT_HASH			75884

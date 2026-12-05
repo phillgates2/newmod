@@ -1358,6 +1358,8 @@ void G_RemoveWeapons ( gentity_t *ent ) {
 	COM_BitClear(ent->client->ps.weapons, WP_ARTY);
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_MARKER);
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_BOMB);
+	COM_BitClear(ent->client->ps.weapons, WP_POISON_GAS);	/* NewMod, 2026-12-05 */
+	COM_BitClear(ent->client->ps.weapons, WP_TRIPMINE);		/* NewMod, 2026-12-05 */
 	COM_BitClear(ent->client->ps.weapons, WP_SATCHEL);
 }
 
@@ -1499,7 +1501,7 @@ extern "C" void ClientThink_checkWeapons( gentity_t *ent )
 		// disable/remove all weapons..
 		ent->client->ps.weapons[0] = 0;
 		ent->client->ps.weapons[1] = 0;
-		for ( i = WP_KNIFE; i < WP_NUM_WEAPONS; ++i ) {
+		for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
 			ent->client->ps.ammo[i] = 0;
 			ent->client->ps.ammoclip[i] = 0;
 #ifdef OMNIBOTS
@@ -1940,9 +1942,9 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	 * and airstrike availability before the next follow frame. */
 	if (!(client->ps.pm_flags & PMF_FOLLOW)) {
 		// jaquboss althud skill handling
-		client->ps.ammo[VERYBIGEXPLOSION]		= client->sess.skillpoints[SK_BATTLE_SENSE];
+		PS_HUDSKILL_BATTLESENSE(&client->ps)	= client->sess.skillpoints[SK_BATTLE_SENSE];
 		client->ps.ammo[WP_DUMMY_MG42]			= client->sess.skillpoints[SK_LIGHT_WEAPONS];
-		client->ps.ammoclip[VERYBIGEXPLOSION]	= client->sess.skillpoints[SK_HEAVY_WEAPONS];
+		PS_HUDSKILL_HEAVYWEAPONS(&client->ps)	= client->sess.skillpoints[SK_HEAVY_WEAPONS];
 		client->ps.ammoclip[WP_DUMMY_MG42]		= client->sess.skillpoints[BG_ClassSkillForClass(client->sess.playerType)];
 
 		// jaquboss check for airstrike
@@ -2131,6 +2133,12 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	}
 
 
+	/* NewMod, 2026-12-06: g_weaponsOff/g_weaponsOff2 - take switched-off
+	 * weapons away whatever gave them (also applies a live cvar change). */
+	if ( client->ps.pm_type != PM_SPECTATOR && !(client->ps.pm_flags & PMF_LIMBO) ) {
+		G_StripWeaponsOff( ent, qfalse );
+	}
+
 	ClientThink_doPmove( ent, ucmd );
 
 	// swap and latch button actions
@@ -2142,6 +2150,20 @@ extern "C" void ClientThink_real( gentity_t *ent )
 	client->oldwbuttons = client->wbuttons;
 	client->wbuttons = ucmd->wbuttons;
 	client->latched_wbuttons = client->wbuttons & ~client->oldwbuttons;
+
+	/* NewMod, 2026-12-05: alt-fire with landmines selected cycles the mine type */
+	if ( (client->latched_wbuttons & WBUTTON_ATTACK2) && client->ps.weapon == WP_LANDMINE &&
+		ent->health > 0 && !(client->ps.pm_flags & PMF_LIMBO) && client->ps.pm_type == PM_NORMAL ) {
+		G_CycleLandmineType( ent, 1, qtrue );
+	}
+	/* NewMod, 2026-12-06: ... and with grenades selected switches frag/molotov
+	 * (only while molotovs are on, so stock servers see no change). */
+	else if ( (client->latched_wbuttons & WBUTTON_ATTACK2) &&
+		(client->ps.weapon == WP_GRENADE_LAUNCHER || client->ps.weapon == WP_GRENADE_PINEAPPLE) &&
+		!G_WeaponOff( WP_MOLOTOV ) && !G_WeaponOff( client->ps.weapon ) &&
+		ent->health > 0 && !(client->ps.pm_flags & PMF_LIMBO) && client->ps.pm_type == PM_NORMAL ) {
+		G_SetGrenadeType( ent, client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ? GRENADE_TYPE_FRAG : GRENADE_TYPE_MOLOTOV, qtrue );
+	}
 
 	// Rafael - Activate
 	// Ridah, made it a latched event (occurs on keydown only)

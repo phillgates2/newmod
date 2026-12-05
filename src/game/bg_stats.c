@@ -36,8 +36,8 @@ static const weap_ws_convert_t aWeapID[WP_NUM_WEAPONS] = {
 	{ WP_ARTY,					WS_ARTILLERY		},
 	{ WP_SILENCER,				WS_LUGER			},
 	{ WP_DYNAMITE,				WS_DYNAMITE			},		// 15
-	{ WP_SMOKETRAIL,			WS_ARTILLERY		},
-	{ VERYBIGEXPLOSION,			WS_MAX 				},
+	{ WP_TRIPMINE,				WS_LANDMINE			},		// 16 tripmine kills count as mine kills
+	{ WP_POISON_GAS,			WS_POISON_GAS		},		// 17
 	{ WP_MEDKIT,				WS_MAX 				},
 	{ WP_BINOCULARS,			WS_MAX 				},
 	{ WP_PLIERS,				WS_MAX 				},		// 20
@@ -87,9 +87,13 @@ static const weap_ws_convert_t aWeapID[WP_NUM_WEAPONS] = {
 	{ WP_ADRENALINE_SHARE,		WS_MAX			},		// 63
 	/* NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons. */
 	{ WP_M97,					WS_M97			},		// 64
-	{ WP_POISON_GAS,			WS_POISON_GAS		},		// 65
+	{ WP_SMOKETRAIL,			WS_ARTILLERY		},		// 65
 	{ WP_LANDMINE_BBETTY,		WS_LANDMINE_BBETTY	},	// 66
 	{ WP_LANDMINE_PGAS,		WS_LANDMINE_PGAS	},	// 67
+	/* NewMod, 2026-12-05: these were missing and defaulted to WS_KNIFE (0). */
+	{ WP_MOLOTOV,			WS_MAX			},	// 68
+	{ VERYBIGEXPLOSION,			WS_MAX 				},		// 69
+	{ WP_MAPMORTAR,			WS_MAX			},	// 70
 };
 
 // Get right stats index based on weapon id

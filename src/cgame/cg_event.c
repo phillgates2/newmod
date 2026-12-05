@@ -150,7 +150,12 @@ obituaries_record_t obituaries_singleclient[MOD_NUM_MODS] = {
 	{ qfalse,	NULL,											NULL, 0 },	//	MOD_VENOM,					// 72
 	{ qfalse,	NULL,											NULL, 0 },	//	MOD_SHOVE,					// 73
 	{ qfalse,	NULL,											NULL, 0 },	//	MOD_THROWKNIFE,				// 74
-	{ qfalse,	NULL,											NULL, 0 }	//	MOD_JOHNSON_SCOPE,			// 75
+	{ qfalse,	NULL,											NULL, 0 },	//	MOD_JOHNSON_SCOPE,			// 75
+	/* NewMod, 2026-12-05: Jaymod-imported MODs */
+	{ qfalse,	NULL,											NULL, 0 },	//	MOD_M97,					// 76
+	{ qfalse,	"choked on poison gas.",						NULL, 0 },	//	MOD_POISON_GAS,				// 77
+	{ qfalse,	"burned to death.",								NULL, 0 },	//	MOD_MOLOTOV,				// 78
+	{ qfalse,	"walked into a tripmine.",						NULL, 0 }	//	MOD_TRIPMINE,				// 79
 };
 
 char obituary_message_gpg40_m7[28]		= "ate his own rifle grenade.\0";
@@ -233,7 +238,12 @@ obituaries_record_t obituaries_suicide[MOD_NUM_MODS] = {
 	{ qfalse,	(char *)&obituary_message_bulletguns,				NULL,	0 },	//	MOD_VENOM,					// 72
 	{ qtrue,	(char *)&obituary_message_default,					NULL,	0 },	//	MOD_SHOVE,					// 73
 	{ qfalse,	"played with knives!",								NULL,	0 },	//	MOD_THROWKNIFE,				// 74
-	{ qfalse,	(char *)&obituary_message_bulletguns,				NULL,	0 }		//	MOD_JOHNSON_SCOPE,			// 75
+	{ qfalse,	(char *)&obituary_message_bulletguns,				NULL,	0 },	//	MOD_JOHNSON_SCOPE,			// 75
+	/* NewMod, 2026-12-05: Jaymod-imported MODs */
+	{ qfalse,	(char *)&obituary_message_bulletguns,				NULL,	0 },	//	MOD_M97,					// 76
+	{ qfalse,	"inhaled his own poison gas.",						NULL,	0 },	//	MOD_POISON_GAS,				// 77
+	{ qfalse,	"played with fire.",								NULL,	0 },	//	MOD_MOLOTOV,				// 78
+	{ qfalse,	"tripped over his own laser.",						NULL,	0 }		//	MOD_TRIPMINE,				// 79
 };
 
 char obituary_message_gunneddown[20]			= "was gunned down by\0";
@@ -323,7 +333,12 @@ obituaries_record_t obituaries_kill[MOD_NUM_MODS] = {
 	{ qfalse,	"was ventilated",									"'s Venom.",									0 },	//	MOD_VENOM,					// 72
 	{ qtrue,	"was thrown to his doom by",						(char *)&obituary_message_period,				1 },	//	MOD_SHOVE,					// 73
 	{ qfalse,	"was impaled by",									"'s throwing knife.",							0 },	//	MOD_THROWKNIFE,				// 74
-	{ qfalse,	(char *)&obituary_message_sniped,					"'s Johnson.",									0 }		//	MOD_JOHNSON_SCOPE,			// 75
+	{ qfalse,	(char *)&obituary_message_sniped,					"'s Johnson.",									0 },	//	MOD_JOHNSON_SCOPE,			// 75
+	/* NewMod, 2026-12-05: Jaymod-imported MODs */
+	{ qfalse,	"was gunned down by",								"'s shotgun.",									0 },	//	MOD_M97,					// 76
+	{ qfalse,	"was gassed by",									"'s poison gas.",								0 },	//	MOD_POISON_GAS,				// 77
+	{ qfalse,	"was set alight by",								"'s molotov.",									0 },	//	MOD_MOLOTOV,				// 78
+	{ qfalse,	"tripped",										"'s laser tripmine.",							0 }		//	MOD_TRIPMINE,				// 79
 };
 
 
@@ -2424,7 +2439,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		else if( es->weapon == WP_DYNAMITE ) {
 			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.dynamitebounce1 );
 		}
-		else if( es->weapon == WP_LANDMINE ) {
+		else if( IS_LANDMINE_ENTITY_WEAPON(es->weapon) ) {
 			trap_S_StartSound (NULL, es->number, CHAN_AUTO, cgs.media.landminebounce1 );
 		}
 		else {
@@ -2521,6 +2536,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
+			case WP_TRIPMINE:
 			case WP_SATCHEL:
 			case WP_SATCHEL_DET:
 			case WP_SMOKE_BOMB:
@@ -2562,6 +2578,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 					case WP_LANDMINE:
 					case WP_LANDMINE_BBETTY:
 					case WP_LANDMINE_PGAS:
+					case WP_TRIPMINE:
 					case WP_SATCHEL:
 					case WP_SATCHEL_DET:
 					case WP_SMOKE_BOMB:

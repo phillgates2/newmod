@@ -928,6 +928,47 @@ qboolean CG_SpawnSmokeSprite( centity_t *cent, float dist ) {
 CG_RenderSmokeGrenadeSmoke
 ==============
 */
+/*
+NewMod, 2026-12-06: visible fire for a burning molotov (WP_MOLOTOV). The
+server sets effect1Time 16 while the bottle flies, grows it to 640 while it
+burns (G_MolotovExplode) and -1 while it dies out. Flames are short,
+upward flamethrower chunks around the bottle, plus a looping burn sound and
+an orange light.
+*/
+void CG_RenderMolotovFire( centity_t *cent )
+{
+	int		size = cent->currentState.effect1Time;
+	vec3_t	org, angles;
+	float	scale;
+
+	if ( size <= 16 ) {
+		cent->lastFuseSparkTime = 0;
+		return;
+	}
+	scale = size / 640.f;
+	if ( scale > 1.f ) {
+		scale = 1.f;
+	}
+
+	trap_S_AddLoopingSound( cent->lerpOrigin, vec3_origin, cgs.media.flameSound, (int)(64 + 191 * scale), 0 );
+	trap_R_AddLightToScene( cent->lerpOrigin, 160 + 200 * scale, 1.f + scale, 1.f, 0.55f, 0.15f, 0, 0 );
+
+	// a few new flame tongues every 60 ms
+	if ( cg.time - cent->lastFuseSparkTime < 60 ) {
+		return;
+	}
+	cent->lastFuseSparkTime = cg.time;
+
+	VectorCopy( cent->lerpOrigin, org );
+	org[0] += crandom() * 48.f * scale;
+	org[1] += crandom() * 48.f * scale;
+	org[2] += 4.f;
+	angles[PITCH] = -60.f - random() * 30.f;	// mostly up
+	angles[YAW] = random() * 360.f;
+	angles[ROLL] = 0.f;
+	CG_FireFlameChunks( cent, org, angles, 0.15f + 0.15f * scale, qtrue, qtrue );
+}
+
 void CG_RenderSmokeGrenadeSmoke( centity_t *cent, const weaponInfo_t *weapon )
 {
 	float spawnrate = ( 1.f / SMOKEBOMB_SPAWNRATE ) * SECONDS_1_F;

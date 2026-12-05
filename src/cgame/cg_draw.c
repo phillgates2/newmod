@@ -4389,6 +4389,7 @@ static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 		case WP_SATCHEL_DET:
 		case WP_SMOKE_BOMB:
 		case WP_POISON_GAS:
+		case WP_TRIPMINE:	// NewMod, 2026-12-05: charge-bar tool, no ammo text
 		case WP_BINOCULARS:
 			return weap;
 		case WP_KNIFE:
@@ -5112,13 +5113,13 @@ void CG_DrawSkillLevels() {
 
 			switch ( skill ){
 				case SK_BATTLE_SENSE:
-					skillpoints = cg.snap->ps.ammo[VERYBIGEXPLOSION];
+					skillpoints = PS_HUDSKILL_BATTLESENSE(&cg.snap->ps);
 					break;
 				case SK_LIGHT_WEAPONS:
 					skillpoints = cg.snap->ps.ammo[WP_DUMMY_MG42];
 					break;
 				case SK_HEAVY_WEAPONS:
-					skillpoints = cg.snap->ps.ammoclip[VERYBIGEXPLOSION];
+					skillpoints = PS_HUDSKILL_HEAVYWEAPONS(&cg.snap->ps);
 					break;
 				default:
 					skillpoints = cg.snap->ps.ammoclip[WP_DUMMY_MG42];

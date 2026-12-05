@@ -129,7 +129,7 @@ extern "C" DLLEXPORT intptr_t QDECL vmMain( intptr_t command, intptr_t arg0, int
 cg_t			cg;
 cgs_t			cgs;
 centity_t		cg_entities[MAX_GENTITIES];
-weaponInfo_t	cg_weapons[MAX_WEAPONS];
+weaponInfo_t	cg_weapons[WP_NUM_WEAPONS];	// NewMod: covers entity-only IDs too
 itemInfo_t		cg_items[MAX_ITEMS];
 
 vmCvar_t	cg_runpitch;
@@ -1726,6 +1726,7 @@ static void CG_RegisterGraphics( void ) {
 	CG_Fireteams_Setup();
 
 	cgs.media.railCoreShader =	trap_R_RegisterShaderNoMip( "railCore" );	// (SA) for debugging server traces
+	cgs.media.tripmineLaserShader = trap_R_RegisterShaderNoMip( "newmod/tripmineLaser" );	// NewMod, 2026-12-05
 	cgs.media.ropeShader =		trap_R_RegisterShader( "textures/props/cable_m01" );
 
 	cgs.media.thirdPersonBinocModel = trap_R_RegisterModel( "models/multiplayer/binocs/binocs.md3" );				// NERVE - SMF

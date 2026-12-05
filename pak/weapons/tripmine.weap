@@ -1,0 +1,38 @@
+// NewMod, 2026-12-05: engineer laser tripmine (WP_TRIPMINE, slot 16).
+// Reuses the stock landmine models; the laser itself is drawn by cgame
+// with the newmod/tripmineLaser shader (pak/scripts/newmod_tripmine.shader).
+weaponDef
+{
+	both {
+		name					"Tripmine"
+		statname				"Tripmine"
+		damage					300
+		splashdamage			300
+		splashdamage_radius		300
+		selfKillMessage			"tripped over his own laser."
+		KillMessage				"tripped"
+		KillMessage2			"'s laser tripmine."
+		GibbingWeapon
+	}
+
+	client {
+		weaponConfig			"models/multiplayer/landmine/weapon.cfg"
+		handsModel				"models/multiplayer/landmine/v_landmine_hand.md3"
+
+		weaponIcon				"icons/iconw_landmine"
+		weaponSelectedIcon		"icons/iconw_landmine_1_select"
+
+		alliedMissileModel		"models/multiplayer/landmine/landmine.md3"
+		axisMissileModel		"models/weapons2/smine/smine.md3"
+
+		firstPerson {
+			alliedModel			"models/multiplayer/landmine/v_landmine.md3"
+			axisModel			"models/weapons2/smine/v_smine.md3"
+		}
+
+		thirdPerson {
+			alliedModel			"models/multiplayer/landmine/landmine.md3"
+			axisModel			"models/weapons2/smine/smine.md3"
+		}
+	}
+}

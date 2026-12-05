@@ -577,7 +577,7 @@ qboolean ReviveEntity(gentity_t *ent, gentity_t *traceEnt, qboolean resuscitatio
 	qboolean	usedSyringe = qfalse;		// DHM - Nerve
 	int			ammo[MAX_WEAPONS];		// JPW NERVE total amount of ammo
 	int			ammoclip[MAX_WEAPONS];	// JPW NERVE ammo in clip
-	int			weapons[MAX_WEAPONS/(sizeof(int)*8)];	// JPW NERVE 128 bits for weapons held
+	int			weapons[MAX_WEAPONS/(sizeof(int)*8)];	// JPW NERVE 64 bits for weapons held (MAX_WEAPONS)
 
 	// heal the dude
 	// copy some stuff out that we'll wanna restore
@@ -1051,6 +1051,40 @@ void G_NM_ShareAdrenalineFire(gentity_t *ent, qboolean consumed) {
 refund:
 	/* NQ's maxclip is 1, but real syringe loadouts can be 10–15. */
 	if (consumed && *clip >= 0 && *clip < INT_MAX) ++*clip;
+}
+
+
+/*
+==============
+G_LandmineUnderwaterGroundOK
+
+NewMod, 2026-12-05: g_weapons WPF_UNDERWATER_LANDMINES (64). A landmine
+that has sunk to the bottom of water may be armed if it rests on solid
+world ground (a floor, not a wall, sky or no-impact surface), even when the
+mapper did not give that surface "surfaceparm landmine". 'ground' is the
+16-unit downward trace from the mine. Without the flag nothing changes.
+==============
+*/
+qboolean G_LandmineUnderwaterGroundOK( const gentity_t *mine, const trace_t *ground ) {
+	vec3_t point;
+
+	if ( !(g_weapons.integer & WPF_UNDERWATER_LANDMINES) || !mine || !ground ) {
+		return qfalse;
+	}
+	if ( ground->fraction >= 1.0f || ground->startsolid || ground->allsolid ||
+		ground->entityNum != ENTITYNUM_WORLD ) {
+		return qfalse;
+	}
+	if ( ground->surfaceFlags & (SURF_SKY | SURF_NOIMPACT) ) {
+		return qfalse;
+	}
+	if ( ground->plane.normal[2] < 0.7f ) {		// must be lying on a floor
+		return qfalse;
+	}
+
+	VectorCopy( mine->s.pos.trBase, point );
+	point[2] += 4.f;
+	return (trap_PointContents( point, -1 ) & CONTENTS_WATER) ? qtrue : qfalse;
 }
 
 /* Oz's adrenother uses the revival syringe and a full medic charge, rather
@@ -2053,13 +2087,20 @@ void Weapon_Engineer( gentity_t *ent ) {
 			return;
 		}
 
+		traceEnt = &g_entities[ tr.entityNum ];
+
 		// core: don't allow underwater plier if it is not enabled..
+		// NewMod, 2026-12-05: WPF_UNDERWATER_LANDMINES lets pliers reach a
+		// landmine (any type) under water without enabling all underwater pliers.
 		if ( !(g_weapons.integer & WPF_UNDERWATER_PLIERS) ) {
 			int contents = trap_PointContents( end, -1 );
-			if ( contents & CONTENTS_WATER ) return;
+			if ( contents & CONTENTS_WATER ) {
+				if ( !(g_weapons.integer & WPF_UNDERWATER_LANDMINES) ||
+					traceEnt->s.eType != ET_MISSILE || !IS_LANDMINE_ENTITY_WEAPON(traceEnt->s.weapon) ) {
+					return;
+				}
+			}
 		}
-
-		traceEnt = &g_entities[ tr.entityNum ];
 
 		if ( traceEnt->methodOfDeath == MOD_LANDMINE || traceEnt->methodOfDeath == MOD_POISON_GAS ) {
 			trace_t	tr2;
@@ -2078,7 +2119,10 @@ void Weapon_Engineer( gentity_t *ent ) {
 			trap_EngineerTrace( &tr2, traceEnt->s.pos.trBase, NULL, NULL, base, traceEnt->s.number, MASK_SHOT );
 
 			// ydnar: added "surfaceparm landmine" (SURF_LANDMINE) support
-			if( !(tr2.surfaceFlags & SURF_LANDMINE) || (tr2.entityNum != ENTITYNUM_WORLD && (!g_entities[tr2.entityNum].inuse || g_entities[tr2.entityNum].s.eType != ET_CONSTRUCTIBLE))) {
+			// NewMod, 2026-12-05: with WPF_UNDERWATER_LANDMINES, solid ground
+			// under water counts as landmine ground even without the surfaceparm.
+			if( (!(tr2.surfaceFlags & SURF_LANDMINE) && !G_LandmineUnderwaterGroundOK( traceEnt, &tr2 )) ||
+				(tr2.entityNum != ENTITYNUM_WORLD && (!g_entities[tr2.entityNum].inuse || g_entities[tr2.entityNum].s.eType != ET_CONSTRUCTIBLE))) {
 				trap_SendServerCommand(ent-g_entities, "cp \"Landmine cannot be armed here...\" 1");
 
 				G_FreeEntity( traceEnt );
@@ -2184,6 +2228,11 @@ evilbanigoto:
 					}
 				}
 			}
+		}
+		/* NewMod, 2026-12-05: pliers on a laser tripmine */
+		else if ( traceEnt->methodOfDeath == MOD_TRIPMINE && traceEnt->s.weapon == WP_TRIPMINE ) {
+			G_DefuseTripmine( ent, traceEnt );
+			return;
 		}
 		else if ( traceEnt->methodOfDeath == MOD_SATCHEL ) {
 			if( traceEnt->health >= 250 ) // have to do this so we don't score multiple times
@@ -3288,6 +3337,14 @@ void Weapon_Artillery(gentity_t *ent) {
 	float		traceheight, bottomtraceheight;
 	gentity_t	*bomb, *bomb2;
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_ARTILLERY */
+	if ( G_WeaponOff( WP_ARTY ) ) {
+		if ( ent && ent->client ) {
+			trap_SendServerCommand( ent - g_entities, "cp \"^3Artillery is switched off on this server.\" 1" );
+		}
+		return;
+	}
+
 	// core: no binocs (arty) in war mode..
 	if ( ((nq_War.integer & WARMODE_ENABLE)? qtrue : qfalse) ) {
 		return;
@@ -3627,121 +3684,625 @@ void G_MolotovExplode( gentity_t *ent ) {
 }
 
 /*
+==============
+Landmine types
+
+NewMod, 2026-12-05: the Jaymod Bouncing Betty and poison-gas mines no longer
+take inventory slots (the engine only networks 64 weapons). They are types
+of the ordinary landmine: alt-fire with landmines selected, or /minetype,
+cycles standard -> Bouncing Betty -> poison gas.
+==============
+*/
+static const char *landmineTypeNames[LANDMINE_TYPE_NUM] = {
+	"Standard landmine",
+	"Bouncing Betty",
+	"Poison gas mine",
+};
+
+static const weapon_t landmineTypeWeapons[LANDMINE_TYPE_NUM] = {
+	WP_LANDMINE, WP_LANDMINE_BBETTY, WP_LANDMINE_PGAS
+};
+
+/* NewMod, 2026-12-06: a switched-off type (g_weaponsOff2) is skipped; the
+ * next type that is on is used instead. */
+weapon_t G_LandmineTypeWeapon( const gentity_t *ent ) {
+	int type, i;
+
+	type = ( ent && ent->client ) ? ent->client->pers.landmineType : LANDMINE_TYPE_STANDARD;
+	if ( type < 0 || type >= LANDMINE_TYPE_NUM ) {
+		type = LANDMINE_TYPE_STANDARD;
+	}
+	for ( i = 0; i < LANDMINE_TYPE_NUM; ++i ) {
+		weapon_t w = landmineTypeWeapons[(type + i) % LANDMINE_TYPE_NUM];
+		if ( !G_WeaponOff( w ) ) {
+			return w;
+		}
+	}
+	return WP_LANDMINE;	// all off: the slot itself is stripped
+}
+
+void G_CycleLandmineType( gentity_t *ent, int step, qboolean announce ) {
+	int type, i;
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+
+	type = ent->client->pers.landmineType;
+	for ( i = 0; i < LANDMINE_TYPE_NUM; ++i ) {
+		type = (type + step) % LANDMINE_TYPE_NUM;
+		if ( type < 0 ) {
+			type += LANDMINE_TYPE_NUM;
+		}
+		if ( !G_WeaponOff( landmineTypeWeapons[type] ) ) {
+			break;
+		}
+		if ( !step ) {
+			step = 1;	// the requested type is off: move to the next one
+		}
+	}
+	ent->client->pers.landmineType = type;
+
+	if ( announce ) {
+		trap_SendServerCommand( ent - g_entities, va( "cp \"Landmine type: ^3%s\" 1", landmineTypeNames[type] ) );
+	}
+}
+
+/* /minetype [standard|betty|gas] - with no argument, cycle to the next type */
+void Cmd_MineType_f( gentity_t *ent ) {
+	char arg[MAX_TOKEN_CHARS];
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+
+	if ( trap_Argc() < 2 ) {
+		G_CycleLandmineType( ent, 1, qtrue );
+		return;
+	}
+
+	trap_Argv( 1, arg, sizeof(arg) );
+	if ( !Q_stricmp( arg, "standard" ) || !Q_stricmp( arg, "normal" ) || !Q_stricmp( arg, "0" ) ) {
+		ent->client->pers.landmineType = LANDMINE_TYPE_STANDARD;
+	}
+	else if ( !Q_stricmp( arg, "betty" ) || !Q_stricmp( arg, "bbetty" ) || !Q_stricmp( arg, "1" ) ) {
+		ent->client->pers.landmineType = LANDMINE_TYPE_BBETTY;
+	}
+	else if ( !Q_stricmp( arg, "gas" ) || !Q_stricmp( arg, "pgas" ) || !Q_stricmp( arg, "2" ) ) {
+		ent->client->pers.landmineType = LANDMINE_TYPE_PGAS;
+	}
+	else {
+		trap_SendServerCommand( ent - g_entities, "print \"usage: minetype [standard|betty|gas]\n\"" );
+		return;
+	}
+	G_CycleLandmineType( ent, 0, qtrue );
+}
+
+/*
+==============
+Per-weapon on/off switches
+
+NewMod, 2026-12-06: g_weaponsOff (guns, WOF_*) and g_weaponsOff2 (grenades,
+explosives, tools, WOF2_*). A set bit takes that weapon out of the game:
+ - limbo/selection refuses it (G_IsWeaponDisabled) and spawn falls back to
+   the next allowed class weapon;
+ - G_StripWeaponsOff() removes it from every inventory each frame, so it
+   also covers /give, war modes, level-up grants and a live cvar change;
+ - map/dropped weapon items of that kind can't be picked up (shared
+   BG_CanItemBeGrabbed, predicted from CS_NOQUARTERINFO "WO"/"WO2");
+ - artillery, the kick and throwing knives are blocked where they fire;
+ - landmine and grenade types that are off are skipped.
+Molotovs (WOF2_MOLOTOV) are a grenade type and are off by default.
+==============
+*/
+qboolean G_WeaponOff( int weapon ) {
+	return BG_WeaponTypeIsOff( weapon, g_weaponsOff.integer, g_weaponsOff2.integer );
+}
+
+qboolean G_InventoryWeaponOff( int weapon ) {
+	return BG_InventoryWeaponIsOff( weapon, g_weaponsOff.integer, g_weaponsOff2.integer );
+}
+
+static qboolean G_OwnedWeaponUsesSlot( const gclient_t *client, int slot, qboolean clip ) {
+	int i;
+
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( !COM_BitCheck( client->ps.weapons, i ) ) {
+			continue;
+		}
+		if ( clip ? (WeaponTable[i].clipindex == slot) : (WeaponTable[i].ammoindex == slot) ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/* Preferred replacement when the weapon in hand is switched off. */
+static const weapon_t weaponsOffFallback[] = {
+	WP_MP40, WP_THOMPSON, WP_STEN, WP_MP34, WP_STG44, WP_BAR, WP_SHOTGUN,
+	WP_KAR98, WP_CARBINE, WP_GARAND, WP_K43, WP_FG42, WP_JOHNSON,
+	WP_MOBILE_MG42, WP_MOBILE_BROWNING, WP_VENOM, WP_PANZERFAUST, WP_BAZOOKA,
+	WP_FLAMETHROWER, WP_MORTAR, WP_MORTAR2,
+	WP_AKIMBO_LUGER, WP_AKIMBO_COLT, WP_AKIMBO_SILENCEDLUGER, WP_AKIMBO_SILENCEDCOLT,
+	WP_LUGER, WP_COLT, WP_SILENCER, WP_SILENCED_COLT,
+	WP_KNIFE, WP_KNIFE_KABAR
+};
+
+weapon_t G_BestOwnedWeapon( const gclient_t *client ) {
+	int i;
+
+	for ( i = 0; i < (int)(sizeof(weaponsOffFallback) / sizeof(weaponsOffFallback[0])); ++i ) {
+		if ( COM_BitCheck( client->ps.weapons, weaponsOffFallback[i] ) ) {
+			return weaponsOffFallback[i];
+		}
+	}
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( i != WP_FOOTKICK && i != WP_ARTY && i != WP_DUMMY_MG42 && COM_BitCheck( client->ps.weapons, i ) ) {
+			return (weapon_t)i;
+		}
+	}
+	return WP_NONE;
+}
+
+/* Returns how many inventory weapons were removed. 'spawning': pick the
+ * replacement directly instead of asking the client to switch. */
+int G_StripWeaponsOff( gentity_t *ent, qboolean spawning ) {
+	gclient_t	*client;
+	int			i, removed = 0;
+
+	if ( !ent || !ent->client ) {
+		return 0;
+	}
+	client = ent->client;
+	if ( client->sess.sessionTeam == TEAM_SPECTATOR ) {
+		return 0;
+	}
+	if ( !g_weaponsOff.integer && !g_weaponsOff2.integer ) {
+		return 0;
+	}
+
+	for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+		if ( COM_BitCheck( client->ps.weapons, i ) && G_InventoryWeaponOff( i ) ) {
+			COM_BitClear( client->ps.weapons, i );
+			++removed;
+#ifdef OMNIBOTS
+			Bot_Event_RemoveWeapon( client->ps.clientNum, Bot_WeaponGameToBot( i ) );
+#endif
+		}
+	}
+
+	if ( removed ) {
+		/* Empty only the ammo/clip slots no remaining weapon uses (pistols
+		 * and akimbos, rifles and their grenades share some). */
+		for ( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
+			if ( i == WP_ARTY || i == WP_FOOTKICK || !G_InventoryWeaponOff( i ) ) {
+				continue;
+			}
+			if ( WeaponTable[i].clipindex == i && !G_OwnedWeaponUsesSlot( client, i, qtrue ) ) {
+				client->ps.ammoclip[i] = 0;
+			}
+			if ( WeaponTable[i].ammoindex == i && !G_OwnedWeaponUsesSlot( client, i, qfalse ) ) {
+				client->ps.ammo[i] = 0;
+			}
+		}
+	}
+
+	if ( (g_weaponsOff2.integer & WOF2_BINOCULARS) && (client->ps.stats[STAT_KEYS] & (1 << INV_BINOCS)) ) {
+		client->ps.stats[STAT_KEYS] &= ~(1 << INV_BINOCS);
+		client->ps.eFlags &= ~EF_ZOOMING;
+		++removed;
+	}
+
+	if ( removed && client->ps.weapon != WP_NONE && !COM_BitCheck( client->ps.weapons, client->ps.weapon ) ) {
+		if ( spawning ) {
+			client->ps.weapon = G_BestOwnedWeapon( client );
+			client->ps.weaponstate = WEAPON_READY;
+		}
+		else {
+			client->ps.weapon = WP_NONE;
+			G_AddEvent( ent, EV_WEAPONSWITCHED, 0 );	// client picks the next best weapon
+		}
+	}
+	return removed;
+}
+
+/*
+==============
+Grenade types
+
+NewMod, 2026-12-06: the Jaymod molotov uses the frag-grenade slot (the engine
+has no free inventory bit for it). With molotovs on (g_weaponsOff2 without
+WOF2_MOLOTOV), alt-fire with grenades selected or /nadetype switches between
+frag and molotov; both use the grenade ammo. If the team's frag grenade is
+switched off but molotovs are on, the slot throws only molotovs.
+==============
+*/
+weapon_t G_GrenadeTypeWeapon( const gentity_t *ent, weapon_t slot ) {
+	if ( G_WeaponOff( WP_MOLOTOV ) ) {
+		return slot;
+	}
+	if ( G_WeaponOff( slot ) ) {
+		return WP_MOLOTOV;
+	}
+	if ( ent && ent->client && ent->client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ) {
+		return WP_MOLOTOV;
+	}
+	return slot;
+}
+
+void G_SetGrenadeType( gentity_t *ent, int type, qboolean announce ) {
+	weapon_t	slot;
+	const char	*name;
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+	if ( type < 0 || type >= GRENADE_TYPE_NUM ) {
+		type = GRENADE_TYPE_FRAG;
+	}
+	ent->client->pers.grenadeType = type;
+
+	if ( !announce ) {
+		return;
+	}
+	slot = ent->client->sess.sessionTeam == TEAM_AXIS ? WP_GRENADE_LAUNCHER : WP_GRENADE_PINEAPPLE;
+	if ( G_WeaponOff( WP_MOLOTOV ) ) {
+		name = "Frag grenade (molotovs are switched off)";
+	}
+	else {
+		name = ( G_GrenadeTypeWeapon( ent, slot ) == WP_MOLOTOV ) ? "Molotov" : "Frag grenade";
+	}
+	trap_SendServerCommand( ent - g_entities, va( "cp \"Grenade type: ^3%s\" 1", name ) );
+}
+
+/* /nadetype [frag|molotov] - with no argument, switch to the other type */
+void Cmd_NadeType_f( gentity_t *ent ) {
+	char arg[MAX_TOKEN_CHARS];
+
+	if ( !ent || !ent->client ) {
+		return;
+	}
+	if ( trap_Argc() < 2 ) {
+		G_SetGrenadeType( ent, ent->client->pers.grenadeType == GRENADE_TYPE_MOLOTOV ? GRENADE_TYPE_FRAG : GRENADE_TYPE_MOLOTOV, qtrue );
+		return;
+	}
+	trap_Argv( 1, arg, sizeof(arg) );
+	if ( !Q_stricmp( arg, "frag" ) || !Q_stricmp( arg, "grenade" ) || !Q_stricmp( arg, "0" ) ) {
+		G_SetGrenadeType( ent, GRENADE_TYPE_FRAG, qtrue );
+	}
+	else if ( !Q_stricmp( arg, "molotov" ) || !Q_stricmp( arg, "fire" ) || !Q_stricmp( arg, "1" ) ) {
+		G_SetGrenadeType( ent, GRENADE_TYPE_MOLOTOV, qtrue );
+	}
+	else {
+		trap_SendServerCommand( ent - g_entities, "print \"usage: nadetype [frag|molotov]\n\"" );
+	}
+}
+
+/*
 ======================================================================
 
-G_TripMineThink
+Engineer laser tripmine
 
-NewMod, Arena.ai: ported from Jaymod g_missile.cpp. The armed tripmine
-periodically casts a trace along its facing direction; when it hits a
-player, it explodes immediately.
+NewMod, 2026-12-05: replaces the half-ported Jaymod tripmine. The engineer
+sticks the mine on a wall or floor within TRIPMINE_PLACE_DIST of their eye.
+After TRIPMINE_ARM_TIME it projects a laser along the surface normal (up to
+TRIPMINE_BEAM_RANGE). The beam is drawn for everyone. An enemy player who
+breaks it sets off the mine; the owner and their team can cross it safely.
+The blast is centred on the mine and goes through G_RadiusDamage with the
+owner as attacker and MOD_TRIPMINE, so friendly-fire rules, kill credit,
+XP and the g_slashKill 256 combat timer all work as for any other
+explosive. Enemy engineers (or the owner) can defuse it with pliers.
+
+Entity layout (ET_MISSILE, s.weapon = WP_TRIPMINE):
+	s.pos.trBase	mine position (TR_STATIONARY)
+	s.angles2		surface normal the mine is stuck to (beam direction)
+	s.origin2		beam end point (updated if the world changes)
+	s.teamNum		owner's team
+	s.clientNum		owner
+	s.modelindex2	1 once armed (the client draws the beam only then)
+	health			pliers defuse progress, 0..250 (shown on the hint bar)
 ======================================================================
 */
-void G_TripMineThink( gentity_t* ent ) {
-	trace_t trace;
+#define TRIPMINE_PLACE_DIST		96.f
+#define TRIPMINE_BEAM_RANGE		400.f
+#define TRIPMINE_MIN_BEAM		16.f
+#define TRIPMINE_ARM_TIME		2000
+#define TRIPMINE_SPACING		24.f
+#define TRIPMINE_DEFUSED		250
+
+static qboolean G_IsTripmine( const gentity_t *e ) {
+	return (qboolean)( e && e->inuse && e->s.eType == ET_MISSILE && e->s.weapon == WP_TRIPMINE &&
+		e->methodOfDeath == MOD_TRIPMINE );
+}
+
+int G_CountTripmines( const gentity_t *owner ) {
+	int i, count = 0;
+
+	if ( !owner ) {
+		return 0;
+	}
+
+	for ( i = MAX_CLIENTS; i < level.num_entities; ++i ) {
+		const gentity_t *e = &g_entities[i];
+		if ( G_IsTripmine(e) && e->parent == owner && e->r.ownerNum == owner->s.number ) {
+			++count;
+		}
+	}
+	return count;
+}
+
+/* Remove every tripmine owned by 'owner' (disconnect, team change, shuffle). */
+void G_FadeTripmines( gentity_t *owner ) {
+	int i;
+
+	if ( !owner ) {
+		return;
+	}
+
+	for ( i = MAX_CLIENTS; i < level.num_entities; ++i ) {
+		gentity_t *e = &g_entities[i];
+		if ( G_IsTripmine(e) && (e->parent == owner || e->r.ownerNum == owner->s.number) ) {
+			e->parent = NULL;
+			e->r.ownerNum = ENTITYNUM_NONE;
+			G_FreeEntity( e );
+		}
+	}
+}
+
+static void G_TripmineBeamStart( const gentity_t *mine, vec3_t start ) {
+	VectorMA( mine->s.pos.trBase, 2.f, mine->s.angles2, start );
+}
+
+/* Where the laser stops: the first solid surface along the normal. */
+static void G_TripmineBeamEnd( const gentity_t *mine, vec3_t end ) {
+	trace_t tr;
+	vec3_t start, stop;
+
+	G_TripmineBeamStart( mine, start );
+	VectorMA( start, TRIPMINE_BEAM_RANGE, mine->s.angles2, stop );
+	trap_Trace( &tr, start, NULL, NULL, stop, mine->s.number, MASK_SOLID );
+	VectorCopy( tr.endpos, end );
+}
+
+/* Is this a living enemy of the mine's team that may set it off? */
+static qboolean G_TripmineVictim( const gentity_t *mine, const gentity_t *e ) {
+	if ( !e->inuse || !e->client || e->health <= 0 ) {
+		return qfalse;
+	}
+	if ( e->client->sess.sessionTeam != TEAM_AXIS && e->client->sess.sessionTeam != TEAM_ALLIES ) {
+		return qfalse;
+	}
+	if ( e->client->ps.pm_type == PM_DEAD || e->client->ps.pm_type == PM_SPECTATOR ||
+		(e->client->ps.pm_flags & PMF_LIMBO) ) {
+		return qfalse;
+	}
+	return (qboolean)( e->client->sess.sessionTeam != mine->s.teamNum );
+}
+
+static void G_TripmineDetonate( gentity_t *mine ) {
+	mine->takedamage = qfalse;
+	mine->s.modelindex2 = 0;
+	mine->think = NULL;
+	mine->nextthink = 0;
+	G_ExplodeMissile( mine );	// MOD_TRIPMINE radius damage, owner = attacker
+}
+
+void G_TripMineThink( gentity_t *ent ) {
+	trace_t tr;
 	vec3_t start, end;
-	gentity_t* traceEnt;
-
-	VectorMA(ent->r.currentOrigin, 2, ent->s.origin2, start);
-	VectorMA(start, 2048, ent->s.origin2, end);
-
-	trap_Trace(&trace, start, NULL, NULL, end, ent->s.number, MASK_SHOT);
+	int skip, i;
 
 	ent->nextthink = level.time + SERVER_FRAMETIME_DELTA;
 
-	if(trace.fraction == 1.0f) {
-		// Nothing in the way — keep waiting
+	// the owner left the game or the server: the mine goes with them
+	if ( !ent->parent || !ent->parent->inuse || !ent->parent->client ||
+		ent->parent->client->sess.sessionTeam != ent->s.teamNum ) {
+		ent->think = G_FreeEntity;
+		ent->nextthink = level.time + SERVER_FRAMETIME_DELTA;
 		return;
 	}
 
-	if(trace.entityNum >= ENTITYNUM_NONE) {
-		return;
+	// keep the visible beam in step with the world (doors, constructibles)
+	G_TripmineBeamEnd( ent, end );
+	if ( DistanceSquared( end, ent->s.origin2 ) > 4.f ) {
+		VectorCopy( end, ent->s.origin2 );
+		trap_LinkEntity( ent );
 	}
 
-	traceEnt = &g_entities[trace.entityNum];
+	// walk the beam: teammates and corpses do not block it
+	G_TripmineBeamStart( ent, start );
+	skip = ent->s.number;
+	for ( i = 0; i < 8; ++i ) {
+		gentity_t *hit;
 
-	if(!Q_stricmp(traceEnt->classname, "player")) {
-		ent->think = G_ExplodeMissile;
+		trap_Trace( &tr, start, NULL, NULL, end, skip, CONTENTS_BODY );
+		if ( tr.fraction >= 1.0f || tr.entityNum >= ENTITYNUM_MAX_NORMAL ) {
+			return;
+		}
+
+		hit = &g_entities[tr.entityNum];
+		if ( G_TripmineVictim( ent, hit ) ) {
+			G_TripmineDetonate( ent );
+			return;
+		}
+
+		VectorCopy( tr.endpos, start );
+		skip = tr.entityNum;
 	}
 }
 
-/*
-======================================================================
+void G_TripMinePrime( gentity_t *ent ) {
+	vec3_t end;
 
-G_TripMinePrime
+	G_TripmineBeamEnd( ent, end );
+	VectorCopy( end, ent->s.origin2 );
+	ent->s.modelindex2 = 1;		// armed: clients draw the laser
+	trap_LinkEntity( ent );
 
-NewMod, Arena.ai: ported from Jaymod g_missile.cpp. After the 2000ms
-arming delay, the tripmine switches from priming to thinking (active
-detection).
-======================================================================
-*/
-void G_TripMinePrime( gentity_t* ent ) {
+	G_Sound( ent, G_SoundIndex( "sound/weapons/landmine/mine_on.wav" ) );
+
 	ent->think = G_TripMineThink;
-	ent->nextthink = level.time + 500;
+	ent->nextthink = level.time + SERVER_FRAMETIME_DELTA;
 }
 
 /*
-======================================================================
-
+==============
 G_PlaceTripmine
 
-NewMod, Arena.ai: ported from Jaymod g_weapon.cpp. Spawns an ET_BOMB
-entity at the player's feet with a 2000ms arming delay. The bomb uses
-dynamite models and explodes with 300 splash damage / MOD_TRIPMINE when
-a player crosses its tripwire.
-======================================================================
+Returns qtrue if a tripmine was placed (and the charge should be spent).
+==============
 */
-void G_PlaceTripmine( gentity_t* ent ) {
-	gentity_t* bomb;
-	trace_t tr;
-	vec3_t spot;
+qboolean G_PlaceTripmine( gentity_t *ent ) {
+	gentity_t	*bomb;
+	trace_t		tr;
+	vec3_t		eye, fwd, stop, spot, beamEnd, angles;
+	int			i, limit, damage, radius;
 
-	// Trace a short distance in front of the player to find where to place
-	VectorCopy(ent->r.currentOrigin, spot);
-	spot[2] += 16;
-
-	trap_Trace(&tr, ent->r.currentOrigin, NULL, NULL, spot, ent->s.number, MASK_SHOT);
-
-	if(tr.fraction < 1.0f) {
-		// Something in the way — place at the impact point
-		VectorCopy(tr.endpos, spot);
+	if ( !ent->client || ent->client->sess.playerType != PC_ENGINEER ) {
+		return qfalse;
 	}
 
-	spot[2] = tr.plane.normal[2] * 2;
+	limit = g_tripmines.integer;
+	if ( limit <= 0 ) {
+		trap_SendServerCommand( ent - g_entities, "cp \"Tripmines are disabled on this server.\" 1" );
+		return qfalse;
+	}
+
+	if ( G_CountTripmines( ent ) >= limit ) {
+		trap_SendServerCommand( ent - g_entities, va( "cp \"You already have %d tripmine%s placed.\" 1",
+			limit, limit == 1 ? "" : "s" ) );
+		return qfalse;
+	}
+
+	VectorCopy( ent->client->ps.origin, eye );
+	eye[2] += ent->client->ps.viewheight;
+	AngleVectors( ent->client->ps.viewangles, fwd, NULL, NULL );
+	VectorMA( eye, TRIPMINE_PLACE_DIST, fwd, stop );
+
+	trap_Trace( &tr, eye, NULL, NULL, stop, ent->s.number, MASK_SHOT );
+
+	if ( tr.startsolid || tr.allsolid || tr.fraction >= 1.0f ||
+		tr.entityNum != ENTITYNUM_WORLD || (tr.surfaceFlags & (SURF_SKY | SURF_NOIMPACT)) ) {
+		trap_SendServerCommand( ent - g_entities, "cp \"Aim at a nearby wall or floor to place a tripmine.\" 1" );
+		return qfalse;
+	}
+
+	if ( trap_PointContents( tr.endpos, -1 ) & CONTENTS_WATER ) {
+		trap_SendServerCommand( ent - g_entities, "cp \"Tripmines cannot be placed under water.\" 1" );
+		return qfalse;
+	}
+
+	VectorMA( tr.endpos, 3.f, tr.plane.normal, spot );
+
+	// no stacking several mines on the same spot
+	for ( i = MAX_CLIENTS; i < level.num_entities; ++i ) {
+		gentity_t *e = &g_entities[i];
+		if ( G_IsTripmine(e) && DistanceSquared( e->s.pos.trBase, spot ) < Square(TRIPMINE_SPACING) ) {
+			trap_SendServerCommand( ent - g_entities, "cp \"There is already a tripmine here.\" 1" );
+			return qfalse;
+		}
+	}
 
 	bomb = G_Spawn();
-	bomb->s.eType = ET_BOMB;
-	bomb->s.eFlags = 0;
-	bomb->s.weapon = WP_TRIPMINE;
-	bomb->parent = ent;
-	bomb->think = G_TripMinePrime;
-	bomb->nextthink = level.time + 2000;
+	bomb->classname				= "tripmine";
+	bomb->s.eType				= ET_MISSILE;
+	bomb->s.eFlags				= 0;
+	bomb->s.weapon				= WP_TRIPMINE;
+	bomb->s.clientNum			= ent->s.number;
+	bomb->s.teamNum				= ent->client->sess.sessionTeam;
+	bomb->s.modelindex2			= 0;
+	bomb->r.ownerNum			= ent->s.number;
+	bomb->parent				= ent;
+	bomb->r.svFlags				= SVF_IGNOREBMODELEXTENTS;
+	bomb->r.contents			= CONTENTS_CORPSE;	// pliers can reach it, players walk through
+	bomb->clipmask				= MASK_MISSILESHOT;
+	bomb->takedamage			= qfalse;
+	bomb->health				= 0;				// defuse progress
+	bomb->timestamp				= level.time + TRIPMINE_ARM_TIME;
 
-	// Set origin to the ground position
-	VectorCopy(spot, bomb->r.currentOrigin);
-	VectorCopy(spot, bomb->s.pos.trBase);
-	VectorCopy(spot, bomb->s.origin);
+	damage = BG_Weapons[WP_TRIPMINE].splashdamage > 0 ? BG_Weapons[WP_TRIPMINE].splashdamage : 300;
+	radius = BG_Weapons[WP_TRIPMINE].splashdamage_radius > 0 ? BG_Weapons[WP_TRIPMINE].splashdamage_radius : 300;
+	bomb->damage				= 0;
+	bomb->splashDamage			= damage;
+	bomb->splashRadius			= radius;
+	bomb->methodOfDeath			= MOD_TRIPMINE;
+	bomb->splashMethodOfDeath	= MOD_TRIPMINE;
 
-	// Tripwire direction: facing the player's view forward
-	AngleVectors(ent->client->ps.viewangles, bomb->s.origin2, NULL, NULL);
+	VectorSet( bomb->r.mins, -6.f, -6.f, -6.f );
+	VectorSet( bomb->r.maxs,  6.f,  6.f,  6.f );
 
-	bomb->splashDamage = 300;
-	bomb->splashRadius = 300;
-	bomb->methodOfDeath = MOD_TRIPMINE;
-	bomb->splashMethodOfDeath = MOD_TRIPMINE;
-	bomb->r.contents = CONTENTS_CORPSE;	// player can walk through
+	VectorCopy( tr.plane.normal, bomb->s.angles2 );
+	vectoangles( tr.plane.normal, angles );
+	G_SetAngle( bomb, angles );
 
-	// Set bbox
-	bomb->r.mins[0] = -12;
-	bomb->r.mins[1] = -12;
-	bomb->r.mins[2] = 0;
-	bomb->r.maxs[0] = 12;
-	bomb->r.maxs[1] = 12;
-	bomb->r.maxs[2] = 20;
+	bomb->s.pos.trType = TR_STATIONARY;
+	bomb->s.pos.trTime = level.time;
+	G_SetOrigin( bomb, spot );
 
-	// Copy the model from the player's current weapon
-	bomb->s.modelindex = ent->s.modelindex;
+	G_TripmineBeamEnd( bomb, beamEnd );
+	if ( Distance( spot, beamEnd ) < TRIPMINE_MIN_BEAM ) {
+		G_FreeEntity( bomb );
+		trap_SendServerCommand( ent - g_entities, "cp \"No room for the laser here.\" 1" );
+		return qfalse;
+	}
+	VectorCopy( beamEnd, bomb->s.origin2 );
+
+	bomb->think					= G_TripMinePrime;
+	bomb->nextthink				= level.time + TRIPMINE_ARM_TIME;
 
 	trap_LinkEntity( bomb );
+
+	trap_SendServerCommand( ent - g_entities, "cp \"Tripmine placed - arming...\" 1" );
+	return qtrue;
+}
+
+/*
+==============
+G_DefuseTripmine
+
+Pliers on a tripmine. Enemy engineers defuse it for XP; the owner may take
+their own mine back. Teammates cannot touch it. Returns qtrue if handled.
+==============
+*/
+qboolean G_DefuseTripmine( gentity_t *ent, gentity_t *mine ) {
+	qboolean owner, enemy;
+
+	if ( !G_IsTripmine(mine) || !ent->client ) {
+		return qfalse;
+	}
+
+	owner = (qboolean)( mine->r.ownerNum == ent->s.number );
+	enemy = (qboolean)( mine->s.teamNum != ent->client->sess.sessionTeam );
+	if ( !owner && !enemy ) {
+		return qtrue;	// a teammate's mine: leave it alone
+	}
+
+	if ( mine->health >= TRIPMINE_DEFUSED ) {
+		return qtrue;	// already done, don't score twice
+	}
+
+	mine->health += (int)BG_GetFromTable( disarmSpeed_LandMine, ent->client->sess.skillBits, SK_ENGINEER );
+	G_PrintClientSpammyCenterPrint( ent - g_entities, owner ? (char *)"Picking up tripmine..." : (char *)"Defusing tripmine..." );
+
+	if ( mine->health < TRIPMINE_DEFUSED ) {
+		return qtrue;
+	}
+
+	mine->health = 255;
+	trap_SendServerCommand( ent - g_entities, owner ? "cp \"Tripmine picked up.\" 1" : "cp \"Tripmine defused!\" 1" );
+
+	if ( enemy ) {
+		G_AddSkillPoints( ent, SK_EXPLOSIVES_AND_CONSTRUCTION, 4.f );
+		G_DEBUG_ADD_SKILL_POINTS( ent, SK_EXPLOSIVES_AND_CONSTRUCTION, 4.f, "defusing an enemy tripmine" );
+		if ( mine->parent && mine->parent->inuse && mine->parent->client ) {
+			trap_SendServerCommand( mine->parent - g_entities, "cp \"One of your tripmines was defused!\" 1" );
+		}
+	}
+
+	mine->parent = NULL;
+	mine->r.ownerNum = ENTITYNUM_NONE;
+	G_FreeEntity( mine );
+	return qtrue;
 }
 
 /*
@@ -4519,6 +5080,11 @@ void ThrowKnife( gentity_t *ent ) {
 	float		r = crandom()*(BG_Weapons[ent->s.weapon].spread/1000);
 	float 		u = crandom()*(BG_Weapons[ent->s.weapon].spread/1000);
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_THROWING_KNIVES */
+	if ( (g_weaponsOff2.integer & WOF2_THROWING_KNIVES) || G_WeaponOff( ent->s.weapon ) ) {
+		return;
+	}
+
 	CalcMuzzlePoints(ent, ent->s.weapon);
 
 	VectorScale(forward, 16, dir);
@@ -5016,6 +5582,11 @@ void Kick_Fire( gentity_t *ent ) {
 	vec3_t			forward, right, up, offset;
 	gentity_t		*tent;
 
+	/* NewMod, 2026-12-06: g_weaponsOff2 WOF2_FOOTKICK */
+	if ( G_WeaponOff( WP_FOOTKICK ) ) {
+		return;
+	}
+
 	// core: add a footkick "shot" to the weaponstats ...
 	// IRATA: do it here to count any usage
 	ent->client->sess.aWeaponStats[WS_FOOTKICK].atts++;
@@ -5271,7 +5842,9 @@ void FireWeapon( gentity_t *ent ) {
 
 		case WP_GRENADE_LAUNCHER:
 		case WP_GRENADE_PINEAPPLE:
-			pFiredShot = weapon_grenadelauncher_fire( ent, ent->s.weapon );
+			/* NewMod, 2026-12-06: the grenade slot throws a molotov when that
+			 * type is selected (or frags are off) and molotovs are on. */
+			pFiredShot = weapon_grenadelauncher_fire( ent, G_GrenadeTypeWeapon( ent, (weapon_t)ent->s.weapon ) );
 			break;
 
 		case WP_DYNAMITE:
@@ -5283,7 +5856,9 @@ void FireWeapon( gentity_t *ent ) {
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
 			jP_DoChargeCost(ent, SK_ENGINEER, BG_GetFromTable(chargeCost_Landmine, ent->client->sess.skillBits, SK_ENGINEER));
-			pFiredShot = weapon_grenadelauncher_fire( ent, ent->s.weapon );
+			/* NewMod, 2026-12-05: the placed mine carries the selected type in
+			 * s.weapon; LandMinePostTrigger() switches on it. */
+			pFiredShot = weapon_grenadelauncher_fire( ent, G_LandmineTypeWeapon( ent ) );
 			break;
 
 		case WP_SMOKE_BOMB:
@@ -5294,8 +5869,11 @@ void FireWeapon( gentity_t *ent ) {
 			break;
 
 		case WP_TRIPMINE:
-			// place a tripmine on the ground at the player's feet
-			G_PlaceTripmine( ent );
+			/* NewMod, 2026-12-05: stick a laser tripmine on the wall/floor the
+			 * engineer is aiming at; only a successful placement costs charge. */
+			if ( G_PlaceTripmine( ent ) ) {
+				jP_DoChargeCost(ent, SK_ENGINEER, BG_GetFromTable(chargeCost_Tripmine, ent->client->sess.skillBits, SK_ENGINEER));
+			}
 			break;
 
 		case WP_MAPMORTAR:

@@ -52,6 +52,10 @@ static void (*to_entity)(playerState_t *, entityState_t *, int, qboolean);
 static trace_t injection_traces[2];
 static int trace_count, point_contents;
 static int command_argc, command_messages, follow_fixture;
+/* NewMod, 2026-12-05: laser tripmine fixture. Placement (MASK_SHOT) hits a
+ * wall 48 units ahead (normal -X); the beam (MASK_SOLID) stops 300 units out;
+ * the tripwire (CONTENTS_BODY) hits tripmine_victim (or nothing). */
+static int tripmine_fixture, tripmine_victim = ENTITYNUM_NONE, tripmine_place_fail;
 static char command_reply[512];
 static const char *command_name = "adrenother", *command_argument = "extra";
 static float trace_lengths[2];
@@ -123,14 +127,14 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         snprintf((char *)a[1], (size_t)a[2], "%s", a[0] == 0 ? command_name : command_argument);
         return 0;
     case G_SEND_SERVER_COMMAND:
-        CHECK(n == 2 && (a[0] == 0 || (follow_fixture && a[0] >= -1 && a[0] < MAX_CLIENTS)));
+        CHECK(n == 2 && (a[0] == 0 || ((follow_fixture || tripmine_fixture) && a[0] >= -1 && a[0] < MAX_CLIENTS)));
         ++command_messages;
         snprintf(command_reply, sizeof(command_reply), "%s", (const char *)a[1]);
         return 0;
     case G_GET_CONFIGSTRING:
-        CHECK(follow_fixture && n == 3 && a[2] > 0);
+        CHECK((follow_fixture || tripmine_fixture) && n == 3 && a[2] > 0);
         snprintf((char *)a[1], (size_t)a[2], "%s", ""); return 0;
-    case G_SET_CONFIGSTRING: CHECK(follow_fixture && n == 2); return 0;
+    case G_SET_CONFIGSTRING: CHECK((follow_fixture || tripmine_fixture) && n == 2); return 0;
     case G_GET_USERINFO:
         CHECK(follow_fixture && n == 3 && a[2] > 0);
         snprintf((char *)a[1], (size_t)a[2], "\\name\\Viewer\\rate\\25000\\ip\\10.0.0.2:27960");
@@ -143,8 +147,32 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     }
     case G_UNLINKENTITY:
-        CHECK(follow_fixture && n == 1); ((gentity_t *)a[0])->r.linked = qfalse; return 0;
-    case G_TRACE: {
+        CHECK((follow_fixture || tripmine_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qfalse; return 0;
+    case G_LINKENTITY:
+        CHECK(tripmine_fixture && n == 1); ((gentity_t *)a[0])->r.linked = qtrue; return 0;
+    case G_LOCATE_GAME_DATA: CHECK(tripmine_fixture && n == 5); return 0;
+    case G_ENTITIES_IN_BOX: CHECK(tripmine_fixture && n == 4); return 0;
+    case G_TRACE: if (tripmine_fixture) {
+        trace_t *tr = (trace_t *)a[0];
+        const float *start = (const float *)a[1], *end = (const float *)a[4];
+        float dx = end[0] - start[0], dy = end[1] - start[1], dz = end[2] - start[2];
+        float len = sqrtf(dx * dx + dy * dy + dz * dz), frac = 1.0f;
+        int i;
+        CHECK(n == 7 && a[2] == 0 && a[3] == 0);
+        memset(tr, 0, sizeof(*tr)); tr->entityNum = ENTITYNUM_NONE;
+        if (a[6] == MASK_SHOT) {            /* placement: wall 48 units ahead */
+            if (!tripmine_place_fail && len > 48.f) { frac = 48.f / len; tr->entityNum = ENTITYNUM_WORLD; }
+            tr->plane.normal[0] = -1.f;
+        } else if (a[6] == MASK_SOLID) {    /* beam: blocked 300 units out */
+            if (len > 300.f) { frac = 300.f / len; tr->entityNum = ENTITYNUM_WORLD; }
+        } else {                            /* tripwire */
+            CHECK(a[6] == CONTENTS_BODY);
+            if (tripmine_victim != ENTITYNUM_NONE && a[5] != tripmine_victim) { frac = 0.5f; tr->entityNum = tripmine_victim; }
+        }
+        tr->fraction = frac;
+        for (i = 0; i < 3; ++i) tr->endpos[i] = start[i] + (end[i] - start[i]) * frac;
+        return 0;
+    } else {
         trace_t *tr = (trace_t *)a[0];
         const float *start = (const float *)a[1], *end = (const float *)a[4];
         int idx = trace_count++;
@@ -219,7 +247,8 @@ static void test_registration(void) {
     long (*hash)(const char *) = sym("BG_StringHashValue");
     int (*find_string)(char *, animStringItem_t *, qboolean) = sym("BG_IndexForString");
     size_t i;
-    CHECK(WP_ADRENALINE_SHARE == 63 && WP_NUM_WEAPONS <= MAX_WEAPONS);
+    CHECK(WP_ADRENALINE_SHARE == 63 && MAX_WEAPONS == 64 && WP_FIRST_ENTITY_ONLY == MAX_WEAPONS);
+    CHECK(WP_TRIPMINE == 16 && WP_POISON_GAS == 17 && IS_INVENTORY_WEAPON(WP_TRIPMINE) && !IS_INVENTORY_WEAPON(WP_M97));
     CHECK(IL_TEAM_TEAM_CTF_BLUEFLAG == (int)(sizeof(nq_item_names) / sizeof(nq_item_names[0])));
     CHECK(IL_WEAPON_ADRENALINE_SHARE == IL_TEAM_TEAM_CTF_BLUEFLAG + 1);
     CHECK(*num_items == IL_NUM_ITEMS && !items[*num_items].classname);
@@ -1156,6 +1185,250 @@ static void test_no_kill_in_combat(void) {
     slash->integer = 0; lev->match_pause = PAUSE_NONE;
 }
 
+/* NewMod, 2026-12-05: engineer laser tripmine and landmine types through
+ * the real module code with synthetic traces (no engine, no rendering). */
+static void test_tripmines(void) {
+    qboolean (*place)(gentity_t *) = sym("G_PlaceTripmine");
+    qboolean (*defuse)(gentity_t *, gentity_t *) = sym("G_DefuseTripmine");
+    int (*count)(const gentity_t *) = sym("G_CountTripmines");
+    void (*fade)(gentity_t *) = sym("G_FadeTripmines");
+    void (*prime)(gentity_t *) = sym("G_TripMinePrime");
+    void (*think)(gentity_t *) = sym("G_TripMineThink");
+    weapon_t (*mine_weapon)(const gentity_t *) = sym("G_LandmineTypeWeapon");
+    void (*cycle)(gentity_t *, int, qboolean) = sym("G_CycleLandmineType");
+    void (*dispatch)(int) = sym("ClientCommand");
+    qboolean (*give)(gclient_t *, weapon_t, int, int, qboolean) = sym("AddWeaponToPlayer");
+    void (*class_tools)(gclient_t *) = sym("G_AddClassSpecificTools");
+    vmCvar_t *limit = sym("g_tripmines");
+    gentity_t *mine = NULL, *second = NULL;
+    int i;
+
+    setup_server(); lev->time = 50000;
+    ((void (*)(void))sym("G_InitFreeEntitiesChain"))();
+    tripmine_fixture = 1; tripmine_victim = ENTITYNUM_NONE; tripmine_place_fail = 0;
+    clients[0].sess.playerType = PC_ENGINEER; clients[0].sess.sessionTeam = TEAM_AXIS;
+    clients[1].sess.playerType = PC_ENGINEER; clients[1].sess.sessionTeam = TEAM_ALLIES;
+    clients[0].ps.viewheight = 40; clients[0].ps.weapon = WP_TRIPMINE;
+    limit->integer = 2;
+
+    /* Entity-only IDs never reach the 64-slot inventory. */
+    CHECK(!give(&clients[0], WP_M97, 10, 10, qfalse) && !check_bit(clients[0].ps.weapons, WP_M97 & 63));
+    CHECK(!give(&clients[0], WP_LANDMINE_BBETTY, 1, 1, qfalse));
+    class_tools(&clients[0]);
+    CHECK(check_bit(clients[0].ps.weapons, WP_TRIPMINE) && check_bit(clients[0].ps.weapons, WP_LANDMINE));
+    memset(clients[0].ps.weapons, 0, sizeof(clients[0].ps.weapons));
+    limit->integer = 0; class_tools(&clients[0]);
+    CHECK(!check_bit(clients[0].ps.weapons, WP_TRIPMINE));
+    command_messages = 0; CHECK(!place(&ents[0]) && strstr(command_reply, "disabled"));
+    limit->integer = 2;
+
+    /* Only engineers; nothing to stick to = no mine. */
+    clients[0].sess.playerType = PC_MEDIC; CHECK(!place(&ents[0]));
+    clients[0].sess.playerType = PC_ENGINEER;
+    tripmine_place_fail = 1; CHECK(!place(&ents[0]) && strstr(command_reply, "wall or floor"));
+    tripmine_place_fail = 0;
+
+    /* Placement on the wall ahead (+X, normal -X). */
+    CHECK(place(&ents[0]) && count(&ents[0]) == 1);
+    for (i = MAX_CLIENTS; i < lev->num_entities; ++i)
+        if (ents[i].inuse && ents[i].s.weapon == WP_TRIPMINE) { mine = &ents[i]; break; }
+    CHECK(mine && mine->s.eType == ET_MISSILE && mine->methodOfDeath == MOD_TRIPMINE);
+    CHECK(mine->splashMethodOfDeath == MOD_TRIPMINE && mine->parent == &ents[0] && mine->r.ownerNum == 0);
+    CHECK(mine->s.teamNum == TEAM_AXIS && mine->s.modelindex2 == 0 && mine->splashDamage == 300);
+    CHECK(fabsf(mine->s.angles2[0] + 1.f) < 0.001f && fabsf(mine->s.pos.trBase[0] - 45.f) < 0.01f);
+    CHECK(mine->think == prime && mine->nextthink == lev->time + 2000 && !mine->takedamage);
+    CHECK(fabsf(mine->s.origin2[0] - (45.f - 2.f - 300.f)) < 0.5f);   /* beam stops at the solid */
+
+    /* Same spot again is refused; elsewhere is fine; the limit holds. */
+    CHECK(!place(&ents[0]) && strstr(command_reply, "already a tripmine"));
+    clients[0].ps.origin[1] = 64.f;
+    CHECK(place(&ents[0]) && count(&ents[0]) == 2);
+    for (i = MAX_CLIENTS; i < lev->num_entities; ++i)
+        if (ents[i].inuse && ents[i].s.weapon == WP_TRIPMINE && &ents[i] != mine) { second = &ents[i]; break; }
+    CHECK(second);
+    clients[0].ps.origin[1] = 128.f;
+    CHECK(!place(&ents[0]) && strstr(command_reply, "already have 2"));
+    limit->integer = 3; CHECK(place(&ents[0]) && count(&ents[0]) == 3); limit->integer = 2;
+
+    /* Arming: the laser is flagged for every client. */
+    prime(mine);
+    CHECK(mine->s.modelindex2 == 1 && mine->think == think);
+
+    /* Teammates and the owner can cross the beam. */
+    ents[2].inuse = qtrue; ents[2].client = &clients[2]; ents[2].health = 100; ents[2].s.number = 2;
+    clients[2].sess.sessionTeam = TEAM_AXIS; clients[2].ps.pm_type = PM_NORMAL;
+    tripmine_victim = 2; think(mine); CHECK(mine->inuse && mine->s.eType == ET_MISSILE);
+    tripmine_victim = 0; think(mine); CHECK(mine->inuse && mine->s.eType == ET_MISSILE);
+    /* A dead enemy does not set it off either. */
+    ents[1].health = 0; tripmine_victim = 1; think(mine); CHECK(mine->s.eType == ET_MISSILE);
+    ents[1].health = 100;
+
+    /* An enemy breaking the beam detonates it (MOD_TRIPMINE splash, owner = attacker). */
+    tripmine_victim = 1; think(mine);
+    CHECK(mine->s.eType == ET_GENERAL && mine->freeAfterEvent && mine->think == NULL);
+    tripmine_victim = ENTITYNUM_NONE;
+    mine->inuse = qfalse;
+    CHECK(count(&ents[0]) == 2);
+
+    /* Pliers: teammates can't, enemies defuse over several hits, owner picks up. */
+    CHECK(defuse(&ents[2], second) && second->inuse && second->health == 0);
+    for (i = 0; i < 100 && second->inuse; ++i) CHECK(defuse(&ents[1], second));
+    CHECK(!second->inuse && count(&ents[0]) == 1);
+    for (i = MAX_CLIENTS; i < lev->num_entities; ++i)
+        if (ents[i].inuse && ents[i].s.weapon == WP_TRIPMINE) { second = &ents[i]; break; }
+    for (i = 0; i < 100 && second->inuse; ++i) CHECK(defuse(&ents[0], second));
+    CHECK(!second->inuse && count(&ents[0]) == 0);
+
+    /* Owner leaves or switches team: mines go with them. */
+    clients[0].ps.origin[1] = 512.f; CHECK(place(&ents[0]));
+    clients[0].ps.origin[1] = 640.f; CHECK(place(&ents[0]) && count(&ents[0]) == 2);
+    fade(&ents[0]); CHECK(count(&ents[0]) == 0);
+    clients[0].ps.origin[1] = 768.f; CHECK(place(&ents[0]));
+    for (i = MAX_CLIENTS; i < lev->num_entities; ++i)
+        if (ents[i].inuse && ents[i].s.weapon == WP_TRIPMINE) { mine = &ents[i]; break; }
+    clients[0].sess.sessionTeam = TEAM_ALLIES; think(mine);
+    CHECK(mine->think != think);
+    clients[0].sess.sessionTeam = TEAM_AXIS;
+
+    /* Landmine types: cycle and /minetype. */
+    clients[0].pers.landmineType = 0;
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE);
+    cycle(&ents[0], 1, qfalse); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_BBETTY);
+    cycle(&ents[0], 1, qfalse); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_PGAS);
+    cycle(&ents[0], 1, qfalse); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE);
+    cycle(&ents[0], -1, qfalse); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_PGAS);
+    command_argc = 2; command_name = "minetype"; command_argument = "betty"; dispatch(0);
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_BBETTY && strstr(command_reply, "Bouncing Betty"));
+    command_argument = "standard"; dispatch(0); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE);
+    command_argument = "bogus"; dispatch(0); CHECK(strstr(command_reply, "usage") && mine_weapon(&ents[0]) == WP_LANDMINE);
+    command_argc = 1; dispatch(0); CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_BBETTY);
+    command_argument = "extra"; command_name = "adrenother";
+
+    tripmine_fixture = 0;
+}
+
+/* g_weapons 64 (WPF_UNDERWATER_LANDMINES): sunken mines on solid floor count as mine ground. */
+static void test_underwater_landmines(void) {
+    qboolean (*ok)(const gentity_t *, const trace_t *) = sym("G_LandmineUnderwaterGroundOK");
+    gentity_t mine; trace_t ground; int saved = weapons->integer;
+
+    setup_server();
+    memset(&mine, 0, sizeof(mine)); memset(&ground, 0, sizeof(ground));
+    mine.s.weapon = WP_LANDMINE; mine.s.eType = ET_MISSILE;
+    ground.fraction = 0.5f; ground.entityNum = ENTITYNUM_WORLD; ground.plane.normal[2] = 1.f;
+    point_contents = CONTENTS_WATER;
+
+    weapons->integer = 0;  CHECK(!ok(&mine, &ground));                /* off by default */
+    weapons->integer = WPF_UNDERWATER_PLIERS; CHECK(!ok(&mine, &ground));
+    weapons->integer = WPF_UNDERWATER_LANDMINES; CHECK(ok(&mine, &ground));
+    mine.s.weapon = WP_LANDMINE_BBETTY; CHECK(ok(&mine, &ground));
+    mine.s.weapon = WP_LANDMINE_PGAS; CHECK(ok(&mine, &ground));
+    point_contents = 0; CHECK(!ok(&mine, &ground));                  /* dry: surfaceparm rule */
+    point_contents = CONTENTS_WATER;
+    ground.fraction = 1.f; CHECK(!ok(&mine, &ground));               /* still sinking / mid-water */
+    ground.fraction = 0.5f; ground.plane.normal[2] = 0.3f; CHECK(!ok(&mine, &ground)); /* wall */
+    ground.plane.normal[2] = 1.f; ground.entityNum = 5; CHECK(!ok(&mine, &ground));     /* not world */
+    ground.entityNum = ENTITYNUM_WORLD; ground.surfaceFlags = SURF_SKY; CHECK(!ok(&mine, &ground));
+    ground.surfaceFlags = 0; ground.startsolid = qtrue; CHECK(!ok(&mine, &ground));
+    ground.startsolid = qfalse; CHECK(ok(&mine, &ground)); CHECK(!ok(NULL, &ground));
+    point_contents = 0; weapons->integer = saved;
+}
+
+/* g_weaponsOff / g_weaponsOff2: per-weapon on/off bits. */
+static void test_weapons_off(void) {
+    int (*off_bit)(int, int *) = sym("BG_WeaponOffBit");
+    qboolean (*inv_off)(int, int, int) = sym("BG_InventoryWeaponIsOff");
+    int (*strip)(gentity_t *, qboolean) = sym("G_StripWeaponsOff");
+    weapon_t (*nade_type)(const gentity_t *, weapon_t) = sym("G_GrenadeTypeWeapon");
+    weapon_t (*mine_weapon)(const gentity_t *) = sym("G_LandmineTypeWeapon");
+    qboolean (*disabled)(gentity_t *, weapon_t, qboolean) = sym("G_IsWeaponDisabled");
+    qboolean (*grabbable)(const entityState_t *, const playerState_t *, int *, int) = sym("BG_CanItemBeGrabbed");
+    gitem_t *(*find_item)(weapon_t) = sym("BG_FindItemForWeapon");
+    gitem_t *itemlist = sym("bg_itemlist");
+    vmCvar_t *off1 = sym("g_weaponsOff"), *off2 = sym("g_weaponsOff2");
+    gclient_t *cl = &clients[0];
+    entityState_t item_es;
+    int w, which, bit, seen1 = 0, seen2 = 0;
+
+    /* Every inventory weapon except the internal slots has a bit; the two
+     * cvars stay below bit 31 and the _ALL masks match. */
+    for (w = WP_KNIFE; w < WP_NUM_WEAPONS; ++w) {
+        bit = off_bit(w, &which);
+        if (w == WP_DUMMY_MG42 || w == WP_SMOKETRAIL || w == VERYBIGEXPLOSION || w == WP_MAPMORTAR) {
+            CHECK(!bit && !which); continue;
+        }
+        CHECK(bit > 0 && (bit & (bit - 1)) == 0 && (which == 1 || which == 2));
+        if (which == 1) seen1 |= bit; else seen2 |= bit;
+    }
+    seen2 |= WOF2_THROWING_KNIVES;      /* a move, not a weapon ID */
+    CHECK(seen1 == WOF_ALL && seen2 == WOF2_ALL && WOF_ALL < 0x40000000 && WOF2_ALL < 0x40000000);
+    /* modes follow the base weapon */
+    CHECK(off_bit(WP_GARAND_SCOPE, NULL) == WOF_GARAND && off_bit(WP_MOBILE_MG42_SET, NULL) == WOF_MOBILE_MG42);
+    CHECK(off_bit(WP_SILENCER, NULL) == WOF_LUGER && off_bit(WP_SATCHEL_DET, NULL) == WOF2_SATCHEL);
+    CHECK(off_bit(WP_M97, NULL) == WOF_SHOTGUN && off_bit(WP_MOLOTOV, &which) == WOF2_MOLOTOV && which == 2);
+    /* slot rules */
+    CHECK(!inv_off(WP_LANDMINE, 0, WOF2_LANDMINE | WOF2_BBETTY));
+    CHECK(inv_off(WP_LANDMINE, 0, WOF2_LANDMINE | WOF2_BBETTY | WOF2_PGAS));
+    CHECK(!inv_off(WP_GRENADE_LAUNCHER, 0, WOF2_GRENADE));                 /* molotovs on */
+    CHECK(inv_off(WP_GRENADE_LAUNCHER, 0, WOF2_GRENADE | WOF2_MOLOTOV));
+    CHECK(!inv_off(WP_ARTY, 0, WOF2_ALL) && !inv_off(WP_FOOTKICK, 0, WOF2_ALL));
+
+    setup_server(); lev->time = 60000;
+    off1->integer = 0; off2->integer = WOF2_MOLOTOV;
+    memset(cl->ps.weapons, 0, sizeof(cl->ps.weapons));
+    memset(cl->ps.ammo, 0, sizeof(cl->ps.ammo)); memset(cl->ps.ammoclip, 0, sizeof(cl->ps.ammoclip));
+    set_bit(cl->ps.weapons, WP_MP40); set_bit(cl->ps.weapons, WP_LUGER);
+    set_bit(cl->ps.weapons, WP_AKIMBO_LUGER); set_bit(cl->ps.weapons, WP_GRENADE_LAUNCHER);
+    set_bit(cl->ps.weapons, WP_LANDMINE);
+    cl->ps.ammoclip[WP_MP40] = 30; cl->ps.ammo[WP_LUGER] = 24; cl->ps.ammoclip[WP_LUGER] = 8;
+    cl->ps.ammoclip[WP_AKIMBO_LUGER] = 8; cl->ps.ammoclip[WP_GRENADE_LAUNCHER] = 4;
+    cl->ps.stats[STAT_KEYS] = 1 << INV_BINOCS; cl->ps.weapon = WP_MP40;
+    cl->ps.ammo[WP_FOOTKICK] = 3; cl->ps.ammoclip[WP_ARTY] = 2;     /* HUD skill slots */
+
+    /* Nothing off (molotov is off by default): nothing changes. */
+    CHECK(strip(&ents[0], qtrue) == 0 && check_bit(cl->ps.weapons, WP_MP40));
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+    cl->pers.grenadeType = 1; CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+
+    /* MP40 and akimbo Lugers off: removed, pistol ammo kept (shared), hand
+     * switches to the best weapon left; HUD skill slots untouched. */
+    off1->integer = WOF_MP40 | WOF_AKIMBO_LUGERS;
+    CHECK(strip(&ents[0], qtrue) == 2);
+    CHECK(!check_bit(cl->ps.weapons, WP_MP40) && !check_bit(cl->ps.weapons, WP_AKIMBO_LUGER));
+    CHECK(check_bit(cl->ps.weapons, WP_LUGER) && cl->ps.weapon == WP_LUGER);
+    CHECK(cl->ps.ammoclip[WP_MP40] == 0 && cl->ps.ammo[WP_LUGER] == 24 && cl->ps.ammoclip[WP_LUGER] == 8);
+    CHECK(cl->ps.ammo[WP_FOOTKICK] == 3 && cl->ps.ammoclip[WP_ARTY] == 2);
+    CHECK(disabled(&ents[0], WP_MP40, qtrue) && !disabled(&ents[0], WP_THOMPSON, qtrue));
+    CHECK(strip(&ents[0], qtrue) == 0);
+
+    /* Dropped/map items of a switched-off weapon can't be picked up. */
+    memset(&item_es, 0, sizeof(item_es));
+    item_es.modelindex = (int)(find_item(WP_MP40) - itemlist);
+    CHECK(!grabbable(&item_es, &cl->ps, cl->sess.skillBits, TEAM_AXIS));
+    off1->integer = 0; CHECK(grabbable(&item_es, &cl->ps, cl->sess.skillBits, TEAM_AXIS));
+
+    /* Molotovs on, frag off: the grenade slot stays and throws molotovs. */
+    off2->integer = WOF2_GRENADE;
+    CHECK(strip(&ents[0], qfalse) == 0 && check_bit(cl->ps.weapons, WP_GRENADE_LAUNCHER));
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_MOLOTOV);
+    off2->integer = 0; cl->pers.grenadeType = 0;
+    CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_GRENADE_LAUNCHER);
+    cl->pers.grenadeType = 1; CHECK(nade_type(&ents[0], WP_GRENADE_LAUNCHER) == WP_MOLOTOV);
+    cl->pers.grenadeType = 0;
+
+    /* Landmine types: an off type is skipped; all three off removes the slot. */
+    cl->pers.landmineType = 0; off2->integer = WOF2_LANDMINE | WOF2_MOLOTOV;
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_BBETTY);
+    off2->integer = WOF2_LANDMINE | WOF2_BBETTY | WOF2_MOLOTOV;
+    CHECK(mine_weapon(&ents[0]) == WP_LANDMINE_PGAS && strip(&ents[0], qfalse) == 0);
+    off2->integer = WOF2_LANDMINE | WOF2_BBETTY | WOF2_PGAS | WOF2_BINOCULARS | WOF2_MOLOTOV;
+    cl->ps.weapon = WP_LANDMINE;
+    CHECK(strip(&ents[0], qfalse) == 2 && !check_bit(cl->ps.weapons, WP_LANDMINE));
+    CHECK(!(cl->ps.stats[STAT_KEYS] & (1 << INV_BINOCS)) && cl->ps.weapon == WP_NONE);
+
+    off1->integer = 0; off2->integer = 0;
+}
+
 static void test_spectator_lifecycle(void) {
     void (*spectator_frame)(gentity_t *) = sym("SpectatorClientEndFrame");
     void (*stop_following)(gentity_t *) = sym("StopFollowing");
@@ -1185,8 +1458,8 @@ static void test_spectator_lifecycle(void) {
 
     clients[0].ps.origin[0] = 123; clients[0].ps.viewangles[YAW] = 90;
     clients[0].ps.powerups[PW_ADRENALINE] = 60000;
-    clients[0].ps.ammo[VERYBIGEXPLOSION] = 11; clients[0].ps.ammo[WP_DUMMY_MG42] = 22;
-    clients[0].ps.ammoclip[VERYBIGEXPLOSION] = 33; clients[0].ps.ammoclip[WP_DUMMY_MG42] = 44;
+    PS_HUDSKILL_HEAVYWEAPONS(&clients[0].ps) = 11; clients[0].ps.ammo[WP_DUMMY_MG42] = 22;
+    PS_HUDSKILL_BATTLESENSE(&clients[0].ps) = 33; clients[0].ps.ammoclip[WP_DUMMY_MG42] = 44;
     clients[0].ps.ammo[WP_ARTY] = 55;
     clients[1].sess.sessionTeam = TEAM_SPECTATOR;
     clients[1].sess.spectatorState = SPECTATOR_FOLLOW;
@@ -1205,8 +1478,8 @@ static void test_spectator_lifecycle(void) {
     clients[1].pers.lastCCPulseTime = lev->time;
     clients[1].pers.cmd.serverTime = lev->time;
     client_think(&ents[1]);
-    CHECK(clients[1].ps.ammo[VERYBIGEXPLOSION] == 11 && clients[1].ps.ammo[WP_DUMMY_MG42] == 22);
-    CHECK(clients[1].ps.ammoclip[VERYBIGEXPLOSION] == 33 && clients[1].ps.ammoclip[WP_DUMMY_MG42] == 44);
+    CHECK(PS_HUDSKILL_HEAVYWEAPONS(&clients[1].ps) == 11 && clients[1].ps.ammo[WP_DUMMY_MG42] == 22);
+    CHECK(PS_HUDSKILL_BATTLESENSE(&clients[1].ps) == 33 && clients[1].ps.ammoclip[WP_DUMMY_MG42] == 44);
     CHECK(clients[1].ps.ammo[WP_ARTY] == 55 && clients[1].ps.ammoclip[WP_MEDIC_ADRENALINE] == 12);
     CHECK(check_bit(clients[1].ps.weapons, WP_ADRENALINE_SHARE));
 
@@ -1389,7 +1662,7 @@ int main(int argc, char **argv) {
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
     test_server_fire(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
-    test_no_medic_adrenaline(); test_no_kill_in_combat();
+    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
 #else

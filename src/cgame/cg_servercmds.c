@@ -323,6 +323,9 @@ void CG_ParseNQinfo( void ) {
 	cgs.realism = atoi(Info_ValueForKey(info, "R" ));
 	cgs.adrenaline = atoi(Info_ValueForKey(info, "A" ));
 	cgs.medics = atoi(Info_ValueForKey(info, "M" ));
+	/* NewMod, 2026-12-06: per-weapon on/off bits */
+	cgs.weaponsOff = atoi(Info_ValueForKey(info, "WO" ));
+	cgs.weaponsOff2 = atoi(Info_ValueForKey(info, "WO2" ));
 
 	// MAPVOTE
 	if (cgs.gametype == GT_WOLF_MAPVOTE ){

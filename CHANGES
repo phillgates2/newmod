@@ -9,6 +9,81 @@
 NewMod change log
 =================
 
+2026-12-06 (weapon switches) — Arena.ai Agent Mode
+--------------------------------------------------
+Per-weapon on/off bits, molotov grenade type
+* New cvars g_weaponsOff (guns, WOF_*, 27 bits, default 0) and
+  g_weaponsOff2 (grenades/explosives/tools/moves, WOF2_*, 25 bits, default
+  4096). One bit per real ET, No Quarter and Jaymod weapon; scoped,
+  deployed, silenced and detonator modes follow their base weapon. Two
+  cvars because 52 switches don't fit one, and bit 31 saturates on a 32-bit
+  server. A set bit:
+  - greys the weapon out in the limbo menu and refuses it in
+    G_IsWeaponDisabled(); spawn falls back to the next class weapon that is
+    on (none: pistol only);
+  - removes it from every inventory each frame (G_StripWeaponsOff), so
+    /give, war modes, level-up grants and live cvar changes are covered;
+    shared ammo slots (pistol/akimbo) and the HUD skill slots are kept;
+  - stops map and dropped items of that weapon being picked up (shared
+    BG_CanItemBeGrabbed, predicted from CS_NOQUARTERINFO "WO"/"WO2");
+  - blocks artillery calls, the kick and throwing knives where they fire
+    (kick and knife throw also in bg_pmove prediction);
+  - skips switched-off landmine types; the landmine slot goes only when all
+    three types are off.
+* The Jaymod molotov is playable: a grenade type of the frag-grenade slot
+  (the engine has no free inventory bit). With g_weaponsOff2 not containing
+  4096, alt-fire with grenades selected or /nadetype [frag|molotov] switches
+  type; both use the grenade ammo. If the team's frag grenade is off but
+  molotovs are on, the slot throws only molotovs. The burning molotov is now
+  drawn (flame chunks, burn sound, orange light; CG_RenderMolotovFire).
+* Fix: Omni-bot primary weapon choice could loop forever when every choice
+  for its class was disabled; it now gives up after 32 tries and lets spawn
+  pick an allowed weapon.
+* Tests: test_weapons_off in tests/weapon_integration.c (bit map
+  completeness, stripping, shared ammo, item pickup, grenade and mine types,
+  binoculars).
+
+2026-12-05 (laser tripmines) — Arena.ai Agent Mode
+--------------------------------------------------
+Engineer laser tripmines, landmine types, 64-weapon network limit
+* Engineers get a laser tripmine (weapon slot 16) while g_tripmines > 0.
+  Aim at a wall or floor within reach and fire to stick it there. After 2 s
+  it projects a laser up to 400 units along the surface normal. The laser is
+  drawn for everyone, including spectators: red for Axis mines, blue for
+  Allied mines. An enemy who breaks the beam sets it off (300 damage, 300
+  radius, MOD_TRIPMINE, owner = attacker). Teammates and the owner can cross
+  it. A successful placement costs engineer charge (chargeCost_Tripmine).
+* New cvar g_tripmines (default 2): tripmines each engineer may have on the
+  map at once; 0 disables tripmines and removes them from the engineer's kit.
+* Enemy engineers defuse tripmines with pliers for 4 Explosives XP; the owner
+  can pick their own mine back up. Teammates cannot touch it. Tripmines are
+  removed when the owner disconnects, changes team, or teams are shuffled.
+* Tripmine damage counts as combat for g_slashKill 256, follows the landmine
+  friendly-fire rule (FRIENDLY_FIRE_LANDMINESHURTTEAMMATES), the mine
+  complaint rule (TKFL_MINES) and gives landmine XP for kills.
+* Bouncing Betty and poison-gas mines are now types of the ordinary
+  landmine. With landmines selected, alt-fire (+attack2) cycles Standard ->
+  Bouncing Betty -> Poison gas; /minetype [standard|betty|gas] sets it
+  directly. Enemy visibility (G_LandmineSnapshotCallback), arming smoke and
+  spotting now apply to every mine type, not just the standard one.
+* Fix: MAX_WEAPONS is back to 64. ET:Legacy only networks 64 weapons
+  (playerState ammo/ammoclip/weapons), and the engine shares the 64-weapon
+  playerState layout with the mod, so 128 desynchronised every field after
+  the ammo arrays. The weapon list was renumbered: tripmine 16, poison-gas
+  grenade 17; the M97 (the same Winchester 1897 as the shotgun) is merged
+  into WP_SHOTGUN; M97/Betty/gas-mine/molotov/map-mortar IDs 64-70 are
+  entity-only and can never be put in a player's inventory. HUD skill
+  levels use named slots (PS_HUDSKILL_*).
+* The weapon-restriction list no longer offers M97 or the Betty/gas mines.
+* New g_weapons bit 64 (WPF_UNDERWATER_LANDMINES, off by default): landmines
+  of every type that have sunk to the bottom of water can be armed and
+  defused. The 16-unit ground trace must hit solid world floor (normal z >=
+  0.7, not sky/no-impact) with water at the mine, so a mine still sinking or
+  resting on an entity cannot be armed; that floor does not need "surfaceparm
+  landmine". Pliers then reach landmines under water even without bit 4
+  (WPF_UNDERWATER_PLIERS), which still governs everything else.
+  G_LandmineUnderwaterGroundOK() is covered by tests/weapon_integration.c.
+
 2026-12-05 (later) — Arena.ai Agent Mode
 ----------------------------------------
 Medic adrenaline, /kill during combat, flag reference

@@ -945,6 +945,11 @@ typedef struct
 //unlagged - true ping
 	qboolean			weapAltReloadAux;
 
+	// NewMod, 2026-12-05: which landmine the engineer plants (LANDMINE_TYPE_*)
+	int					landmineType;
+	// NewMod, 2026-12-06: frag or molotov from the grenade slot (GRENADE_TYPE_*)
+	int					grenadeType;
+
 } clientPersistant_t;
 
 typedef struct {
@@ -1744,6 +1749,37 @@ gentity_t *weapon_grenadelauncher_fire (gentity_t *ent, int grenadeWPID);
 
 // void G_FadeItems(gentity_t* ent, int modType);
 void G_FadeLandmines(gentity_t* ent);		// core: same as G_FadeItems( ent, MOD_LANDMINE), but faster..
+/* NewMod, 2026-12-05: engineer laser tripmine (g_weapon.c) */
+qboolean G_PlaceTripmine( gentity_t *ent );
+qboolean G_LandmineUnderwaterGroundOK( const gentity_t *mine, const trace_t *ground );	// NewMod, 2026-12-05
+/* NewMod, 2026-12-05: landmine types (standard / Bouncing Betty / poison gas) */
+typedef enum {
+	LANDMINE_TYPE_STANDARD,
+	LANDMINE_TYPE_BBETTY,
+	LANDMINE_TYPE_PGAS,
+	LANDMINE_TYPE_NUM
+} landmineType_t;
+weapon_t G_LandmineTypeWeapon( const gentity_t *ent );
+/* NewMod, 2026-12-06: per-weapon on/off switches and grenade types */
+typedef enum {
+	GRENADE_TYPE_FRAG,
+	GRENADE_TYPE_MOLOTOV,
+	GRENADE_TYPE_NUM
+} grenadeType_t;
+qboolean G_WeaponOff( int weapon );
+qboolean G_InventoryWeaponOff( int weapon );
+weapon_t G_BestOwnedWeapon( const gclient_t *client );
+int G_StripWeaponsOff( gentity_t *ent, qboolean spawning );
+weapon_t G_GrenadeTypeWeapon( const gentity_t *ent, weapon_t slot );
+void G_SetGrenadeType( gentity_t *ent, int type, qboolean announce );
+void Cmd_NadeType_f( gentity_t *ent );
+void G_CycleLandmineType( gentity_t *ent, int step, qboolean announce );
+void Cmd_MineType_f( gentity_t *ent );
+qboolean G_DefuseTripmine( gentity_t *ent, gentity_t *mine );
+int G_CountTripmines( const gentity_t *owner );
+void G_FadeTripmines( gentity_t *owner );
+void G_TripMineThink( gentity_t *ent );
+void G_TripMinePrime( gentity_t *ent );
 void G_FadeSatchels(gentity_t* ent);		//   "    "   "  G_FadeItems( ent, MOD_SATCHEL)
 void G_FadeMortars(gentity_t* ent);			//   "    "   "  G_FadeItems( ent, MOD_MORTAR)
 void G_FadeAirstrikes(gentity_t* ent);		//   "    "   "  G_FadeItems( ent, MOD_AIRSTRIKE)
@@ -2278,6 +2314,9 @@ extern vmCvar_t		g_canisterKickOwner;
 // dvl
 extern vmCvar_t		g_slashKill;
 extern vmCvar_t		g_slashKillCombatTime;
+extern vmCvar_t		g_tripmines;
+extern vmCvar_t		g_weaponsOff;		// NewMod, 2026-12-06
+extern vmCvar_t		g_weaponsOff2;
 
 #ifdef ET_LUA
 // *LUA*

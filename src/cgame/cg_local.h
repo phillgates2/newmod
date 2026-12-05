@@ -1342,6 +1342,7 @@ typedef struct {
 
 	qhandle_t	railRingsShader;
 	qhandle_t	railCoreShader;
+	qhandle_t	tripmineLaserShader;	// NewMod, 2026-12-05
 	qhandle_t	ropeShader;
 
 	qhandle_t	friendShader;
@@ -2229,6 +2230,8 @@ typedef struct cgs_s
 	int					realism;
 	// g_medics
 	int					medics;
+	int					weaponsOff;		// NewMod, 2026-12-06: g_weaponsOff (WOF_*)
+	int					weaponsOff2;	// NewMod, 2026-12-06: g_weaponsOff2 (WOF2_*)
 	// g_adrenaline
 	int					adrenaline;
 
@@ -2263,7 +2266,7 @@ typedef struct cgs_s
 extern	cgs_t			cgs;
 extern	cg_t			cg;
 extern	centity_t		cg_entities[MAX_GENTITIES];
-extern	weaponInfo_t	cg_weapons[MAX_WEAPONS];
+extern	weaponInfo_t	cg_weapons[WP_NUM_WEAPONS];
 extern	itemInfo_t		cg_items[MAX_ITEMS];
 extern	markPoly_t		cg_markPolys[MAX_MARK_POLYS];
 
@@ -2912,6 +2915,7 @@ void CG_RumbleEfx ( float pitch, float yaw );
 
 void InitSmokeSprites( void );
 void CG_RenderSmokeGrenadeSmoke( centity_t *cent, const weaponInfo_t *weapon );
+void CG_RenderMolotovFire( centity_t *cent );	// NewMod, 2026-12-06
 void CG_AddSmokeSprites( void );
 
 //

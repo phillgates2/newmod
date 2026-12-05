@@ -252,7 +252,7 @@ void CG_AddMMItem( popupMessageType_t type, const char* message, qhandle_t shade
 
 		// destruction types have a weapon defined
 		hasShader = qfalse;
-		if ( type == PM_DESTRUCTION && weapon > WP_NONE && weapon < MAX_WEAPONS ) {
+		if ( type == PM_DESTRUCTION && weapon > WP_NONE && weapon < WP_NUM_WEAPONS ) {
 			if ( cg_weapons[ weapon ].weaponIcon[1] ) {
 				listItem->shader = cg_weapons[ weapon ].weaponIcon[1];
 				listItem->actionShaderWScale = weaponIconScale(weapon);

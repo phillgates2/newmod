@@ -876,7 +876,7 @@ void Cmd_DropClip_f(gentity_t *ent) {
 
 		if ( ent->client->ps.weapon == secondary ) {
 			// secondary weapon's clip dropping
-			if ( secondary > WP_NONE && secondary < WP_NUM_WEAPONS) {
+			if ( secondary > WP_NONE && secondary < MAX_WEAPONS) {
 
 				if ( ent->client->ps.ammo[WeaponTable[secondary].ammoindex] ) {
 					G_DropClip( ent, secondary );
@@ -887,7 +887,7 @@ void Cmd_DropClip_f(gentity_t *ent) {
 
 		if ( ent->client->ps.weapon == primary ) {
 			// primary weapon's clip dropping
-			if ( primary > WP_NONE && primary < WP_NUM_WEAPONS && primary != WP_FLAMETHROWER) { // don't drop flamethrower ammo
+			if ( primary > WP_NONE && primary < MAX_WEAPONS && primary != WP_FLAMETHROWER) { // don't drop flamethrower ammo
 
 				if ( ent->client->ps.ammo[WeaponTable[primary].ammoindex] ) {
 					G_DropClip( ent, primary );
@@ -1101,7 +1101,7 @@ qboolean ExecGive( gentity_t *ent, char *name, char *amt, char *amt2) {
 	}
 
 	if (give_all || !Q_stricmp(name, "weapons") ) {
-		for( i = WP_KNIFE; i < WP_NUM_WEAPONS; ++i ) {
+		for( i = WP_KNIFE; i < MAX_WEAPONS; ++i ) {
 			/* NewMod, 2026-11-21: the alternate share mode is opt-in and
 			 * class/skill gated, even under a generic weapon grant. */
 			if (i == WP_ADRENALINE_SHARE && !G_NM_CanShareAdrenaline(ent->client)) {
@@ -1126,7 +1126,7 @@ qboolean ExecGive( gentity_t *ent, char *name, char *amt, char *amt2) {
 			}
 		}
 		else {
-			for ( i = WP_KNIFE ; i < WP_NUM_WEAPONS ; ++i ) {
+			for ( i = WP_KNIFE ; i < MAX_WEAPONS ; ++i ) {
 				/* NewMod: self and share are one ammunition pool. */
 				if( COM_BitCheck( ent->client->ps.weapons, i ) && i != WP_SATCHEL && i != WP_SATCHEL_DET && i != WP_FOOTKICK && i != WP_ADRENALINE_SHARE) {
 					Add_Ammo(ent, i, 9999, qtrue);
@@ -1142,7 +1142,7 @@ qboolean ExecGive( gentity_t *ent, char *name, char *amt, char *amt2) {
 	//	"give allammo <n>" allows you to give a specific amount of ammo to /all/ weapons while
 	//	allowing "give ammo <n>" to only give to the selected weap.
 	if ( !Q_stricmpn(name, "allammo", 7) && amount) {
-		for ( i = WP_KNIFE ; i < WP_NUM_WEAPONS; ++i ) {
+		for ( i = WP_KNIFE ; i < MAX_WEAPONS; ++i ) {
 			/* NewMod: don't add twice through the share-mode alias. */
 			if (i != WP_FOOTKICK && i != WP_ADRENALINE_SHARE) {
 				Add_Ammo(ent, i, amount, qtrue);
@@ -1631,6 +1631,7 @@ qboolean SetTeam( gentity_t *ent, const char *s, qboolean force, weapon_t w1, we
 		if( !(g_weapons.integer & WPF_LANDMINES_TIMEOUT) ) {
 			G_FadeLandmines( ent );
 		}
+		G_FadeTripmines( ent );	// NewMod, 2026-12-05
 		G_FadeSatchels( ent );
 		G_FadeAirstrikes( ent );
 		G_FadeArties( ent );
@@ -1877,6 +1878,14 @@ int G_WeaponCount( gentity_t* ent, weapon_t weap ) {
 
 qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet ) {
 	int wcount;
+
+	/* NewMod, 2026-12-06: switched off with g_weaponsOff/g_weaponsOff2 */
+	if ( IS_INVENTORY_WEAPON(weapon) && G_InventoryWeaponOff( weapon ) ) {
+		if ( !quiet && ent && ent->client && !(ent->client->ps.pm_flags & PMF_LIMBO) ) {
+			CP(va("cp \"^1* ^3%s is switched off on this server. ^1*^7\" 1", BG_Weapons[weapon].name));
+		}
+		return qtrue;
+	}
 
 	// core: no restrictions during war mode.. // IRATA: does the client knows this ?
 	if ( nq_War.integer & WARMODE_ENABLE ) {
@@ -3723,8 +3732,7 @@ extern "C" void G_ClassSteal_RemoveTools(gclient_t *client) {
 	COM_BitClear(client->ps.weapons, WP_DYNAMITE);
 	COM_BitClear(client->ps.weapons, WP_PLIERS);
 	COM_BitClear(client->ps.weapons, WP_LANDMINE);
-	COM_BitClear(client->ps.weapons, WP_LANDMINE_BBETTY);
-	COM_BitClear(client->ps.weapons, WP_LANDMINE_PGAS);
+	COM_BitClear(client->ps.weapons, WP_TRIPMINE);	/* NewMod, 2026-12-05: engineer-only */
 	COM_BitClear(client->ps.weapons, WP_SMOKE_BOMB);
 	COM_BitClear(client->ps.weapons, WP_POISON_GAS);
 	COM_BitClear(client->ps.weapons, WP_SATCHEL);
@@ -5521,6 +5529,14 @@ void ClientCommand( int clientNum ) {
 
 		case SHRUG_HASH:
 			Cmd_Shrug_f(ent);
+			return;
+
+		case MINETYPE_HASH:	// NewMod, 2026-12-05
+			Cmd_MineType_f(ent);
+			return;
+
+		case NADETYPE_HASH:	// NewMod, 2026-12-06
+			Cmd_NadeType_f(ent);
 			return;
 
 		default:
