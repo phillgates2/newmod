@@ -1,0 +1,877 @@
+#!/usr/bin/env python3
+"""Build the Overzealous manual (PDF) from the repository.
+
+Usage:  python3 tools/make_manual.py [output.pdf]
+Needs:  reportlab (pip install reportlab) and the DejaVu TTF fonts.
+
+Part I is docs/manual/operator-guide.md. Part II reproduces the repository
+documents. Part III is extracted from the source code each time the script
+runs, so the tables follow the code: shrubbot commands, admin flags, votes,
+client/console commands, Lua API, weapons and cvars.
+"""
+import datetime
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (BaseDocTemplate, Frame, LongTable, NextPageTemplate,
+                                PageBreak, PageTemplate, Paragraph, Preformatted,
+                                Spacer, TableStyle, KeepTogether, CondPageBreak)
+from reportlab.platypus.tableofcontents import TableOfContents
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from manual_cvars import DESCRIPTIONS as CVAR_DESC  # noqa: E402
+
+# ---------------------------------------------------------------- fonts/styles
+FONT_DIRS = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
+             "/usr/share/fonts/TTF", "/Library/Fonts", "C:/Windows/Fonts"]
+
+
+def _font(name):
+    for d in FONT_DIRS:
+        p = Path(d) / name
+        if p.exists():
+            return str(p)
+    raise SystemExit("make_manual: font %s not found (install DejaVu fonts)" % name)
+
+
+pdfmetrics.registerFont(TTFont("DV", _font("DejaVuSans.ttf")))
+pdfmetrics.registerFont(TTFont("DV-B", _font("DejaVuSans-Bold.ttf")))
+pdfmetrics.registerFont(TTFont("DVM", _font("DejaVuSansMono.ttf")))
+pdfmetrics.registerFont(TTFont("DVM-B", _font("DejaVuSansMono-Bold.ttf")))
+pdfmetrics.registerFontFamily("DV", normal="DV", bold="DV-B", italic="DV", boldItalic="DV-B")
+pdfmetrics.registerFontFamily("DVM", normal="DVM", bold="DVM-B", italic="DVM", boldItalic="DVM-B")
+
+ACCENT = colors.HexColor("#7a1f1f")
+GREY = colors.HexColor("#555555")
+LIGHT = colors.HexColor("#f1ece4")
+CODEBG = colors.HexColor("#f4f4f4")
+
+S = {
+    "body": ParagraphStyle("body", fontName="DV", fontSize=9, leading=12.2, spaceAfter=4),
+    "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=22, leading=27, textColor=ACCENT,
+                         spaceAfter=10),
+    "h1": ParagraphStyle("h1", keepWithNext=1, fontName="DV-B", fontSize=15, leading=19, textColor=ACCENT,
+                         spaceBefore=6, spaceAfter=7),
+    "h2": ParagraphStyle("h2", keepWithNext=1, fontName="DV-B", fontSize=11.5, leading=15, spaceBefore=8,
+                         spaceAfter=4, textColor=colors.HexColor("#222222")),
+    "h3": ParagraphStyle("h3", keepWithNext=1, fontName="DV-B", fontSize=9.8, leading=13, spaceBefore=6,
+                         spaceAfter=3, textColor=GREY),
+    "code": ParagraphStyle("code", fontName="DVM", fontSize=7.4, leading=9.2, backColor=CODEBG,
+                           borderPadding=(3, 4, 3, 4), spaceBefore=3, spaceAfter=7,
+                           leftIndent=4, rightIndent=4),
+    "pre": ParagraphStyle("pre", fontName="DVM", fontSize=7.3, leading=9.1),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=7.4, leading=9.2),
+    "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=7.2, leading=9.0),
+    "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=7.6, leading=9.4,
+                            textColor=colors.white),
+    "small": ParagraphStyle("small", fontName="DV", fontSize=7.6, leading=10, textColor=GREY),
+    "toc0": ParagraphStyle("toc0", fontName="DV-B", fontSize=10.5, leading=15, leftIndent=0,
+                           spaceBefore=5),
+    "toc1": ParagraphStyle("toc1", fontName="DV", fontSize=9, leading=12, leftIndent=14),
+    "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=8, leading=10.5, leftIndent=28,
+                           textColor=GREY),
+    "title": ParagraphStyle("title", fontName="DV-B", fontSize=34, leading=40,
+                            textColor=ACCENT, alignment=TA_CENTER),
+    "subtitle": ParagraphStyle("subtitle", fontName="DV", fontSize=13, leading=18,
+                               alignment=TA_CENTER, textColor=GREY),
+    "center": ParagraphStyle("center", fontName="DV", fontSize=9.5, leading=13,
+                             alignment=TA_CENTER),
+}
+
+PAGE_W, PAGE_H = A4
+MARGIN = 18 * mm
+TEXT_W = PAGE_W - 2 * MARGIN
+
+
+def read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+
+
+def strip_colors(s):
+    return re.sub(r"\^[0-9a-zA-Z]", "", s)
+
+
+def c_unescape(s):
+    return s.replace('\\"', '"').replace("\\n", " ").replace("\\\\", "\\")
+
+
+# ---------------------------------------------------------------- inline markup
+def inline(text):
+    """Markdown inline markup -> reportlab paragraph markup."""
+    parts = re.split(r"(`[^`]+`)", text)
+    out = []
+    for p in parts:
+        if p.startswith("`") and p.endswith("`") and len(p) > 1:
+            out.append('<font name="DVM" size="-0.6" color="#5a1515">%s</font>' % escape(p[1:-1]))
+            continue
+        p = escape(p)
+        p = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", p)          # links -> text
+        p = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", p)
+        p = re.sub(r"(?<![\w*])\*(?!\s)([^*]+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", p)
+        p = p.replace("\\|", "|")
+        out.append(p)
+    return "".join(out)
+
+
+def P(text, style="body"):
+    return Paragraph(text, S[style])
+
+
+def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
+    """rows: list of lists of str (raw text, inline markdown allowed)."""
+    data = []
+    for r, row in enumerate(rows):
+        cells = []
+        for c, val in enumerate(row):
+            if header and r == 0:
+                cells.append(Paragraph(inline(val), S["cellh"]))
+            else:
+                st = S["cellm"] if c in mono_cols else S["cell"]
+                cells.append(Paragraph(inline(val) if c not in mono_cols else escape(val), st))
+        data.append(cells)
+    total = sum(widths)
+    widths = [w * TEXT_W / total for w in widths]
+    t = LongTable(data, colWidths=widths, repeatRows=1 if header else 0)
+    style = [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#c8c8c8")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.6), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8),
+    ]
+    if header:
+        style.append(("BACKGROUND", (0, 0), (-1, 0), ACCENT))
+    if zebra:
+        for i in range(1 if header else 0, len(data)):
+            if i % 2 == 0:
+                style.append(("BACKGROUND", (0, i), (-1, i), LIGHT))
+    t.setStyle(TableStyle(style))
+    return t
+
+
+# ---------------------------------------------------------------- markdown
+class Heading(Paragraph):
+    def __init__(self, text, level, key):
+        style = {0: "h0", 1: "h1", 2: "h2"}.get(level, "h3")
+        super().__init__(text, S[style])
+        self.toc_level = level
+        self.key = key
+        self.plain = re.sub(r"<[^>]+>", "", text)
+
+
+_hcount = [0]
+
+
+def H(text, level):
+    _hcount[0] += 1
+    key = "h%d" % _hcount[0]
+    return Heading('<a name="%s"/>%s' % (key, text), level, key)
+
+
+def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
+    """Convert the markdown subset used in this repository to flowables.
+
+    '#' maps to base_level, '##' to base_level+1, and so on."""
+    lines = md.replace("\t", "    ").splitlines()
+    flow = []
+    if title:
+        flow.append(H(escape(title), base_level))
+    i = 0
+    para = []
+    seen_h1 = False
+
+    def flush_para():
+        if para:
+            flow.append(P(inline(" ".join(s.strip() for s in para))))
+            para.clear()
+
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        # fenced code
+        if stripped.startswith("```"):
+            flush_para()
+            indent = len(line) - len(line.lstrip())
+            i += 1
+            code = []
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                code.append(lines[i][indent:] if lines[i][:indent].strip() == "" else lines[i])
+                i += 1
+            i += 1
+            flow.append(Preformatted("\n".join(code) or " ", S["code"], maxLineLength=104,
+                                     newLineChars=""))
+            continue
+        # heading
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if m:
+            flush_para()
+            depth = len(m.group(1))
+            if depth == 1 and skip_first_h1 and not seen_h1:
+                seen_h1 = True
+                i += 1
+                continue
+            lvl = base_level + depth - 1
+            if title:
+                lvl = max(base_level + 1, lvl)
+            flow.append(H(inline(m.group(2).strip()), lvl))
+            i += 1
+            continue
+        # table
+        if stripped.startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i + 1]):
+            flush_para()
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                raw = lines[i].strip()
+                if re.match(r"^\|[\s:|-]+\|$", raw):
+                    i += 1
+                    continue
+                cells = re.split(r"(?<!\\)\|", raw.strip("|"))
+                rows.append([c.strip() for c in cells])
+                i += 1
+            ncol = max(len(r) for r in rows)
+            rows = [r + [""] * (ncol - len(r)) for r in rows]
+            lens = [max(len(r[c]) for r in rows) for c in range(ncol)]
+            widths = [min(max(l, 6), 70) for l in lens]
+            flow.append(table(rows, widths))
+            flow.append(Spacer(1, 5))
+            continue
+        # list item
+        m = re.match(r"^(\s*)([*+-]|\d+[.)])\s+(.*)$", line)
+        if m:
+            flush_para()
+            indent = len(m.group(1))
+            bullet = m.group(2)
+            text = [m.group(3)]
+            i += 1
+            while i < len(lines):
+                nxt = lines[i]
+                if not nxt.strip():
+                    break
+                if re.match(r"^\s*([*+-]|\d+[.)])\s+", nxt) or nxt.strip().startswith("```") \
+                        or nxt.strip().startswith("|") or re.match(r"^#{1,6}\s", nxt):
+                    break
+                text.append(nxt.strip())
+                i += 1
+            sym = "•" if bullet in "*+-" else bullet
+            style = ParagraphStyle("li", parent=S["body"], leftIndent=12 + indent * 4,
+                                   bulletIndent=2 + indent * 4, spaceAfter=2)
+            flow.append(Paragraph(inline(" ".join(text)), style, bulletText=sym))
+            continue
+        if not stripped:
+            flush_para()
+            i += 1
+            continue
+        if re.match(r"^(-{3,}|\*{3,})$", stripped):
+            flush_para()
+            i += 1
+            continue
+        para.append(line)
+        i += 1
+    flush_para()
+    return flow
+
+
+def text_doc(rel, title, level=1):
+    """Plain-text documents are reproduced verbatim in a monospaced font."""
+    flow = [H(escape(title), level), P("Source file: <font name='DVM'>%s</font>" % escape(rel), "small")]
+    txt = read(rel).replace("\t", "    ")
+    chunks = txt.split("\n\n")
+    for ch in chunks:
+        if ch.strip():
+            flow.append(Preformatted(ch.rstrip("\n"), S["pre"], maxLineLength=100, newLineChars=""))
+            flow.append(Spacer(1, 4))
+    return flow
+
+
+# ---------------------------------------------------------------- extraction
+def c_block(text, start_marker, end="\n};"):
+    i = text.index(start_marker)
+    j = text.index(end, i)
+    return text[i:j]
+
+
+def get_shrubbot():
+    blk = c_block(read("src/game/g_shrubbot.c"), "g_shrubbot_cmds[] =")
+    rx = re.compile(r'\{\s*"([^"]+)"\s*,\s*(\w+)\s*,\s*\'(.)\'\s*,\s*([^,]+),\s*'
+                    r'"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"')
+    out = []
+    for name, fn, flag, cf, help_, syn in rx.findall(blk):
+        out.append(dict(name=name, fn=fn, flag=flag, kind=cf.strip(),
+                        help=strip_colors(c_unescape(help_)), syntax=strip_colors(c_unescape(syn))))
+    return out
+
+
+# The first upstream entries have mismatched usage strings in the help table.
+SYNTAX_FIX = {"time": "", "kick": "[name|slot#] (reason)", "setlevel": "[name|slot#] [level]"}
+
+
+def get_flags():
+    h = read("src/game/g_shrubbot.h")
+    rows = []
+    for name, ch, comment in re.findall(r"#define\s+(SBF_\w+)\s+'(.)'\s*(?://\s*(.*))?", h):
+        rows.append((ch, name, (comment or "").strip()))
+    return rows
+
+
+FLAG_TEXT = {
+    "1": "Cannot be vote-kicked or vote-muted, ignores the team-damage ratio and cannot be complained against.",
+    "2": "Not censored and not flood-protected.",
+    "3": "Can run commands silently from the console (/!command).",
+    "4": "Sees Axis and Allied team chat while spectating.",
+    "5": "Can switch teams at any time, regardless of balance.",
+    "6": "Need not give a reason for kick/ban.",
+    "7": "Can call votes at any time, regardless of vote limits.",
+    "8": "Need not give a ban duration (can permanently ban).",
+    "9": "Can run commands from team and fireteam chat.",
+    "0": "Inactivity rules do not apply.",
+    "!": "Immutable: shrubbot commands cannot be used on this player.",
+    "@": "Incognito: not shown as an admin in !listteams.",
+    "?": "Cannot call votes.",
+    "|": "Deny: kick.", "}": "Deny: mute.", "~": "Deny: warn.", "{": "Deny: unban.",
+    "$": "Deny: view userinfo (GUID/IP).", "&": "Deny: setlevel.", "^": "Deny: put/putteam.",
+}
+
+CVAR_FLAG_NAMES = {
+    "CVAR_ARCHIVE": "archive", "CVAR_USERINFO": "userinfo", "CVAR_SERVERINFO": "serverinfo",
+    "CVAR_SYSTEMINFO": "systeminfo", "CVAR_INIT": "init", "CVAR_LATCH": "latch",
+    "CVAR_ROM": "read-only", "CVAR_USER_CREATED": "user", "CVAR_TEMP": "temp",
+    "CVAR_CHEAT": "cheat", "CVAR_NORESTART": "norestart", "CVAR_WOLFINFO": "wolfinfo",
+    "CVAR_UNSAFE": "unsafe", "CVAR_SERVERINFO_NOUPDATE": "serverinfo-noupdate",
+}
+
+
+def nice_flags(f):
+    f = f.strip()
+    if f in ("0", ""):
+        return ""
+    names = []
+    for tok in re.split(r"\s*\|\s*", f):
+        tok = tok.strip()
+        names.append(CVAR_FLAG_NAMES.get(tok, tok.replace("CVAR_", "").lower()))
+    return ", ".join(n for n in names if n and n != "0")
+
+
+def get_cvars(path, marker):
+    blk = c_block(read(path), marker)
+    out = []
+    seen = set()
+    for line in blk.splitlines():
+        if line.strip().startswith("//"):
+            continue
+        m = re.match(r'\s*\{\s*(?:&\s*\w+|NULL)\s*,\s*"([^"]+)"\s*,\s*("((?:[^"\\]|\\.)*)"|[\w.]+)\s*,\s*([^,}]*)', line)
+        if not m:
+            continue
+        name = m.group(1)
+        if name in seen:
+            continue
+        seen.add(name)
+        default = m.group(3) if m.group(3) is not None else m.group(2)
+        comment = re.search(r"//\s*(.*)$", line)
+        out.append(dict(name=name, default=strip_colors(c_unescape(default)),
+                        flags=nice_flags(m.group(4)), comment=comment.group(1).strip() if comment else ""))
+    return out
+
+
+CVAR_GROUPS = [
+    ("Overzealous security and database", lambda n: n in ("g_requireAdminAuth", "g_playerDB",
+        "g_playerDBStoreIP", "g_playerDBAutoInit", "g_ownerGUID", "g_ozObserve")),
+    ("Voting", lambda n: n.startswith("vote_") or n in ("g_voting", "voteFlags")),
+    ("Map voting and campaigns", lambda n: n.startswith("g_mapVote") or n in ("g_maxMapsVotedFor",
+        "g_minMapAge", "g_excludedMaps", "nextmap", "nextcampaign", "g_campaignFile",
+        "g_currentCampaign", "g_currentCampaignMap", "g_oldCampaign", "campaign_maps", "g_currentRound")),
+    ("Match and teams", lambda n: n.startswith(("match_", "team_", "g_lms_")) or n in (
+        "g_warmup", "g_doWarmup", "g_warmupLatch", "g_intermissionTime", "g_intermissionReadyPercent",
+        "timelimit", "g_nextTimeLimit", "g_userTimeLimit", "g_teamForceBalance", "g_noTeamSwitching",
+        "g_autoFireteams", "g_balancedteams", "g_swapteams", "g_altStopwatchMode", "g_minGameClients")),
+    ("XP and skills", lambda n: n.startswith(("g_XP", "skill_")) or n in ("g_maxXP", "g_resetXPMapCount",
+        "g_constructiblexpsharing")),
+    ("Logging, reports and messages", lambda n: n.startswith(("g_log", "server_motd")) or n in (
+        "g_ReportFile", "g_viewreport_level", "g_announcer", "g_msgs", "g_msgpos", "g_multikillTime")),
+    ("Bots and Lua", lambda n: n.startswith(("omnibot_", "lua_")) or n in ("g_botDifficulty", "g_allowBotSwap")),
+    ("Admin, bans and chat", lambda n: n.startswith("g_censor") or n in ("g_shrubbot", "g_tyranny",
+        "g_banIPs", "g_filterBan", "g_autoTempBan", "g_autoTempBanTime", "g_complaintlimit",
+        "g_ipcomplaintlimit", "g_disableComplaints", "g_password", "sv_privatepassword", "refereePassword",
+        "g_privateMessages", "g_voiceChatsAllowed", "g_customChat", "g_shortcuts", "ip_max_clients",
+        "g_inactivity", "g_spectatorInactivity", "g_needpass")),
+    ("Debugging", lambda n: n.startswith("g_debug") or n in ("developer", "g_scriptDebug",
+        "g_scriptDebugLevel", "nq_test")),
+]
+
+
+def group_cvars(cvars):
+    groups = {g: [] for g, _ in CVAR_GROUPS}
+    groups["Gameplay and other"] = []
+    for cv in cvars:
+        for g, pred in CVAR_GROUPS:
+            if pred(cv["name"]):
+                groups[g].append(cv)
+                break
+        else:
+            groups["Gameplay and other"].append(cv)
+    return groups
+
+
+def get_votes():
+    blk = c_block(read("src/game/g_vote.c"), "aVoteInfo[] =")
+    rx = re.compile(r'\{\s*0x\w+\s*,\s*"([^"]+)"\s*,\s*\w+\s*,\s*"([^"]*)"\s*,\s*"((?:[^"\\]|\\.)*)"')
+    out = []
+    for name, title, desc in rx.findall(blk):
+        d = strip_colors(c_unescape(desc)).strip()
+        args, _, rest = d.partition("  ")
+        if not args.startswith("<") and not args.startswith("("):
+            rest, args = d, ""
+        out.append((name, args.strip(), rest.strip() or title))
+    return out
+
+
+def get_osp():
+    blk = c_block(read("src/game/g_cmds_ext.c"), "aCommandInfo[] =")
+    rx = re.compile(r'\{\s*"([^"]+)"\s*,\s*\w+\s*,\s*\w+\s*,\s*\w+\s*,\s*"((?:[^"\\]|\\.)*)"')
+    return [(n, strip_colors(c_unescape(d)).lstrip(":").strip()) for n, d in rx.findall(blk)]
+
+
+def bg_hash(s):
+    h, k = 0, 119
+    for ch in s:
+        c = ord(ch)
+        if "A" <= ch <= "Z":
+            c += 32
+        h += c * k
+        k += 1
+    return 0 if h == -1 else h
+
+
+def get_client_cmds():
+    src = read("src/game/g_cmds.c")
+    start = src.index("void ClientCommand( int clientNum )")
+    end = src.index("\n}\n", start)
+    body = src[start:end]
+    names = set(re.findall(r'Q_stricmp\s*\(\s*cmd\s*,\s*"([^"]+)"\s*\)', body))
+    defs = dict((k, int(v)) for k, v in re.findall(r"#define\s+(\w+_HASH)\s+(\d+)", read("src/game/bg_public.h")))
+    for case in set(re.findall(r"case\s+(\w+_HASH)", body)):
+        if case not in defs:
+            continue
+        base = case[:-5].lower()
+        for cand in (base, base.replace("_", ""), base.replace("_r", "_r")):
+            if bg_hash(cand) == defs[case]:
+                names.add(cand)
+                break
+    names.update(re.findall(r'G_OZ_ClientCommand|"(oz\w+)"', ""))
+    return sorted(names, key=str.lower)
+
+
+def get_lua():
+    blk = c_block(read("src/game/g_lua.c"), "etlib[] = {", "};")
+    groups, cur = [], None
+    for line in blk.splitlines():
+        s = line.strip()
+        if s.startswith("//"):
+            c = s.lstrip("/ ").strip()
+            if c and not c.startswith("{") and not re.match(r"^(IlDuca|core|jaquboss|\w+ -)", c):
+                cur = [c, []]
+                groups.append(cur)
+            continue
+        m = re.match(r'\{\s*"(\w+)"', s)
+        if m:
+            if cur is None:
+                cur = ["General", []]
+                groups.append(cur)
+            cur[1].append(m.group(1))
+    callbacks = sorted(set(re.findall(r'"(et_[A-Za-z]+)"', read("src/game/g_lua.c"))))
+    return [g for g in groups if g[1]], callbacks
+
+
+def get_console_cmds():
+    s = read("src/game/g_svcmds.c")
+    cc = s[s.index("qboolean ConsoleCommand( void )"):]
+    names = set(re.findall(r'Q_stricmp\s*\(\s*cmd\s*,\s*"([^"]+)"', cc))
+    return sorted(names, key=str.lower)
+
+
+def get_cgame_cmds():
+    blk = c_block(read("src/cgame/cg_consolecmds.c"), "commands[] =")
+    out, debug = [], False
+    for line in blk.splitlines():
+        s = line.strip()
+        if s.startswith("#ifdef _DEBUG"):
+            debug = True
+        elif s.startswith("#endif"):
+            debug = False
+        m = re.match(r'\{\s*"([^"]+)"', s)
+        if m and not debug:
+            out.append(m.group(1))
+    return sorted(set(out), key=str.lower)
+
+
+def get_weapons():
+    rows = []
+    for p in sorted((ROOT / "pak/weapons").glob("*.weap"), key=lambda x: x.name.lower()):
+        t = p.read_text(errors="replace").replace("\r\n", "\n")
+        t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
+        t = re.sub(r"//[^\n]*", "", t)
+        both = re.search(r"\bboth\s*\{(.*?)\n\s*\}", t, re.S)
+        if not both:
+            rows.append([p.name, "", "", "", "", "client-side definition only (models, sounds); "
+                         "stats are set in game code"])
+            continue
+        b = both.group(1)
+
+        def val(key):
+            m = re.search(r"^\s*%s\s+(\"[^\"]*\"|\S+)" % key, b, re.M | re.I)
+            return m.group(1).strip('"') if m else ""
+        feats = [k for k in ("headshotWeapon", "bulletReflection", "DistanceFalloff", "firstPersonWeapon")
+                 if re.search(r"^\s*%s\s*$" % k, b, re.M | re.I)]
+        rows.append([p.name, val("name"), val("statname"), val("damage"), val("spread"),
+                     ", ".join(f.replace("Weapon", "").replace("bullet", "") for f in feats)])
+    return rows
+
+
+def get_wp_enum():
+    t = read("src/game/bg_misc.c")
+    blk = t[t.index("char *WP_names[WP_NUM_WEAPONS]"):]
+    blk = blk[:blk.index("};")]
+    return re.findall(r'"(WP_\w+)"', blk)
+
+
+def get_make_targets():
+    mk = read("Makefile").splitlines()
+    out = []
+    for i, line in enumerate(mk):
+        m = re.match(r"^([a-z][a-z0-9_-]*):", line)
+        if m and m.group(1) in ("all", "clean", "test", "test-matrix", "pk3", "pk3-all", "server-dist", "all-dist"):
+            j = i - 1
+            com = []
+            while j >= 0 and mk[j].startswith("#"):
+                com.insert(0, mk[j].lstrip("# ").strip())
+                j -= 1
+            out.append((m.group(1), " ".join(com)))
+    return out
+
+
+def git_info():
+    try:
+        h = subprocess.check_output(["git", "-C", str(ROOT), "log", "-1", "--format=%h %ad", "--date=short"],
+                                    text=True).strip()
+    except Exception:
+        h = "unknown"
+    return h
+
+
+def version():
+    m = re.search(r'#define\s+OVERZEALOUS_VERSION\s+"([^"]+)"', read_all_headers())
+    return m.group(1) if m else "0.3.0-dev"
+
+
+def read_all_headers():
+    out = []
+    for p in (ROOT / "src/game").glob("*.h"):
+        out.append(p.read_text(errors="replace"))
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- document
+class ManualDoc(BaseDocTemplate):
+    def __init__(self, filename, **kw):
+        super().__init__(filename, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN,
+                         topMargin=MARGIN + 4, bottomMargin=MARGIN, **kw)
+        frame = Frame(MARGIN, MARGIN, TEXT_W, PAGE_H - 2 * MARGIN - 4, id="f")
+        self.addPageTemplates([PageTemplate("cover", [frame], onPage=self._cover),
+                               PageTemplate("body", [frame], onPageEnd=self._page)])
+        self.section = ""
+
+    def beforeDocument(self):
+        self.section = "Contents"
+
+    def _cover(self, c, doc):
+        c.saveState()
+        c.setFillColor(ACCENT)
+        c.rect(0, PAGE_H - 30 * mm, PAGE_W, 30 * mm, stroke=0, fill=1)
+        c.rect(0, 0, PAGE_W, 12 * mm, stroke=0, fill=1)
+        c.restoreState()
+
+    def _page(self, c, doc):
+        c.saveState()
+        c.setFont("DV", 7.5)
+        c.setFillColor(GREY)
+        c.drawString(MARGIN, PAGE_H - MARGIN + 6, "Overzealous manual")
+        c.drawRightString(PAGE_W - MARGIN, PAGE_H - MARGIN + 6, self.section[:90])
+        c.setStrokeColor(colors.HexColor("#cccccc"))
+        c.setLineWidth(0.4)
+        c.line(MARGIN, PAGE_H - MARGIN + 3, PAGE_W - MARGIN, PAGE_H - MARGIN + 3)
+        c.drawCentredString(PAGE_W / 2, MARGIN - 18, "%d" % doc.page)
+        c.restoreState()
+
+    def afterFlowable(self, f):
+        if isinstance(f, Heading):
+            lvl = f.toc_level
+            if lvl <= 2:
+                self.notify("TOCEntry", (lvl, f.plain, self.page, f.key))
+            self.canv.bookmarkPage(f.key)
+            self.canv.addOutlineEntry(f.plain[:120], f.key, level=min(lvl, 3), closed=lvl >= 1)
+            if lvl <= 1:
+                self.section = f.plain
+
+
+def part(title, intro=None):
+    flow = [NextPageTemplate("body"), PageBreak(), Spacer(1, 50 * mm), H(escape(title), 0)]
+    if intro:
+        flow.append(P(intro))
+    flow.append(PageBreak())
+    return flow
+
+
+def build(out):
+    shrub = get_shrubbot()
+    flags = get_flags()
+    gcv = get_cvars("src/game/g_main.c", "gameCvarTable[] =")
+    ccv = get_cvars("src/cgame/cg_main.c", "cvarTable[] =")
+    votes = get_votes()
+    osp = get_osp()
+    ccmds = get_client_cmds()
+    lua_groups, lua_cb = get_lua()
+    svcmds = get_console_cmds()
+    cgcmds = get_cgame_cmds()
+    weapons = get_weapons()
+    wp = get_wp_enum()
+    targets = get_make_targets()
+    ver = version()
+    commit = git_info()
+    today = datetime.date.today().isoformat()
+
+    story = []
+    # cover
+    story += [Spacer(1, 52 * mm), P("OVERZEALOUS", "title"), Spacer(1, 6),
+              P("Complete server and administration manual", "subtitle"), Spacer(1, 14),
+              P("Version %s &nbsp;·&nbsp; source commit %s" % (escape(ver), escape(commit)), "center"),
+              P("Generated %s from the repository by tools/make_manual.py" % today, "center"),
+              Spacer(1, 30 * mm),
+              P("An experimental Enemy Territory mod for ET: Legacy, derived from No Quarter, with selected "
+                "Jaymod- and Oz-inspired administration. Not an official No Quarter, Jaymod, Oz or ET: Legacy "
+                "release. Read the legal and provenance sections before deploying or distributing.", "center"),
+              Spacer(1, 18 * mm),
+              table([["Contents at a glance", ""],
+                     ["Part I", "Operator guide: install, fresh server, admins, operation, troubleshooting"],
+                     ["Part II", "Project documentation: README, INSTALL, security, database, inventory, legal"],
+                     ["Part III", "Reference from source: %d shrubbot commands, %d admin flags, %d votes, "
+                      "%d server cvars, %d client cvars, %d weapons, %d Lua functions"
+                      % (len(shrub), len(flags), len(votes), len(gcv), len(ccv), len(weapons),
+                         sum(len(g[1]) for g in lua_groups))],
+                     ["Appendix", "Change log, contributors"]], [24, 76])]
+    story.append(NextPageTemplate("body"))
+    story.append(PageBreak())
+    toc = TableOfContents()
+    toc.levelStyles = [S["toc0"], S["toc1"], S["toc2"]]
+    toc.dotsMinLevel = 1
+    story += [P("<b>Contents</b>", "h1"), toc]
+
+    # Part I
+    story += part("Part I — Operator guide",
+                  "Practical setup and operation for server owners. Written for this release; it summarises "
+                  "the detailed documents in Part II and points to the reference tables in Part III.")
+    story += md_to_flow(read("docs/manual/operator-guide.md"), base_level=1)
+
+    # Part II
+    story += part("Part II — Project documentation",
+                  "The repository documents, reproduced in full. Markdown files are typeset; plain-text "
+                  "files are shown verbatim.")
+    story += md_to_flow(read("README.md"), base_level=1, title="README — overview, build and features",
+                        skip_first_h1=True)
+    story.append(PageBreak())
+    story += text_doc("INSTALL.txt", "INSTALL.txt — installation on all platforms")
+    for rel, title in [("docs/security-identity.md", "Admin credentials, device identity and detection"),
+                       ("docs/player-database.md", "Unified player/admin database"),
+                       ("docs/import-inventory.md", "Cross-mod import inventory"),
+                       ("docs/bug-sweep-2026-11-28.md", "Bug sweep 2026-11-28"),
+                       ("PROVENANCE.md", "Provenance and credits"),
+                       ("pak/MEDIA-PROVENANCE.md", "Media provenance")]:
+        if (ROOT / rel).exists():
+            story.append(PageBreak())
+            story += md_to_flow(read(rel), base_level=1, title=title, skip_first_h1=True)
+    story.append(PageBreak())
+    story += text_doc("LEGAL", "LEGAL — legal and packaging review")
+
+    # Part III
+    story += part("Part III — Reference",
+                  "Everything in this part is extracted from the source code when the manual is built "
+                  "(src/game, src/cgame, pak/weapons and the Makefile).")
+
+    # Admin commands
+    story.append(H("Shrubbot admin commands", 1))
+    story.append(P("Type commands in chat with a <b>!</b> prefix (for example <font name='DVM'>!kick 3 spam</font>), "
+                   "or silently in the console as <font name='DVM'>/!command</font> with flag 3. A level can use a "
+                   "command when the command's flag character is in the level's flag string; <b>*</b> grants all "
+                   "flags. <b>Tyranny</b> commands also need <font name='DVM'>g_tyranny 1</font>; <b>cheat</b> "
+                   "commands need cheats enabled. Commands marked <b>console</b> must be run from the trusted "
+                   "server console. Arguments in [square brackets] are required, (round brackets) optional. "
+                   "%d entries." % len(shrub)))
+    rows = [["Command", "Flag", "Type", "Usage", "Description"]]
+    for c in shrub:
+        kind = {"SCMDF_TYRANNY": "tyranny", "SCMDF_CHEAT": "cheat", "0": ""}.get(c["kind"], c["kind"])
+        if c["help"].lower().startswith("console-only"):
+            kind = (kind + " console").strip()
+        syn = SYNTAX_FIX.get(c["name"], c["syntax"])
+        rows.append(["!" + c["name"], c["flag"], kind, syn, c["help"]])
+    story.append(table(rows, [13, 5, 9, 26, 47], mono_cols=(0, 1, 3)))
+
+    story.append(H("Commands by flag", 2))
+    byflag = {}
+    for c in shrub:
+        byflag.setdefault(c["flag"], []).append(c["name"])
+    rows = [["Flag", "Commands"]]
+    for f in sorted(byflag, key=lambda x: (not x.isalpha(), x.lower(), x)):
+        rows.append([f, ", ".join("!" + n for n in sorted(set(byflag[f])))])
+    story.append(table(rows, [6, 94], mono_cols=(0,)))
+
+    # Flags
+    story.append(H("Admin level flags", 1))
+    story.append(P("Special flags change how an admin is treated rather than unlocking one command. The "
+                   "fine-grained flags (introduced by Overzealous) are <b>deny-only</b>: present = denied, absent = "
+                   "no restriction; the server console is always allowed."))
+    rows = [["Flag", "Meaning"]]
+    for ch in "1234567890!@?":
+        rows.append([ch, FLAG_TEXT[ch]])
+    story.append(table(rows, [6, 94], mono_cols=(0,)))
+    story.append(Spacer(1, 6))
+    rows = [["Flag", "Define", "Meaning"]]
+    for ch, name, com in flags:
+        if name.startswith("SBF_CAN_"):
+            rows.append([ch, name, FLAG_TEXT.get(ch, com)])
+    story.append(table(rows, [6, 26, 68], mono_cols=(0, 1)))
+
+    # Database / security console commands
+    story.append(H("Server console commands", 1))
+    story.append(P("Run in the server console or via RCON. Overzealous adds the security and database commands "
+                   "below; the full list of console commands recognised by the game module follows."))
+    sec_rows = [["Command", "Purpose"],
+                ["oz_security", "Show credential-store status and the 32-hex server scope."],
+                ["oz_enroll <GUID>", "Create admin-<GUID>.key for a verified admin (prints the path, never the key)."],
+                ["oz_revoke <GUID>", "Revoke an admin credential."],
+                ["dbstatus", "Database path, schema version and record counts."],
+                ["dbinit", "Initialise an empty database with default levels (when auto-init is off)."],
+                ["dbimport", "One-time import of the g_shrubbot file into an empty database."],
+                ["dbbackup", "Write a consistent backup of players.sqlite3."],
+                ["dbload / dbsave", "Reload from / flush to the database."],
+                ["levadd / levedit / levdelete", "Add, edit or delete admin levels (console only)."],
+                ["useredit / userdelete", "Edit a profile's level, note or flags; delete an offline profile."],
+                ["ban / unban", "Temporary ban with reason; remove a ban by number."]]
+    story.append(table(sec_rows, [30, 70], mono_cols=(0,)))
+    story.append(H("All game-module console commands", 2))
+    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in svcmds)))
+
+    # Client commands
+    story.append(H("Player (client) commands", 1))
+    story.append(P("Typed in the client console with a leading slash. Overzealous adds "
+                   "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
+                   "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
+                   "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
+                   "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
+    story.append(H("Game commands handled by the server", 2))
+    story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))
+    story.append(H("OSP-style commands (/commands)", 2))
+    story.append(table([["Command", "Description"]] + [[n, d] for n, d in osp], [20, 80], mono_cols=(0,)))
+    story.append(H("Client-side (cgame) console commands", 2))
+    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in cgcmds)))
+
+    # Votes
+    story.append(H("Votes (/callvote)", 1))
+    story.append(P("Each vote is enabled by the matching <font name='DVM'>vote_allow_&lt;name&gt;</font> cvar. "
+                   "<font name='DVM'>vote_limit</font> and <font name='DVM'>vote_percent</font> apply to all votes. "
+                   "Referees can call disabled votes."))
+    rows = [["Vote", "Arguments", "Description"]] + [[n, a, d] for n, a, d in votes]
+    story.append(table(rows, [22, 18, 60], mono_cols=(0, 1)))
+
+    # Weapons
+    story.append(H("Weapons", 1))
+    story.append(P("%d weapon definition files in <font name='DVM'>pak/weapons</font> (values from the "
+                   "<i>both</i> block: damage per hit and base spread). The game has %d weapon slots in the "
+                   "WP_* enum." % (len(weapons), len(wp))))
+    story.append(table([["File", "Name", "Stats name", "Damage", "Spread", "Traits"]] + weapons,
+                       [22, 20, 20, 9, 9, 20], mono_cols=(0,)))
+    story.append(H("Weapon enum (WP_*)", 2))
+    story.append(P(", ".join("%d&nbsp;<font name='DVM'>%s</font>" % (i, w) for i, w in enumerate(wp))))
+    story.append(H("Experimental adrenaline bits", 2))
+    story.append(table([["Setting", "Effect"],
+                        ["g_medics + 8192", "Enable WP_ADRENALINE_SHARE (shared syringe, slot 63). Needs g_adrenaline 256."],
+                        ["g_medics + 16384", "Enable /adrenother for level-4 medics holding the syringe."],
+                        ["g_medics 8257", "Default 65 plus the shared syringe."],
+                        ["g_medics 24641", "Default 65 plus both features."]], [25, 75], mono_cols=(0,)))
+
+    # Lua
+    story.append(H("Lua scripting API", 1))
+    story.append(P("Load scripts with <font name='DVM'>lua_modules \"a.lua b.lua\"</font>; restrict them with "
+                   "<font name='DVM'>lua_allowedModules</font> (SHA-1 signatures). Functions live in the "
+                   "<font name='DVM'>et</font> table (for example <font name='DVM'>et.G_Print()</font>). "
+                   "<font name='DVM'>lua_status</font> lists loaded scripts. Lua hooks never see /ozauth or "
+                   "/ozfingerprint proof traffic."))
+    rows = [["Group", "Functions"]] + [[g, ", ".join(fns)] for g, fns in lua_groups]
+    story.append(table(rows, [22, 78], mono_cols=(1,)))
+    story.append(H("Callbacks", 2))
+    story.append(P("Define any of these global functions in a script: " +
+                   ", ".join("<font name='DVM'>%s</font>" % c for c in lua_cb) + "."))
+
+    # Cvars
+    story.append(H("Server cvars", 1))
+    story.append(P("All %d cvars registered by the game module, grouped by topic, with their defaults and flags "
+                   "from <font name='DVM'>gameCvarTable</font>. Descriptions are given where the meaning is "
+                   "clear; NQ bit-field cvars combine values by adding them." % len(gcv)))
+    for g, items in group_cvars(gcv).items():
+        if not items:
+            continue
+        story.append(H(escape(g), 2))
+        rows = [["Cvar", "Default", "Flags", "Description"]]
+        for cv in sorted(items, key=lambda x: x["name"].lower()):
+            desc = CVAR_DESC.get(cv["name"], "")
+            rows.append([cv["name"], cv["default"], cv["flags"], desc])
+        story.append(table(rows, [24, 16, 15, 45], mono_cols=(0, 1)))
+
+    story.append(H("Client cvars (cgame)", 1))
+    story.append(P("%d cvars registered by the client module (players set these in their own config)." % len(ccv)))
+    rows = [["Cvar", "Default", "Flags"]]
+    for cv in sorted(ccv, key=lambda x: x["name"].lower()):
+        rows.append([cv["name"], cv["default"], cv["flags"]])
+    story.append(table(rows, [40, 35, 25], mono_cols=(0, 1)))
+
+    # Build
+    story.append(H("Build targets", 1))
+    story.append(P("Build on Linux with GNU make; cross-compilation uses zig (bootstrapped into .cache). "
+                   "Options: <font name='DVM'>PLATFORM=linux|windows|macos</font>, "
+                   "<font name='DVM'>ARCH=x86_64|i386|arm64|universal</font>, "
+                   "<font name='DVM'>WITH_OMNIBOT=1</font>. Tests: <font name='DVM'>make test</font> and "
+                   "<font name='DVM'>python3 -m unittest discover -s tests</font>."))
+    story.append(table([["Target", "Description"]] + [[t, d] for t, d in targets], [18, 82], mono_cols=(0,)))
+    story.append(H("Module files", 2))
+    story.append(table([["Platform", "Server", "Client / UI"],
+                        ["Linux 32-bit", "qagame.mp.i386.so", "cgame.mp.i386.so, ui.mp.i386.so"],
+                        ["Linux 64-bit", "qagame.mp.x86_64.so", "cgame.mp.x86_64.so, ui.mp.x86_64.so"],
+                        ["Windows 32-bit", "qagame_mp_x86.dll", "cgame_mp_x86.dll, ui_mp_x86.dll"],
+                        ["Windows 64-bit", "qagame_mp_x64.dll", "cgame_mp_x64.dll, ui_mp_x64.dll"],
+                        ["macOS (universal)", "qagame_mac", "cgame_mac, ui_mac"]], [22, 30, 48], mono_cols=(1, 2)))
+
+    # Appendix
+    story += part("Appendix")
+    story += text_doc("CHANGES", "Change log (CHANGES)")
+    if (ROOT / "CONTRIB").exists():
+        story.append(PageBreak())
+        story += text_doc("CONTRIB", "Contributors (CONTRIB)")
+
+    doc = ManualDoc(str(out), title="Overzealous manual", author="Overzealous project",
+                    subject="Server and administration manual, version %s" % ver)
+    doc.multiBuild(story)
+    return out
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "Overzealous-Manual.pdf"
+    build(out)
+    print("wrote", out)

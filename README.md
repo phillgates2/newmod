@@ -474,6 +474,15 @@ also needs the corresponding directory with the `_nq` suffix. Back up XP
 files before testing or migrating; the inherited binary save format is
 platform-dependent.
 
+## Manual (PDF)
+
+[docs/Overzealous-Manual.pdf](docs/Overzealous-Manual.pdf) collects everything
+in one document: an operator guide (docs/manual/operator-guide.md), this README,
+INSTALL.txt, the docs/ files, legal/provenance notes, the change log, and
+reference tables generated from the source (every shrubbot command and flag,
+vote, client/console command, Lua function, weapon and cvar). Rebuild it after
+changes with `python3 tools/make_manual.py` (needs `pip install reportlab`).
+
 ## Tests and release checklist
 
 The suite exercises selected syscall marshalling and layouts, 64-player team

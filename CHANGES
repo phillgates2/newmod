@@ -9,6 +9,17 @@
 NewMod change log
 =================
 
+2026-12-05 — Arena.ai Agent Mode
+--------------------------------
+Manual
+* Added docs/Overzealous-Manual.pdf, built by tools/make_manual.py from the
+  repository: a new operator guide (docs/manual/operator-guide.md), README,
+  INSTALL.txt, docs/*.md, LEGAL, PROVENANCE, CHANGES and CONTRIB, plus
+  reference tables extracted from the source (shrubbot commands/flags, votes,
+  client/console/cgame commands, Lua API, weapons, game and cgame cvars,
+  Makefile targets). Cvar descriptions are in tools/manual_cvars.py.
+  No game code changed.
+
 2026-12-04 (night) — Arena.ai Agent Mode
 ---------------------------------------
 Fresh server with only ET: Legacy installed
