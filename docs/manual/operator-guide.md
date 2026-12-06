@@ -261,7 +261,8 @@ that share files also share one database and one scope.
 
 | Symptom in the log | Cause and fix |
 | --- | --- |
-| `mod folder ... has mode 777; it must not be writable by everyone` | Run `chmod o-w ozmod`. |
+| `the mod folder ... was writable by everyone (mode 777); removed that permission (now 775)` | Information only: the server fixed the folder itself (builds from 2026-12-08). Older builds refused to start the database instead; run `chmod o-w ozmod` for them. |
+| `mod folder ... must not be writable by everyone, and removing that failed` | The automatic fix failed (for example a read-only file system). Run `chmod o-w ozmod` yourself. |
 | `...is owned by uid 0 but the server runs as uid 1000` | The folder or file was created as root. Run `chown -R <server user> ozmod`. |
 | `... has mode 644; it must be 600` | A key or the database was copied with loose permissions. Run `chmod 600 ozmod/*.key ozmod/*.sqlite3`. |
 | `... left in ~/.overzealous-private because the mod folder already has a file with that name` | Both folders had the file. Keep the right one in `ozmod/`, then delete the old folder. |
