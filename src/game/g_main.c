@@ -9,6 +9,7 @@
  */
 
 #include "g_local.h"
+#include "g_defaults_cfg.h"	// generated: every cvar + default for the first-boot guide
 #include "etpro_mdx.h"
 
 #ifdef PROFILER
@@ -2181,7 +2182,21 @@ void G_CreateFirstStartFiles( void ) {
 		"// --- Optional extras ---\n"
 		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"
 		"// Weapon limits live in nq_weapons.cfg (created on first start).\n"
-		"// The pub/comp votes run default_pub.cfg / default_comp.cfg.\n";
+		"// The pub/comp votes run default_pub.cfg / default_comp.cfg.\n"
+		"\n"
+		"// ============================================================\n"
+		"// Every remaining setting, with its built-in default.\n"
+		"// Generated from the module's cvar table, so this list is always\n"
+		"// complete. Nothing here is active until you remove the //.\n"
+		"//\n"
+		"// An empty value means the setting has no default (the module\n"
+		"// decides what to do when it is unset).\n"
+		"// Bit-field settings: add the values you want and set the total;\n"
+		"// docs/server-flags.md lists the bits. Engine-level variables\n"
+		"// (URL, dedicated, developer, pmove_*) and in-game MOTD text are\n"
+		"// not listed here: they belong in your startup config.\n"
+		"// ============================================================\n"
+		G_DEFAULTS_CFG_ROWS;
 	static const char *pubGuide =
 		"// default_pub.cfg - run when a \"pub\" vote passes. Created on first start.\n"
 		"// Empty by default (the vote changes nothing). Add public-play settings,\n"

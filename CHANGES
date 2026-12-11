@@ -9,6 +9,20 @@
 NewMod change log
 =================
 
+2026-12-11 (complete first-boot config) — Arena.ai Agent Mode
+--------------------------------------------------------------
+* overzealous-server.cfg, written on first start, now lists every settable
+  server cvar with its compiled-in default (237 settings) instead of only the
+  dozen hand-picked ones. The curated section stays on top with its
+  recommended values; everything else is generated from gameCvarTable[] into
+  src/game/g_defaults_cfg.h by tools/gen_defaults_cfg.py, so the list cannot
+  drift from the code. Every line is still commented out, and files that
+  already exist are never overwritten.
+* Read-only, transient and server-owned cvars are excluded. In particular
+  server_motd0 is not offered: its built-in default is "^dNo Quarter", which
+  the game renders as colour-code text, so a copied default would have shown a
+  mangled message of the day.
+
 2026-12-11 (manual redesign) — Arena.ai Agent Mode
 -------------------------------------------------
 * docs/Overzealous-Manual.pdf rebuilt with a redesigned visual style: a

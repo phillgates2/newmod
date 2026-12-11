@@ -573,6 +573,21 @@ files before testing or migrating; the inherited binary save format is
 platform-dependent. With `g_playerDB 1`, saved XP lives in the player database
 and existing XP files in `g_XPSaveDirectory` are imported once at startup.
 
+## First-boot settings guide
+
+A fresh server writes `overzealous-server.cfg` into the mod folder the first
+time it starts, and never touches it again. The top of the file explains the
+settings a new owner is most likely to change; below that it lists every other
+server cvar with its compiled-in default, each commented out, so nothing
+changes until you uncomment a line.
+
+That list is generated, not hand-written. `src/game/g_defaults_cfg.h` is built
+from `gameCvarTable[]` in `src/game/g_main.c` by
+`python3 tools/gen_defaults_cfg.py` (`--check` verifies it is current), and a
+test fails if the two drift apart. Read-only cvars, transient state, and
+variables the server writes itself are excluded — `server_motd0` is the case
+worth knowing about, since its built-in default is colour-code text.
+
 ## Manual (PDF)
 
 [docs/Overzealous-Manual.pdf](docs/Overzealous-Manual.pdf) collects everything

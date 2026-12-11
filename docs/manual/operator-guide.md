@@ -93,7 +93,7 @@ set g_ownerGUID "<your 32-hex ET GUID>"
 | `ozmod/players.sqlite3` | The one player database: every player's profile, XP, level, bans, mutes, history and reports, all admin login keys and the server scope key. Starts with level 0 Player, level 5 Owner and your owner login key. Mode 600. |
 | `ozmod/admin-<scope>-<GUID>.key` | A copy of your login key to take to your PC. The server never reads it. Mode 600. |
 | `ozmod/nq_weapons.cfg` | Weapon-limit template. No limits are set. |
-| `ozmod/overzealous-server.cfg` | Settings guide. It is not executed automatically. |
+| `ozmod/overzealous-server.cfg` | Settings guide: the important settings explained, then every other server cvar with its default, all commented out. Not executed automatically. |
 | `ozmod/default_pub.cfg` | Empty template run by the `pub` vote. |
 | `ozmod/default_comp.cfg` | Empty template run by the `comp` vote. |
 | `ozmod/mapvoteinfo.txt` | Map-vote history (`g_gametype 6`). |

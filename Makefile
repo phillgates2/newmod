@@ -427,6 +427,7 @@ test-matrix:
 # (or the deployment bundle's loose copy) before a server can load it.
 PK3 := build/overzealous-$(PLATFORM)-$(ARCH).pk3
 pk3: all
+	@$(PYTHON) tools/gen_defaults_cfg.py --check
 	$(PYTHON) tools/package_pk3.py --documents . $(PK3) pak $(VARIANT_DIR)/$(GAME_MOD_NAME) $(VARIANT_DIR)/$(CGAME_MOD_NAME) $(VARIANT_DIR)/$(UI_MOD_NAME)
 
 # Build all supported targets into one PK3 (15 modules, including universal
