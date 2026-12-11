@@ -205,7 +205,7 @@ value the module registers when the cvar is not set anywhere.
 | `g_multikillTime` | 1000 | — | Milliseconds between kills that still count as a multikill. |
 | `g_ReportFile` | reports.log | — | "" disables !report. With g_playerDB 1 reports are stored in the player database (console: dbreports); with 0 in this file. |
 | `g_viewreport_level` | 5 | — | Minimum admin level that sees player reports. |
-| `server_motd0` | No Quarter | — | Message-of-the-day line 0 (lines 0-5). |
+| `server_motd0` | Overzealous Gamers | — | Message-of-the-day line 0 (lines 0-5). |
 | `server_motd1` | (empty) | — | First message-of-the-day line shown on connect. |
 | `server_motd2` | (empty) | — | Second message-of-the-day line. |
 | `server_motd3` | (empty) | — | Third message-of-the-day line. |

@@ -17,14 +17,13 @@
 	loadMenu { "ui/playonline_enablepb.menu" }
 	loadMenu { "ui/hostgame.menu" }
 	loadMenu { "ui/hostgame_advanced.menu" }
-	loadMenu { "ui/hostgame_noquarter.menu" } //No Quarter Hostgame Options
 	loadMenu { "ui/hostgame_advanced_default.menu" }
 	loadMenu { "ui/hostgame_dedicated_warning.menu" }
 	loadMenu { "ui/mods.menu" } // fretn (rain) adding mods menu
 	loadMenu { "ui/viewreplay.menu" }
 	loadMenu { "ui/viewreplay_delete.menu" }
 	loadMenu { "ui/options.menu" }
-	loadMenu { "ui/options_nq.menu" } //No Quarter In Game Options
+	loadMenu { "ui/options_nq.menu" } //Overzealous In Game Options
 	loadMenu { "ui/options_customise_game.menu" }
 	loadMenu { "ui/options_customise_hud.menu" }
 	loadMenu { "ui/options_controls.menu" }
@@ -37,7 +36,7 @@
 	loadMenu { "ui/credits_additional.menu" }
 	loadMenu { "ui/credits_et260.menu" }
 	loadMenu { "ui/credits_quit.menu" }
-	loadMenu { "ui/credits_no_quarter.menu" } //No Quarter Credits
+	loadMenu { "ui/credits_no_quarter.menu" } //Overzealous credits
 	loadMenu { "ui/quit.menu" }
 
 	// popups

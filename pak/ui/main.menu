@@ -4,7 +4,7 @@
 
 #define WINDOW_X		16
 #define WINDOW_Y		16
-#define WINDOW_WIDTH	128
+#define WINDOW_WIDTH	150
 #define WINDOW_HEIGHT	248
 #define GROUP_NAME		"grpMain"
 
@@ -63,69 +63,13 @@ menuDef {
 		open quit
 	}
 
-// Background Logo //
-	
-	itemDef {
-		name		"et_logo"
-		rect		104 124 400 200		// 16, 16 offset!!
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/et_logo_huge"
-		visible		1
-		decoration
-	}
+// The wordmark is drawn by background_1, which stays open behind this menu;
+// repeating it here put two lockups on screen at different sizes.
 
-// Company Logos //
-
-	itemDef {
-		name		"nq_logo"
-		rect		256 226 216 27		// 16, 16 offset!! (note offset to left a little as well)
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_nq"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	itemDef {
-		name		"ss_logo"
-		rect		66 406 108 54		// 16, 16 offset!! (note offset to left a little as well)
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_ss_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-	
-	itemDef {
-		name		"sd_logo"
-		rect		4 394 54 54		// 16, 16 offset!!
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_sd_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-	
-	itemDef {
-		name		"atvi_logo"
-		rect		$evalfloat(640-(2*WINDOW_X)-48-4-108) 421 108 27		// 16, 16 offset!! (note offset to left a little as well)
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_atvi_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-	
-	itemDef {
-		name		"id_logo"
-		rect		$evalfloat(640-(2*WINDOW_X)-48) 400 48 48		// 16, 16 offset!!
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_id_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
+// The publisher logos that used to sit along the bottom edge are gone: the
+// new background already carries the Discord strip there, and the marks were
+// drawn on top of it. The same logos head their own credits screens
+// (credits_activision, credits_splashdamage, ...), so the attribution stands.
 
 // Window //
 
@@ -133,10 +77,10 @@ menuDef {
 	
 // Buttons //
 
-	BUTTON( 6, 32, WINDOW_WIDTH-12, 18, "PLAY ONLINE", .3, 14, close main ; uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline )
+	BUTTON( 6, 32, WINDOW_WIDTH-12, 18, "PLAY", .3, 14, close main ; uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline )
 	BUTTON( 6, 56, WINDOW_WIDTH-12, 18, "HOST GAME", .3, 14, close main ; uiScript loadArenas ; uiScript initHostGameFeatures ; open hostgame )
 	BUTTON( 6, 80, WINDOW_WIDTH-12, 18, "REPLAYS", .3, 14, close main ; open viewreplay )
-	BUTTON( 6, 104, WINDOW_WIDTH-12, 18, "^?NO QUARTER", .3, 14, close main ; open options_nq )
+	BUTTON( 6, 104, WINDOW_WIDTH-12, 18, "^2GAMERS CONFIG", .3, 14, close main ; open options_oz )
 	BUTTON( 6, 128, WINDOW_WIDTH-12, 18, "OPTIONS", .3, 14, close main ; open options )
 	BUTTON( 6, 152, WINDOW_WIDTH-12, 18, "PROFILE", .3, 14, close main ; open profile )
 	BUTTON( 6, 176, WINDOW_WIDTH-12, 18, "CREDITS", .3, 14, close main ; open credits_no_quarter )
