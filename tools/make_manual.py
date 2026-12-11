@@ -54,28 +54,35 @@ pdfmetrics.registerFont(TTFont("DVM-B", _font("DejaVuSansMono-Bold.ttf")))
 pdfmetrics.registerFontFamily("DV", normal="DV", bold="DV-B", italic="DV", boldItalic="DV-B")
 pdfmetrics.registerFontFamily("DVM", normal="DVM", bold="DVM-B", italic="DVM", boldItalic="DVM-B")
 
-# Palette: a warm oxblood accent with cool teal/indigo support colours, so
-# headings, tables, callouts and code each read as a different kind of thing.
-ACCENT = colors.HexColor("#8c1d24")      # part / section headings
-ACCENT2 = colors.HexColor("#0f6e6e")     # level-2 headings (teal)
-ACCENT3 = colors.HexColor("#3d4f8a")     # level-3 headings (indigo)
+# Palette: the Overzealous Gamers wordmark colours - green and yellow on a
+# near-black ground. The mark itself is silver lettering over yellow "GAMERS",
+# so headings keep a deep readable green while rules and accents carry the
+# bright green -> yellow gradient the menus use. Values match GREEN, YELLOW,
+# GREEN_DEEP and GREEN_DARK in tools/ui_assets/build_assets.py, so the manual
+# and the in-game menus cannot drift apart.
+ACCENT = colors.HexColor("#0b5c1c")      # part / section headings (deep green)
+ACCENT2 = colors.HexColor("#2f8f38")     # level-2 headings (mid green)
+ACCENT3 = colors.HexColor("#8a7a12")     # level-3 headings (dark yellow)
 GREY = colors.HexColor("#555555")
-LIGHT = colors.HexColor("#f6f1e8")       # zebra rows (warm cream)
-LIGHT2 = colors.HexColor("#eef4f4")      # alternating block tint (cool)
-HEADBG = ACCENT
-CODEBG = colors.HexColor("#f2f4f7")
-VERBATIM_BG = colors.HexColor("#fafafc")
-CODEBORDER = colors.HexColor("#c9d2dc")
-CODEFG = colors.HexColor("#3a2f45")
-RULE = colors.HexColor("#d8d0c4")
-NOTE_BG = colors.HexColor("#fff6d9")     # callout fills
-NOTE_BAR = colors.HexColor("#c9971a")
-TIP_BG = colors.HexColor("#e6f4ea")
-TIP_BAR = colors.HexColor("#2e7d4f")
+LIGHT = colors.HexColor("#effcf0")       # zebra rows (green tint)
+LIGHT2 = colors.HexColor("#e4fae5")      # alternating block tint (greener)
+HEADBG = colors.HexColor("#063412")      # table header: the art's dark green
+CODEBG = colors.HexColor("#f4faf5")
+VERBATIM_BG = colors.HexColor("#fbfdfb")
+CODEBORDER = colors.HexColor("#c2e0c6")
+CODEFG = colors.HexColor("#1f3323")
+RULE = colors.HexColor("#cfe4d2")
+NOTE_BG = colors.HexColor("#fdfbe5")     # callout fills
+NOTE_BAR = colors.HexColor("#c9b31a")
+TIP_BG = colors.HexColor("#e8fbe9")
+TIP_BAR = colors.HexColor("#2f8f38")
 WARN_BG = colors.HexColor("#fdeceb")
 WARN_BAR = colors.HexColor("#b3261e")
-INFO_BG = colors.HexColor("#e8f0fb")
-INFO_BAR = colors.HexColor("#2b5fa8")
+INFO_BG = colors.HexColor("#effcf0")
+INFO_BAR = colors.HexColor("#3cdc46")
+# The brand pair, used for masthead keylines and the page-number pill.
+BRAND_GREEN = colors.HexColor("#3cdc46")
+BRAND_YELLOW = colors.HexColor("#f0dc28")
 
 S = {
     "body": ParagraphStyle("body", fontName="DV", fontSize=9.4, leading=13.6, spaceAfter=5.5,
@@ -95,7 +102,11 @@ S = {
     "pre": ParagraphStyle("pre", fontName="DVM", fontSize=7.4, leading=9.4, textColor=CODEFG),
     "cell": ParagraphStyle("cell", fontName="DV", fontSize=7.8, leading=10.0),
     "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=7.5, leading=9.7,
-                            textColor=colors.HexColor("#4a3b52")),
+                            textColor=colors.HexColor("#1f3323")),
+    # A header must fit its longest word: "Imported" is wider than the narrow
+    # column the markdown gives it, and the default wrap then splits it as
+    # "Impor / ted". wordWrap=None with a tighter tracking keeps whole words
+    # together; the column minimum below gives it room.
     "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=8.0, leading=10.2,
                             textColor=colors.white),
     "callout": ParagraphStyle("callout", fontName="DV", fontSize=8.8, leading=12.4,
@@ -106,7 +117,7 @@ S = {
     "toc0": ParagraphStyle("toc0", fontName="DV-B", fontSize=10.5, leading=15, leftIndent=0,
                            spaceBefore=7, textColor=ACCENT),
     "toc1": ParagraphStyle("toc1", fontName="DV-B", fontSize=9, leading=12.5, leftIndent=14,
-                           textColor=colors.HexColor("#2b2b30")),
+                           textColor=colors.HexColor("#1f3323")),
     "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=8, leading=11, leftIndent=28,
                            textColor=GREY),
     "title": ParagraphStyle("title", fontName="DV-B", fontSize=34, leading=40,
@@ -170,12 +181,24 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
         data.append(cells)
     total = sum(widths)
     widths = [w * TEXT_W / total for w in widths]
+    if header and data:
+        # keep each column wide enough for the longest single word in its
+        # header, so a header never breaks mid-word. Steal the space from the
+        # widest column, which has room to spare.
+        for c, val in enumerate(rows[0]):
+            need = pdfmetrics.stringWidth(str(val), "DV-B", 8.0) + 10
+            if widths[c] < need:
+                short = need - widths[c]
+                donor = max(range(len(widths)), key=lambda i: widths[i])
+                if donor != c and widths[donor] - short > 30:
+                    widths[donor] -= short
+                    widths[c] += short
     t = LongTable(data, colWidths=widths, repeatRows=1 if header else 0)
     style = [
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         # horizontal rules only: a full grid on a dense reference table reads
         # as visual noise, but zebra tinting keeps the eye on one row.
-        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#e2dcd2")),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#d5ecda")),
         ("BOX", (0, 0), (-1, -1), 0.5, CODEBORDER),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
@@ -747,18 +770,32 @@ class ManualDoc(BaseDocTemplate):
     def beforeDocument(self):
         self.section = "Contents"
 
+    @staticmethod
+    def _gradient_band(c, y, height, steps=120):
+        """Draw a horizontal green->yellow bar, matching the menu rules.
+
+        reportlab has no gradient primitive, so the band is a run of thin
+        rectangles interpolated between the two brand colours.
+        """
+        start = (0x3c / 255.0, 0xdc / 255.0, 0x46 / 255.0)
+        end = (0xf0 / 255.0, 0xdc / 255.0, 0x28 / 255.0)
+        w = PAGE_W / steps
+        for i in range(steps):
+            t = i / (steps - 1.0)
+            c.setFillColorRGB(*(start[k] * (1 - t) + end[k] * t for k in range(3)))
+            c.rect(i * w, y, w + 0.6, height, stroke=0, fill=1)
+
     def _cover(self, c, doc):
         c.saveState()
-        # top masthead: a deep band with a thin teal keyline beneath it
-        c.setFillColor(ACCENT)
+        # Top masthead: the art's near-black green with a green->yellow
+        # keyline beneath it, echoing the rules that frame the main menu.
+        c.setFillColor(colors.HexColor("#03180a"))
         c.rect(0, PAGE_H - 34 * mm, PAGE_W, 34 * mm, stroke=0, fill=1)
-        c.setFillColor(ACCENT2)
-        c.rect(0, PAGE_H - 37 * mm, PAGE_W, 3 * mm, stroke=0, fill=1)
-        # bottom band, with a lighter inset stripe for depth
-        c.setFillColor(ACCENT)
+        self._gradient_band(c, PAGE_H - 37 * mm, 3 * mm)
+        # bottom band, same treatment in miniature
+        c.setFillColor(colors.HexColor("#03180a"))
         c.rect(0, 0, PAGE_W, 14 * mm, stroke=0, fill=1)
-        c.setFillColor(ACCENT3)
-        c.rect(0, 14 * mm, PAGE_W, 1.4 * mm, stroke=0, fill=1)
+        self._gradient_band(c, 14 * mm, 1.4 * mm)
         # a muted rule under the title block
         c.setStrokeColor(RULE)
         c.setLineWidth(0.8)
@@ -767,13 +804,16 @@ class ManualDoc(BaseDocTemplate):
 
     def _page(self, c, doc):
         c.saveState()
-        # running head: title in oxblood, current section in teal
+        # running head: title in deep green, current section in mid green
         c.setFont("DV-B", 7.5)
         c.setFillColor(ACCENT)
         c.drawString(MARGIN, PAGE_H - MARGIN + 6, "OVERZEALOUS")
+        # measure the wordmark rather than guessing an offset: the bold face
+        # at 7.5pt is wider than the old 22mm guess, which overlapped it.
+        mark_w = c.stringWidth("OVERZEALOUS", "DV-B", 7.5)
         c.setFont("DV", 7.5)
         c.setFillColor(GREY)
-        c.drawString(MARGIN + 22 * mm, PAGE_H - MARGIN + 6, "manual")
+        c.drawString(MARGIN + mark_w + 3, PAGE_H - MARGIN + 6, "manual")
         c.setFillColor(ACCENT2)
         c.drawRightString(PAGE_W - MARGIN, PAGE_H - MARGIN + 6, self.section[:88])
         c.setStrokeColor(RULE)
@@ -783,9 +823,9 @@ class ManualDoc(BaseDocTemplate):
         label = "%d" % doc.page
         c.setFont("DV-B", 7.6)
         w = c.stringWidth(label, "DV-B", 7.6) + 7
-        c.setFillColor(ACCENT)
+        c.setFillColor(HEADBG)
         c.roundRect(PAGE_W / 2 - w / 2, MARGIN - 21, w, 10, 3, stroke=0, fill=1)
-        c.setFillColor(colors.white)
+        c.setFillColor(BRAND_YELLOW)
         c.drawCentredString(PAGE_W / 2, MARGIN - 18, label)
         c.restoreState()
 
