@@ -1265,6 +1265,17 @@ void CG_MapVoteList_Draw( panel_button_t* button ) {
 					va("Total Accumulated Votes : %d", cgs.dbMapTotalVotes[i+cgs.dbMapVoteListOffset]),
 					0, 0, 0, button->font->font );
 		}
+		if ( cgs.dbMapMultiVote ) {
+			int key;
+			for ( key = 0; key < cgs.dbMapNumKeys; key++ ) {
+				if ( cgs.dbMapKeySlot[key] == i + cgs.dbMapVoteListOffset ) {
+					CG_Text_Paint_Ext( DB_MAPNAME_X + 4, y, button->font->scalex,
+						button->font->scaley, button->font->colour,
+						va( "^5%i", ( key + 1 ) % 10 ), 0, 0, 0, button->font->font );
+					break;
+				}
+			}
+		}
 		CG_Text_Paint_Ext( DB_MAPNAME_X + 12, y, button->font->scalex,
 				button->font->scaley, button->font->colour,
 				cgs.dbMapDispName[i + cgs.dbMapVoteListOffset],
@@ -1649,6 +1660,7 @@ void CG_Debriefing_Startup( void ) {
 	cgs.dbMapVotedFor[0] = -1;
 	cgs.dbMapVotedFor[1] = -1;
 	cgs.dbMapVotedFor[2] = -1;
+	cgs.dbMapNumKeys = 0;
 	// MAPVOTE END
 
 	// core: reset mission-time-left for recalculation..
@@ -2059,6 +2071,11 @@ qboolean CG_Debriefing_ServerCommand( const char* cmd ) {
 		CG_parseMapVoteTally();
 		return qtrue;
 	}
+
+	if(!Q_stricmp(cmd, "imkeymapvote")) {
+		CG_parseMapVoteKeyMap();
+		return qtrue;
+	}
 	// MAPVOTE END
 
 	return qfalse;
@@ -2292,9 +2309,40 @@ qboolean CG_Debriefing_Scrollbar_KeyUp( panel_button_t* button, int key ) {
 	return qfalse;
 }
 
+/* Overzealous, Arena.ai, 2026-12-11: with Jaymod-style ranked voting the map
+ * list can be long (up to 96 entries), so the number keys select a row and the
+ * three VOTE buttons rank it. The server names the maps with "imkeymapvote". */
+qboolean CG_MapVote_NumberKey( int key, qboolean down ) {
+	int digit, i;
+
+	if ( !down || !cgs.dbMapMultiVote || cgs.gametype != GT_WOLF_MAPVOTE ) {
+		return qfalse;
+	}
+	if ( key & K_CHAR_FLAG ) {
+		key &= ~K_CHAR_FLAG;
+	}
+	if ( key < '0' || key > '9' ) {
+		return qfalse;
+	}
+	digit = key - '0';
+	for ( i = 0; i < cgs.dbMapNumKeys; i++ ) {
+		if ( ( cgs.dbMapKeyMap[i] >= 0 ) && ( i == digit || ( digit == 0 && i == 9 ) ) ) {
+			if ( cgs.dbMapKeySlot[i] >= 0 && cgs.dbMapKeySlot[i] < cgs.dbNumMaps ) {
+				cgs.dbSelectedMap = cgs.dbMapKeySlot[i];
+				cgs.dbSelectedMapTime = cg.time;
+				return qtrue;
+			}
+		}
+	}
+	return qfalse;
+}
+
 void CG_Debriefing_KeyEvent( int key, qboolean down ) {
 	switch( cgs.dbMode ) {
 		case 0: // mapvote
+			if( CG_MapVote_NumberKey( key, down ) ) {
+				return;
+			}
 			if( BG_PanelButtonsKeyEvent( key, down, mapVoteButtons ) ) {
 				return;
 			}
@@ -2573,12 +2621,11 @@ void CG_Debriefing_ReadyButton_Draw( panel_button_t* button ) {
 		return;
 	}
 
-	// disable the ready button so players don't interrupt intermission
-	// (just easier and we don't touch the vote vars for other gametypes)
-	if (cgs.gametype == GT_WOLF_MAPVOTE) {
-		return;
-	}
-
+	/* Overzealous, Arena.ai, 2026-12-11: Jaymod 3.x lets humans, spectators
+	 * included, mark themselves ready during a map vote; with
+	 * g_mapVoteFlags bit 2 the intermission then waits for them. Bots are
+	 * ignored server-side, and the old blanket "no ready in gt6" guard made a
+	 * bit-2 vote impossible to finish by hand. Other gametypes unchanged. */
 	CG_PanelButtonsRender_Button( button );
 }
 
@@ -3518,6 +3565,10 @@ void CG_parseMapVoteListInfo() {
 	int i;
 
 	cgs.dbNumMaps = (trap_Argc() - 2) / 4;
+	if ( cgs.dbNumMaps > MAX_VOTE_MAPS ) {
+		cgs.dbNumMaps = MAX_VOTE_MAPS;
+	}
+	cgs.dbMapNumKeys = 0;
 
 	if ( atoi(CG_Argv(1)) ) {
 		cgs.dbMapMultiVote = qtrue;
@@ -3543,10 +3594,38 @@ void CG_parseMapVoteListInfo() {
 	return;
 }
 
+/* Overzealous, Arena.ai, 2026-12-11: "imkeymapvote <key> <mapid>" names the
+ * maps that keys 0-9 select (Jaymod ranks the first three with 1/2/3). */
+void CG_parseMapVoteKeyMap() {
+	int key, id, slot;
+
+	if ( trap_Argc() < 3 ) {
+		return;
+	}
+	key = atoi( CG_Argv( 1 ) );
+	id = atoi( CG_Argv( 2 ) );
+	if ( key < 0 || key > 9 ) {
+		return;
+	}
+	for ( slot = 0; slot < cgs.dbNumMaps; slot++ ) {
+		if ( cgs.dbMapID[slot] == id ) {
+			cgs.dbMapKeyMap[key] = id;
+			cgs.dbMapKeySlot[key] = slot;
+			if ( key + 1 > cgs.dbMapNumKeys ) {
+				cgs.dbMapNumKeys = key + 1;
+			}
+			return;
+		}
+	}
+}
+
 void CG_parseMapVoteTally() {
 	int i, numMaps;
 
 	numMaps = (trap_Argc() - 1);
+	if ( numMaps > MAX_VOTE_MAPS ) {
+		numMaps = MAX_VOTE_MAPS;
+	}
 	for ( i = 0; i < numMaps; i++ ) {
 		cgs.dbMapVotes[i] = atoi(CG_Argv(i+1));
 	}

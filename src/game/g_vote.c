@@ -691,6 +691,10 @@ int G_Nextmap_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2,
 			}
 		}
 		else if( g_gametype.integer == GT_WOLF_MAPVOTE ) {
+				/* Overzealous, Arena.ai, 2026-12-11: Jaymod 3.x documents bit 16
+				 * as "callvote nextmap / !nextmap open the vote screen". An
+				 * unconfigured g_mapVoteFlags 0 therefore keeps the old direct
+				 * load; the flag's default 20 turns the ballot on. */
 				if (g_gamestate.integer == GS_PLAYING // don't do in intermission (check warmup/warmup-countdown
 						&& g_mapVoteFlags.integer & MAPVOTE_NEXTMAP_VOTEMAP){
 					// Dens: don't do this. This is awkward, since it is not done at
@@ -1235,62 +1239,209 @@ int G_Unreferee_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 }
 
 // MAPVOTE
+/* Overzealous, Arena.ai, 2026-12-11: the intermission ballot follows Jaymod
+ * 3.x's documented map vote (docs/server.md, "Map voting"):
+ *  - "0" in g_maxMapsVotedFor lists every map that is not excluded, including
+ *    the one just played, and g_minMapAge is ignored in that mode;
+ *  - g_minMapAge counts maps ago, not entries of mapvoteinfo.txt;
+ *  - g_mapVoteFlags bit 8 (MAPVOTE_NO_RANDOMIZE) keeps the file-system order;
+ *  - bit 4 (MAPVOTE_MULTI_VOTE) is the only way to rank three maps 3/2/1, so
+ *    /mapvote <map> can never be re-issued for extra votes without it;
+ *  - bit 2 (MAPVOTE_ALT_INTERMISSION) really waits for enough voters, and
+ *    "READY" counts humans (spectators included, bots ignored);
+ *  - no votes at all -> "vstr nextmap" (the rotation), never a random pick;
+ *  - map ids are validated (the old atoi() indexed level.mapvoteinfo[] with
+ *    any number a client sent) and every ballot walk skips entries that
+ *    g_minMapAge hid instead of indexing mapvoteinfo[-1].
+ *
+ * level.sortedMaps[] is the send order: an entry is the mapvoteinfo[] index of
+ * a map on the ballot, or -1 when g_minMapAge hides that map this round.
+ */
+
+/* Name of the map that is running right now (level.rawmapname is not filled
+ * at G_InitGame time, and a console "mapvote" can build the ballot early). */
+static void G_MapVoteCurrentMapName( char *out, int size ) {
+	char info[MAX_INFO_STRING];
+
+	out[0] = '\0';
+	trap_GetConfigstring( CS_SERVERINFO, info, sizeof(info) );
+	Q_strncpyz( out, Info_ValueForKey( info, "mapname" ), size );
+	if ( !out[0] ) {
+		Q_strncpyz( out, level.rawmapname, size );
+	}
+}
+
+/* -1 = not on the ballot, otherwise the mapvoteinfo[] slot. */
+int G_MapVoteMapIndex( const char *name ) {
+	int i;
+
+	if ( !name || !name[0] ) {
+		return -1;
+	}
+	for ( i = 0; i < level.mapVoteNumMaps; i++ ) {
+		if ( !Q_stricmp( level.mapvoteinfo[i].bspName, name ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/* Number of entries in mapvoteinfo[] (the ballot pool; hidden ones are -1 in
+ * level.sortedMaps and are not sent to clients). */
+int G_MapVoteListCount( void ) {
+	int count = level.mapVoteNumMaps;
+
+	if ( count < 0 ) {
+		return 0;
+	}
+	if ( count > MAX_VOTE_MAPS ) {
+		count = MAX_VOTE_MAPS;
+	}
+	return count;
+}
+
+/* qtrue when g_minMapAge does not hide that slot this round. */
+qboolean G_MapVoteOffered( int slot ) {
+	int i;
+
+	if ( slot < 0 || slot >= G_MapVoteListCount() ) {
+		return qfalse;
+	}
+	for ( i = 0; i < G_MapVoteListCount(); i++ ) {
+		if ( level.sortedMaps[i] == slot ) {
+			return qtrue;
+		}
+	}
+	return qfalse;
+}
+
+/* Parse one wire argument. Returns qfalse unless the text is a plain decimal
+ * number inside [lo, hi]; the checked copy is left in out (the old code fed
+ * atoi() output straight into level.mapvoteinfo[]). */
+qboolean G_MapVoteTakeArg( char *out, int size, const char *value, int lo, int hi, int *result ) {
+	char	buf[MAX_TOKEN_CHARS];
+	const char *s;
+	int len;
+
+	*result = -1;
+	if ( !out || size < 2 || !value ) {
+		return qfalse;
+	}
+	/* Snapshot the caller's text before touching out: out and value may be
+	 * the same buffer (the handlers pass trap_Argv's arg). */
+	Q_strncpyz( buf, value, sizeof(buf) );
+	s = buf;
+	while ( *s == ' ' || *s == '\t' ) {
+		s++;
+	}
+	len = 0;
+	while ( s[len] >= '0' && s[len] <= '9' ) {
+		len++;
+	}
+	out[0] = '\0';
+	if ( !len || len >= size || s[len] != '\0' ) {
+		return qfalse;
+	}
+	while ( *s == ' ' || *s == '\t' ) {
+		s++;
+	}
+	len = 0;
+	while ( s[len] >= '0' && s[len] <= '9' ) {
+		len++;
+	}
+	if ( !len || len >= size || s[len] != '\0' ) {
+		return qfalse;
+	}
+	memcpy( out, s, len );
+	out[len] = '\0';
+	*result = atoi( out );
+	return ( *result >= lo && *result <= hi ) ? qtrue : qfalse;
+}
+
 void G_IntermissionMapVote( gentity_t *ent ) {
 	char	arg[MAX_TOKEN_CHARS];
 	char	arg2[MAX_TOKEN_CHARS];
+	int		argc, mapId = -1, voteRank = 0, i;
+	qboolean multiVote;
 
 	if ( g_gametype.integer != GT_WOLF_MAPVOTE ) {
-		CP(va("print \"^3Map voting not enabled!\n\""));
+		CP(va("print \"^3Map voting not enabled!\\n\""));
 		return;
 	}
 
 	if( g_gamestate.integer != GS_INTERMISSION ) {
-		CP(va("print \"^3Can't vote until intermission\n\""));
+		CP(va("print \"^3Can't vote until intermission\\n\""));
 		return;
 	}
 
 	if ( !level.intermissiontime ) {
-		CP(va("print \"^3You can only vote during intermission\n\""));
+		CP(va("print \"^3You can only vote during intermission\\n\""));
 		return;
 	}
 
-	trap_Argv(1, arg, sizeof(arg));
-	// normal one-map vote
-	if ( trap_Argc() == 2 ) {
-		if( ent->client->ps.eFlags & EF_VOTED ) {
+	argc = trap_Argc();
+	if ( argc != 2 && argc != 3 ) {
+		return;
+	}
+
+	multiVote = ( g_mapVoteFlags.integer & MAPVOTE_MULTI_VOTE ) ? qtrue : qfalse;
+
+	/* Jaymod 2.2.0: "It was possible to issue multiple votes by hand using
+	 * /mapvote" when g_mapVoteFlags 4 was not enabled. The ranked path only
+	 * exists with MULTI_VOTE; otherwise a second /mapvote replaces the first
+	 * choice instead of stacking votes on several maps. */
+	if ( argc == 3 && !multiVote ) {
+		return;
+	}
+
+	NM_Argv( 1, arg, sizeof(arg) );
+	if ( !G_MapVoteTakeArg( arg, sizeof(arg), arg, 0, G_MapVoteListCount() - 1, &mapId ) ) {
+		return;
+	}
+	if ( !G_MapVoteOffered( mapId ) ) {
+		return;
+	}
+
+	if ( argc == 3 ) {
+		NM_Argv( 2, arg2, sizeof(arg2) );
+		if ( !G_MapVoteTakeArg( arg2, sizeof(arg2), arg2, 1, 3, &voteRank ) ) {
+			return;
+		}
+	}
+
+	if ( !multiVote ) {
+		/* one vote per player: mapVotedFor[0] + EF_VOTED remember the choice */
+		if ( ent->client->sess.mapVotedFor[0] == mapId ) {
+			return;	// already voted for this map
+		}
+		if ( ( ent->client->ps.eFlags & EF_VOTED ) && G_MapVoteOffered( ent->client->sess.mapVotedFor[0] ) ) {
 			level.mapvoteinfo[ent->client->sess.mapVotedFor[0]].numVotes--;
 			level.mapvoteinfo[ent->client->sess.mapVotedFor[0]].totalVotes--;
 		}
+		level.mapvoteinfo[mapId].numVotes++;
+		level.mapvoteinfo[mapId].totalVotes++;
+		ent->client->sess.mapVotedFor[0] = mapId;
 		ent->client->ps.eFlags |= EF_VOTED;
-		level.mapvoteinfo[atoi(arg)].numVotes++;
-		level.mapvoteinfo[atoi(arg)].totalVotes++;
-		ent->client->sess.mapVotedFor[0] = atoi(arg);
 	}
-	else if ( trap_Argc() == 3 ) {
-		int		voteRank = 0, i;
-
-		trap_Argv(2, arg2, sizeof(arg2));
-		voteRank = atoi(arg2);
-		if ( voteRank < 1 || voteRank > 3 ) {
-			return;
-		}
-
+	else {
+		/* three ranked votes: rank 1 = 3 points, rank 2 = 2, rank 3 = 1 */
 		for ( i = 0; i < 3; i++ ) {
-			if ( voteRank - 1 == i ) {
+			if ( ( voteRank - 1 ) == i ) {
 				continue;
 			}
-			if ( ent->client->sess.mapVotedFor[i] == atoi(arg) ) {
-				CP(va("print \"^3Can't vote for the same map twice\n\""));
+			if ( ent->client->sess.mapVotedFor[i] == mapId ) {
+				CP(va("print \"^3Can't vote for the same map twice\\n\""));
 				return;
 			}
 		}
-		if ( ent->client->sess.mapVotedFor[voteRank-1] != -1 ) {
+		if ( ent->client->sess.mapVotedFor[voteRank-1] != -1 &&
+				G_MapVoteOffered( ent->client->sess.mapVotedFor[voteRank-1] ) ) {
 			level.mapvoteinfo[ent->client->sess.mapVotedFor[voteRank-1]].numVotes -= voteRank;
 			level.mapvoteinfo[ent->client->sess.mapVotedFor[voteRank-1]].totalVotes -= voteRank;
 		}
-		level.mapvoteinfo[atoi(arg)].numVotes += voteRank;
-		level.mapvoteinfo[atoi(arg)].totalVotes += voteRank;
-		ent->client->sess.mapVotedFor[voteRank-1] = atoi(arg);
+		level.mapvoteinfo[mapId].numVotes += voteRank;
+		level.mapvoteinfo[mapId].totalVotes += voteRank;
+		ent->client->sess.mapVotedFor[voteRank-1] = mapId;
 		ent->client->ps.eFlags |= EF_VOTED;
 	}
 
@@ -1299,62 +1450,198 @@ void G_IntermissionMapVote( gentity_t *ent ) {
 	G_IntermissionVoteTally( NULL );
 }
 
+/* Wire: "immaplist <multi> <bspName> <id> <lastPlayed> <totalVotes> ..." with
+ * one "imkeymapvote <key> <id>" per entry (keys 0-9) so a client can rank maps
+ * with the number keys for Jaymod's three ranked votes. */
 void G_IntermissionMapList( gentity_t *ent ) {
-	int		i;
-	char	mapList[MAX_STRING_CHARS];
-	int		maxMaps;
+	int		i, count, key = 0;
+	char	keyed[MAX_STRING_CHARS];
 
-	if ( g_gametype.integer != GT_WOLF_MAPVOTE || !level.intermissiontime) {
+	if ( g_gametype.integer != GT_WOLF_MAPVOTE || !level.intermissiontime ) {
 		return;
 	}
 
-	maxMaps = g_maxMapsVotedFor.integer;
-	if ( maxMaps > level.mapVoteNumMaps ) {
-		maxMaps = level.mapVoteNumMaps;
-	}
+	count = G_MapVoteListCount();
 
-	Q_strncpyz(mapList, va("immaplist %d ", (g_mapVoteFlags.integer & MAPVOTE_MULTI_VOTE)), MAX_STRING_CHARS);
-
-	for ( i = 0; i < maxMaps; i++ ) {
-		Q_strcat( mapList, MAX_STRING_CHARS,
-				va("%s %d %d %d ",
+	Q_strncpyz( keyed, va( "immaplist %d ", ( g_mapVoteFlags.integer & MAPVOTE_MULTI_VOTE ) ? 1 : 0 ), sizeof(keyed) );
+	for ( i = 0; i < count; i++ ) {
+		if ( level.sortedMaps[i] < 0 || level.sortedMaps[i] >= count ) {
+			continue;	// hidden by g_minMapAge
+		}
+		Q_strcat( keyed, sizeof(keyed),
+				va( "%s %d %d %d ",
 					level.mapvoteinfo[level.sortedMaps[i]].bspName,
 					level.sortedMaps[i],
 					level.mapvoteinfo[level.sortedMaps[i]].lastPlayed,
-					level.mapvoteinfo[level.sortedMaps[i]].totalVotes) );
+					level.mapvoteinfo[level.sortedMaps[i]].totalVotes ) );
 	}
 
-	trap_SendServerCommand(ent-g_entities, mapList);
-	return;
+	trap_SendServerCommand( ent - g_entities, keyed );
+
+	if ( !( g_mapVoteFlags.integer & MAPVOTE_MULTI_VOTE ) ) {
+		return;
+	}
+	for ( i = 0; i < count && key < 10; i++ ) {
+		if ( level.sortedMaps[i] < 0 || level.sortedMaps[i] >= count ) {
+			continue;
+		}
+		trap_SendServerCommand( ent - g_entities, va( "imkeymapvote %d %d", key, level.sortedMaps[i] ) );
+		key++;
+	}
 }
 
+/* Wire: "imvotetally <numVotes> ..." in the order of the immaplist entries. */
 void G_IntermissionVoteTally( gentity_t *ent ) {
-	int		i;
+	int		i, count;
 	char	voteTally[MAX_STRING_CHARS];
-	int		maxMaps;
 
-	if ( g_gametype.integer != GT_WOLF_MAPVOTE || !level.intermissiontime) {
+	if ( g_gametype.integer != GT_WOLF_MAPVOTE || !level.intermissiontime ) {
 		return;
 	}
 
-	maxMaps = g_maxMapsVotedFor.integer;
-	if ( maxMaps > level.mapVoteNumMaps ) {
-		maxMaps = level.mapVoteNumMaps;
-	}
+	count = G_MapVoteListCount();
 
-	Q_strncpyz( voteTally, "imvotetally ", MAX_STRING_CHARS );
-	for ( i = 0; i < maxMaps; i++ ) {
-		Q_strcat( voteTally, MAX_STRING_CHARS, va("%d ", level.mapvoteinfo[level.sortedMaps[i]].numVotes) );
+	/* A vote is a small score; put every entry in one packet unless the
+	 * string buffer fills, then send the rest as a second packet. */
+	Q_strncpyz( voteTally, "imvotetally ", sizeof(voteTally) );
+	for ( i = 0; i < count; i++ ) {
+		if ( level.sortedMaps[i] < 0 || level.sortedMaps[i] >= count ) {
+			continue;
+		}
+		if ( strlen( voteTally ) + 12 >= sizeof(voteTally) ) {
+			break;
+		}
+		Q_strcat( voteTally, sizeof(voteTally), va( "%d ", level.mapvoteinfo[level.sortedMaps[i]].numVotes ) );
 	}
 
 	// core: when argument "ent" == NULL, the votetally should be send to all players..
 	if ( ent ) {
-		trap_SendServerCommand( ent-g_entities, voteTally );
+		trap_SendServerCommand( ent - g_entities, voteTally );
 	} else {
-		for ( i=0; i<level.numConnectedClients; ++i ) {
+		for ( i = 0; i < level.numConnectedClients; ++i ) {
 			trap_SendServerCommand( level.sortedClients[i], voteTally );
 		}
 	}
-	return;
 }
+
+/* Humans (playing or spectating) who have voted; bots are ignored, like
+ * everywhere else in intermission handling. Used by MAPVOTE_ALT_INTERMISSION. */
+int G_MapVoteCountVoters( void ) {
+	int i, voters = 0;
+
+	for ( i = 0; i < level.numConnectedClients; ++i ) {
+		gclient_t *cl = &level.clients[level.sortedClients[i]];
+
+		if ( cl->pers.connected != CON_CONNECTED ||
+				( g_entities[level.sortedClients[i]].r.svFlags & SVF_BOT ) ) {
+			continue;
+		}
+		if ( cl->ps.eFlags & EF_VOTED ) {
+			voters++;
+		}
+	}
+	return voters;
+}
+
+/* Build the ballot for BeginIntermission() following Jaymod 3.x:
+ * g_excludedMaps hides maps (same ":name:" format as Nitmod/ETPub);
+ * g_maxMapsVotedFor 0 lists every map that is not excluded, including the one
+ * just played, and g_minMapAge is ignored in that mode; otherwise maps played
+ * g_minMapAge maps ago or more recently are hidden. g_mapVoteFlags bit 8 keeps
+ * the file-system order instead of shuffling. */
+void G_MapVoteBuildBallot( void ) {
+	char	bspNames[8192];
+	char	current[MAX_TOKEN_CHARS];
+	char	str[MAX_TOKEN_CHARS];
+	int		order[MAX_VOTE_MAPS];
+	int		i, j, tmp, fromFS, pool = 0, excluded = 0, cur = -1;
+	char	*bspptr, *next;
+	qboolean hideOld = ( g_maxMapsVotedFor.integer != 0 );
+
+	level.mapVoteNumMaps = 0;
+	for ( i = 0; i < MAX_VOTE_MAPS; i++ ) {
+		level.mapvoteinfo[i].bspName[0] = '\0';
+		level.mapvoteinfo[i].numVotes = 0;
+		level.mapvoteinfo[i].lastPlayed = -1;
+		level.mapvoteinfo[i].timesPlayed = 0;
+		level.mapvoteinfo[i].totalVotes = 0;
+		level.mapvoteinfo[i].voteEligible = 0;
+		level.mapvoteinfo[i].zOrder = 0;
+		level.sortedMaps[i] = -1;
+	}
+
+	fromFS = trap_FS_GetFileList( "maps", ".bsp", bspNames, sizeof(bspNames) );
+	if ( fromFS < 0 ) {
+		fromFS = 0;
+	}
+
+	G_MapVoteCurrentMapName( current, sizeof(current) );
+
+	bspptr = bspNames;
+	for ( i = 0; i < fromFS && pool < MAX_VOTE_MAPS; i++ ) {
+		next = bspptr + strlen( bspptr ) + 1;
+		if ( next > bspNames + sizeof(bspNames) ) {
+			break;	// trap_FS_GetFileList() reported more than it copied
+		}
+		Q_strncpyz( str, bspptr, sizeof(str) );
+		bspptr = next;
+		Q_strncpyz( str, Q_StrReplace( str, ".bsp", "" ), sizeof(str) );
+		if ( !str[0] ) {
+			continue;
+		}
+		if ( g_excludedMaps.string[0] && strstr( g_excludedMaps.string, va( ":%s:", str ) ) ) {
+			excluded++;
+			continue;
+		}
+		Q_strncpyz( level.mapvoteinfo[pool].bspName, str, sizeof(level.mapvoteinfo[pool].bspName) );
+		pool++;
+	}
+	level.mapVoteNumMaps = pool;
+
+	G_mapvoteinfo_read();
+
+	/* Every stored age is one map older now; the map that just ended is 0. */
+	for ( i = 0; i < pool; i++ ) {
+		if ( level.mapvoteinfo[i].lastPlayed > 0 ) {
+			level.mapvoteinfo[i].lastPlayed++;
+		}
+	}
+	cur = G_MapVoteMapIndex( current );
+	if ( cur >= 0 ) {
+		level.mapvoteinfo[cur].lastPlayed = 0;
+		level.mapvoteinfo[cur].timesPlayed++;
+	}
+
+	/* send order: visible maps first (shuffled unless bit 8), hidden ones -1 */
+	for ( i = 0; i < pool; i++ ) {
+		qboolean hidden = hideOld && level.mapvoteinfo[i].lastPlayed != -1 &&
+							level.mapvoteinfo[i].lastPlayed <= g_minMapAge.integer;
+
+		level.mapvoteinfo[i].numVotes = 0;
+		level.sortedMaps[i] = -1;
+		order[i] = i;
+		if ( hidden ) {
+			level.mapvoteinfo[i].zOrder = -1;
+			continue;
+		}
+		level.mapvoteinfo[i].zOrder = ( g_mapVoteFlags.integer & MAPVOTE_NO_RANDOMIZE ) ?
+				( MAX_VOTE_MAPS - i ) : ( rand() & 0x7fff ) + 1;
+		level.mapvoteinfo[i].voteEligible++;
+	}
+
+	/* insertion sort by zOrder (descending); MAX_VOTE_MAPS is 96 */
+	for ( i = 1; i < pool; i++ ) {
+		tmp = order[i];
+		for ( j = i - 1; j >= 0 && level.mapvoteinfo[order[j]].zOrder < level.mapvoteinfo[tmp].zOrder; j-- ) {
+			order[j + 1] = order[j];
+		}
+		order[j + 1] = tmp;
+	}
+	for ( i = 0; i < pool; i++ ) {
+		level.sortedMaps[i] = ( level.mapvoteinfo[order[i]].zOrder < 0 ) ? -1 : order[i];
+	}
+
+	G_Printf( "Map vote: %d maps in pool (%d excluded, %d .bsp from FS)\n", pool, excluded, fromFS );
+}
+
 // MAPVOTE END

@@ -694,10 +694,11 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_msgpos,							"g_msgpos",								"0", 									0 },
 
 	// MAPVOTE
-	{ &g_mapVoteFlags, 						"g_mapVoteFlags", 						"0", 									0 },
-	{ &g_maxMapsVotedFor, 					"g_maxMapsVotedFor", 					"6", 									0 },
+	// Overzealous, Arena.ai, 2026-12-11: Jaymod 3.x map-vote defaults. 20 = bit 4 (ranked 3/2/1 votes) + bit 16 (nextmap opens the ballot).
+	{ &g_mapVoteFlags, 						"g_mapVoteFlags", 						"20", 									0 },
+	{ &g_maxMapsVotedFor, 					"g_maxMapsVotedFor", 					"0", 									0 },
 	{ &g_minMapAge, 						"g_minMapAge", 							"3", 									0 },
-	{ &g_excludedMaps, 						"g_excludedMaps", 						"", 									0 },
+	{ &g_excludedMaps, 						"g_excludedMaps", 						":oasis:goldrush:radar:railgun:fueldump:", 	0 },
 	{ &g_resetXPMapCount, 					"g_resetXPMapCount", 					"0", 									0 },
 	// MAPVOTE END
 
@@ -2166,7 +2167,8 @@ void G_CreateFirstStartFiles( void ) {
 		"\n"
 		"// --- Game type ---\n"
 		"//set g_gametype 6             // 6 = map voting (uses every map on the server)\n"
-		"//set g_maxMapsVotedFor 6      // maps offered per vote\n"
+		"//set g_maxMapsVotedFor 0      // maps offered per vote (0 = every map not excluded, Jaymod 3.x)\n"
+		"//set g_excludedMaps :oasis:goldrush:radar:railgun:fueldump:  // maps never offered\n"
 		"\n"
 		"// --- Gameplay rules (bit fields: add the numbers; see docs/server-flags.md) ---\n"
 		"//set g_medics 32833           // default 65 + 32768: medics have no adrenaline\n"
@@ -4497,127 +4499,9 @@ void BeginIntermission( void ) {
 	if( g_gamestate.integer == GS_INTERMISSION ) {
 		return;		// already active
 	}
-
 	// MAPVOTE: initialize and populate the map struct for map voting
 	if ( g_gametype.integer == GT_WOLF_MAPVOTE ) {
-		char	bspNames[8192]; // 32 x 128 chars = 4096 minimum. Up to 64 (full-sized) mapnames fit in 8192 bytes..
-		int		len, maxMaps;
-		char	*bspptr;
-		char	*bspptrTmp;
-		char	*bspptrEnd;
-		char	str[128] = "\0";
-
-		level.mapVoteNumMaps = trap_FS_GetFileList( "maps", ".bsp", bspNames, sizeof(bspNames) );
-		bspptr = bspNames;
-
-		// core: A real shuffle..
-		// This way not always the same maps will be on top of the list.
-		// Servers with more than 32 maps will then be able to vote on more maps (64 is absolute max.).
-		// Note: They will never see more than 32 maps in the list (to vote for).
-		{
-			char		shuffledNames[64][128];
-			qboolean	shuffled[64] = {0};
-			int			j = 0;
-
-			// core: shuffle the complete list:
-			// Backup the list, erase the list, shuffle names, fill the list again..
-			maxMaps = (level.mapVoteNumMaps<64)? level.mapVoteNumMaps : 64;
-			bspptrTmp = bspptr;
-			for (i=0; i<maxMaps; ++i) {
-				// check for excluded maps..
-				Q_strncpyz( str, bspptrTmp, strlen(bspptrTmp)+1 );
-				Q_strncpyz( str, Q_StrReplace(str, ".bsp", ""), sizeof(str) );
-				if ( strstr(g_excludedMaps.string, va(":%s:",str)) ) {
-					bspptrTmp += strlen(bspptrTmp) + 1;
-					continue;
-				}
-				Q_strncpyz( shuffledNames[j], str, sizeof(shuffledNames[j]) );
-				shuffled[j] = qfalse;
-				++j;
-				bspptrTmp += strlen(bspptrTmp) + 1;
-			}
-			maxMaps = j;
-			level.mapVoteNumMaps = maxMaps;
-
-			// rebuild the bspNames[] array..
-			// I know, perhaps this is a silly way of shuffling the list,
-			// but at least the rest of code stays the same.
-			memset( bspNames, 0, sizeof(bspNames) );
-			bspptrTmp = bspptr;
-			for (i=0; i<maxMaps; ++i) {
-				int r = rand() % maxMaps;
-				while (shuffled[r]) {
-					--r;
-					if (r<0) r = maxMaps-1;
-				}
-				shuffled[r] = qtrue;
-				Q_strncpyz( bspptrTmp, shuffledNames[r], strlen(shuffledNames[r])+1 );
-				bspptrTmp += strlen(shuffledNames[r])+1;
-			}
-		}
-
-		if ( level.mapVoteNumMaps > MAX_VOTE_MAPS ) {
-			level.mapVoteNumMaps = MAX_VOTE_MAPS;
-		}
-
-		// core: for checking buffer overflow access..
-		bspptrEnd = bspptr + sizeof(bspNames);
-		bspptrTmp = bspptr;
-
-		for ( i = 0; i < level.mapVoteNumMaps; i++, bspptr += len + 1 ) {
-			len = strlen(bspptr);
-
-			// core: for checking buffer overflow access..
-			// Function trap_FS_GetFileList() can return a greater number of BSP-files found on the server
-			// than will fit in the bspNames[] array.
-			// So never read beyond its boundries, even if the function reported there are more files..
-			bspptrTmp += len + 1;
-			if ( bspptrTmp >= bspptrEnd ) {
-				level.mapVoteNumMaps = i;
-				break;
-			}
-
-			// replace via some temporary string
-			Q_strncpyz( str, bspptr, strlen(bspptr)+1 );
-			Q_strncpyz( str, Q_StrReplace(str, ".bsp", ""), sizeof(str) );
-			Q_strncpyz( level.mapvoteinfo[i].bspName, str, sizeof(level.mapvoteinfo[0].bspName) );
-
-			level.mapvoteinfo[i].zOrder = rand();
-			level.mapvoteinfo[i].lastPlayed = -1;
-			level.sortedMaps[i] = i;
-		}
-		for ( i = level.mapVoteNumMaps; i < MAX_VOTE_MAPS; i++ ) {
-			level.sortedMaps[i] = -1;
-		}
-
-		G_mapvoteinfo_read();
-
-		len = level.mapVoteNumMaps;
-		// zero out maps not available for voting this round
-		for ( i = 0; i < len; i++ ) {
-			if ( !Q_stricmp(level.mapvoteinfo[i].bspName, level.rawmapname) ) {
-				level.mapvoteinfo[i].lastPlayed = 0;
-				level.mapvoteinfo[i].timesPlayed++;
-			}
-			// played too recently?
-			if ( level.mapvoteinfo[i].lastPlayed != -1 && level.mapvoteinfo[i].lastPlayed <= g_minMapAge.integer ) {
-				level.sortedMaps[i] = -1;
-				level.mapvoteinfo[i].zOrder = 0;
-				level.mapVoteNumMaps--;
-				level.mapvoteinfo[i].lastPlayed++;
-			}
-		}
-
-		qsort( level.sortedMaps, len, sizeof(level.sortedMaps[0]), G_SortMapsByzOrder );
-
-		maxMaps = g_maxMapsVotedFor.integer;
-		if ( maxMaps > level.mapVoteNumMaps ) {
-			maxMaps = level.mapVoteNumMaps;
-		}
-
-		for ( i = 0; i < maxMaps; ++i ) {
-			level.mapvoteinfo[level.sortedMaps[i]].voteEligible++;
-		}
+		G_MapVoteBuildBallot();
 	}
 	// MAPVOTE END
 
@@ -4707,6 +4591,58 @@ void BeginIntermission( void ) {
 
 
 /*
+================
+G_MapVoteFinishLevel
+
+Overzealous, Arena.ai, 2026-12-11: Jaymod-style end of a g_gametype 6 map.
+Loads the map with the most points (ties go to the map played least recently
+with MAPVOTE_TIE_LEASTPLAYED, otherwise to the one the shuffled list favours),
+and without any votes runs "vstr nextmap" so the rotation continues instead of
+picking a random ballot entry. Hidden entries (sortedMaps -1) are skipped.
+================
+*/
+void G_MapVoteFinishLevel( void ) {
+	int i, count, nextMap = -1, highMapVote = 0;
+	int highMapAge = 0, curMapAge = 0;
+
+	if ( g_resetXPMapCount.integer ) {
+		level.mapsSinceLastXPReset++;
+	}
+
+	count = G_MapVoteListCount();
+	for ( i = 0; i < count; i++ ) {
+		if ( level.sortedMaps[i] < 0 || level.sortedMaps[i] >= count ) {
+			continue;
+		}
+		curMapAge = level.mapvoteinfo[level.sortedMaps[i]].lastPlayed;
+		if ( curMapAge == -1 ) {
+			curMapAge = 9999;	// -1 means never, so set suitably high
+		}
+
+		if ( nextMap < 0 ||
+			level.mapvoteinfo[level.sortedMaps[i]].numVotes > highMapVote ||
+			( level.mapvoteinfo[level.sortedMaps[i]].numVotes == highMapVote && highMapVote > 0 &&
+				( ( g_mapVoteFlags.integer & MAPVOTE_TIE_LEASTPLAYED ) ?
+					curMapAge > highMapAge : curMapAge < highMapAge ) ) )
+		{
+			nextMap = level.sortedMaps[i];
+			highMapVote = level.mapvoteinfo[nextMap].numVotes;
+			highMapAge = curMapAge;
+		}
+	}
+
+	if ( nextMap >= 0 && highMapVote > 0 && level.mapvoteinfo[nextMap].bspName[0] ) {
+		trap_SendConsoleCommand( EXEC_APPEND, va( "map %s\n", level.mapvoteinfo[nextMap].bspName ) );
+		G_Printf( "Map vote: %s won with %d votes\n", level.mapvoteinfo[nextMap].bspName, highMapVote );
+	}
+	else {
+		G_Printf( "Map vote: no votes, running the nextmap rotation\n" );
+		trap_SendConsoleCommand( EXEC_APPEND, "vstr nextmap\n" );
+	}
+}
+
+
+/*
 =============
 ExitLevel
 
@@ -4762,43 +4698,7 @@ void ExitLevel (void) {
 	}
 	// MAPVOTE
 	else if ( g_gametype.integer == GT_WOLF_MAPVOTE ) { // MAPVOTE
-		int nextMap = 0, highMapVote = 0, curMapVotes = 0, maxMaps;
-		int highMapAge = 0, curMapAge = 0;
-
-
-		if ( g_resetXPMapCount.integer ) {
-			level.mapsSinceLastXPReset++;
-		}
-		maxMaps = g_maxMapsVotedFor.integer;
-		if ( maxMaps > level.mapVoteNumMaps ) {
-			maxMaps = level.mapVoteNumMaps;
-		}
-		for ( i = 0; i < maxMaps; i++ ) {
-			if ( level.mapvoteinfo[level.sortedMaps[i]].lastPlayed != -1 ) {
-				level.mapvoteinfo[level.sortedMaps[i]].lastPlayed++;
-			}
-			curMapVotes = level.mapvoteinfo[level.sortedMaps[i]].numVotes;
-			curMapAge = level.mapvoteinfo[level.sortedMaps[i]].lastPlayed;
-			if ( curMapAge == -1 ) {
-				curMapAge = 9999;	// -1 means never, so set suitably high
-			}
-
-			if ( curMapVotes > highMapVote ||
-				( curMapVotes == highMapVote && curMapVotes > 0 &&
-					((!(g_mapVoteFlags.integer & MAPVOTE_TIE_LEASTPLAYED) && curMapAge < highMapAge) ||
-					((g_mapVoteFlags.integer & MAPVOTE_TIE_LEASTPLAYED) && curMapAge > highMapAge)) ) )
-			{
-					nextMap = level.sortedMaps[i];
-					highMapVote = curMapVotes;
-					highMapAge = curMapAge;
-			}
-		}
-		if ( highMapVote > 0 && level.mapvoteinfo[nextMap].bspName[0] ) {
-			trap_SendConsoleCommand( EXEC_APPEND, va("map %s;set nextmap %s\n", level.mapvoteinfo[nextMap].bspName, g_nextmap.string) );
-		}
-		else {
-			trap_SendConsoleCommand( EXEC_APPEND, "vstr nextmap\n" );
-		}
+		G_MapVoteFinishLevel();
 	} // MAPVOTE END
 	else {
 		trap_SendConsoleCommand( EXEC_APPEND, "vstr nextmap\n" );
@@ -5260,18 +5160,46 @@ void CheckIntermissionExit( void ) {
 
 		// if((100.0f * (ready / (level.numConnectedClients * 1.0f))) >=
 		// crapshoot: changed to not include spectators since they are excluded above
+		// Overzealous, Arena.ai, 2026-12-11: Jaymod's map-vote intermission also
+		// counts spectators (and only humans), so the map-vote branch below uses
+		// its own count; the other game types keep the old rule.
 		if ( readyVoters && g_gametype.integer != GT_WOLF_MAPVOTE) {
 			if((100.0f * (ready / (readyVoters * 1.0f))) >= (g_intermissionReadyPercent.value * 1.0f)) {
 				exit = qtrue;
 			}
 		}
+		else if ( g_gametype.integer == GT_WOLF_MAPVOTE ) {
+			/* Jaymod 3.x: READY counts humans (playing and spectating); Omni-bot
+			 * clients are ignored so a full bot server cannot block READY. */
+			int humans = 0, readyHumans = 0;
 
+			for ( i = 0; i < level.numConnectedClients; ++i ) {
+				gclient_t *hc = level.clients + level.sortedClients[i];
 
-		// If we have the MAPVOTE_ALT_INTERMISSION flag set, we wait
-		// until enough votes are gathered.  If there are enough non-voting
-		// spectators, we wait until they disconnect, they vote, or they
-		// are kicked by the system (which could be a VERY long time)
-		// IRATA: MAPVOTE note - if g_intermissionTime is low there is no time to vote for a map!
+				if ( hc->pers.connected != CON_CONNECTED ||
+						( g_entities[level.sortedClients[i]].r.svFlags & SVF_BOT ) ) {
+					continue;
+				}
+				humans++;
+				if ( hc->pers.ready ) {
+					readyHumans++;
+				}
+			}
+
+			if ( humans && ( 100.0f * ( readyHumans / ( humans * 1.0f ) ) ) >= ( g_intermissionReadyPercent.value * 1.0f ) ) {
+				exit = qtrue;
+			}
+
+			/* MAPVOTE_ALT_INTERMISSION (bit 2) was dead code: it waits until
+			 * g_intermissionReadyPercent of the humans have voted as well. */
+			if ( !exit && ( g_mapVoteFlags.integer & MAPVOTE_ALT_INTERMISSION ) && humans ) {
+				int voters = G_MapVoteCountVoters();
+
+				if ( ( 100.0f * ( voters / ( humans * 1.0f ) ) ) >= ( g_intermissionReadyPercent.value * 1.0f ) ) {
+					exit = qtrue;
+				}
+			}
+		}
 
 		// Gordon: changing this to a minute for now
 		// tjw: making this a cvar

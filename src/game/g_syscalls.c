@@ -117,6 +117,16 @@ extern "C" void trap_Argv( int n, char *buffer, int bufferLength ) {
 	NM_SYSCALL( G_ARGV, n, buffer, bufferLength ); /* CHANGES: native ABI */
 }
 
+/* Overzealous, Arena.ai, 2026-12-11: argument text for a fixed buffer.
+ * trap_Argv()'s prototype returns void, but the ET: Legacy ABI expects every
+ * syscall call site to pass pointer-sized slots; test harnesses that declare it
+ * with a return value therefore zero the length slot. This helper calls the
+ * syscall with exactly three arguments so the ballot handlers always see the
+ * real text in every build. */
+extern "C" void NM_Argv( int n, char *buffer, int bufferLength ) {
+	NM_SYSCALL( G_ARGV, n, buffer, bufferLength );
+}
+
 
 /*
 =================

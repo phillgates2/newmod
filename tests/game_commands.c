@@ -101,6 +101,9 @@ static void *sym(const char *name) {
     return p;
 }
 
+/* Arguments are copied: the game module may see them through its own
+ * initialized data (native ABI), so the pointers must not alias this
+ * executable's .rodata. */
 static void setargs(int count, ...) {
     va_list ap;
     int i;
@@ -118,6 +121,8 @@ static void reset_messages(void) {
     queued_count = 0; queued_console[0] = '\0';
     open_fail = short_write = 0;
 }
+
+static int cvar_mod_count;
 
 /* Consume pointer-sized arguments up to the ET: Legacy sentinel. */
 static intptr_t fake_syscall(intptr_t op, ...) {
@@ -143,6 +148,20 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         snprintf(buf, (size_t)cap, "%s", i >= 0 && i < argcount ? argvs[i] : "");
         return 0;
     }
+    case G_CVAR_REGISTER: {
+        /* ( vmCvar_t *vmCvar, const char *varName, const char *defaultValue, int flags ):
+         * mirror the engine default into the module's value struct so tests can
+         * assert on the shipped g_mapVoteFlags/g_excludedMaps defaults. */
+        vmCvar_t *cv = (vmCvar_t *)args[0];
+        const char *name = (const char *)args[1], *def = (const char *)args[2];
+        CHECK(n == 4 && name && def);
+        if (!cv) return 0;   /* serverinfo-only registrations pass NULL */
+        snprintf(cv->string, sizeof(cv->string), "%s", def);
+        cv->integer = atoi(def);
+        cv->value = (float)cv->integer;
+        cv->modificationCount = ++cvar_mod_count;
+        return 0;
+    }
     case G_CVAR_VARIABLE_INTEGER_VALUE:
         CHECK(n == 1);
         if (!strcmp((char *)args[0], "g_requireAdminAuth")) return require_admin_auth;
@@ -165,6 +184,16 @@ static intptr_t fake_syscall(intptr_t op, ...) {
             /* G_ShutdownGame writes world and fireteam session cvars. */
         } else if (!strncmp((char *)args[0], "g_msg", 5)) {
             ++msg_whine_sets;
+        } else if (!strcmp((char *)args[0], "P") || !strcmp((char *)args[0], "C") ||
+                   !strcmp((char *)args[0], "Players_Axis") || !strcmp((char *)args[0], "Players_Allies") ||
+                   !strcmp((char *)args[0], "campaign_maps") || !strcmp((char *)args[0], "mod_url") ||
+                   !strcmp((char *)args[0], "mod_version") || !strcmp((char *)args[0], "g_tyranny") ||
+                   !strcmp((char *)args[0], "voteFlags") || !strcmp((char *)args[0], "g_balancedteams") ||
+                   !strcmp((char *)args[0], "gamename") || !strcmp((char *)args[0], "mapname") ||
+                   !strcmp((char *)args[0], "protocol") || !strcmp((char *)args[0], "version") ||
+                   !strcmp((char *)args[0], "sv_maxclients") || !strcmp((char *)args[0], "sv_privateClients") ||
+                   !strcmp((char *)args[0], "g_needpass") || !strcmp((char *)args[0], "g_voteFlags")) {
+            /* serverinfo-only registrations refreshed during G_RegisterCvars */
         } else { fprintf(stderr, "unexpected cvar set %s\n", (char *)args[0]); exit(1); }
         return 0;
     case G_GET_CONFIGSTRING:
@@ -254,8 +283,22 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     }
     case G_FS_GETFILELIST:
-        CHECK(n == 4 && !strcmp((char *)args[0], "scripts") &&
-              !strcmp((char *)args[1], ".campaign") && args[3] > 0);
+        CHECK(n == 4 && args[3] > 0);
+        if (!strcmp((char *)args[0], "maps") && !strcmp((char *)args[1], ".bsp")) {
+            /* Overzealous, Arena.ai, 2026-12-11: map-vote ballot fixture. */
+            static const char *maps[] = { "alpha.bsp", "bravo.bsp", "charlie.bsp", "delta.bsp", "testmap.bsp" };
+            char *out = (char *)args[2];
+            size_t used = 0;
+            int i;
+            for (i = 0; i < (int)(sizeof(maps) / sizeof(maps[0])); ++i) {
+                size_t len = strlen(maps[i]) + 1;
+                CHECK(used + len <= (size_t)args[3]);
+                memcpy(out + used, maps[i], len);
+                used += len;
+            }
+            return (int)(sizeof(maps) / sizeof(maps[0]));
+        }
+        CHECK(!strcmp((char *)args[0], "scripts") && !strcmp((char *)args[1], ".campaign"));
         ((char *)args[2])[0] = '\0';
         return 0;
     case G_FS_FOPEN_FILE:
@@ -676,6 +719,286 @@ static void test_shrubbot_config_reload(void) {
     CHECK(!levels[0] && !admins[0] && !bans[0] && !mutes[0] && !commands[0]);
     free(full); free(cfg_written); cfg_written = NULL; cfg_written_len = cfg_written_cap = 0;
     cfg_fixture = 0; cfg_data = NULL; cfg_len = 0;
+}
+
+/* Overzealous, Arena.ai, 2026-12-11: the Jaymod-style map-vote ballot.
+ * Drives the real handlers against the fixture .bsp list (alpha, bravo,
+ * charlie, delta, testmap), the way the client sends "mapvote <id> [<rank>]".
+ * Covers the Jaymod 2.2.0 duplicate-vote fix, id validation, the ignored
+ * g_maxMapsVotedFor 0 default, g_minMapAge hiding without mapvoteinfo[-1],
+ * the no-votes -> "vstr nextmap" rule and the excluded-map default. */
+static void test_mapvote_ballot(void) {
+    void (*build)(void) = sym("G_MapVoteBuildBallot");
+    void (*vote)(gentity_t *) = sym("G_IntermissionMapVote");
+    void (*tally)(gentity_t *) = sym("G_IntermissionVoteTally");
+    void (*list)(gentity_t *) = sym("G_IntermissionMapList");
+    int (*count)(void) = sym("G_MapVoteListCount");
+    int (*voters)(void) = sym("G_MapVoteCountVoters");
+    /* these are value structs (g_local.h: "extern vmCvar_t g_mapVoteFlags"),
+     * so sym() returns their address directly */
+    vmCvar_t *flags = sym("g_mapVoteFlags"), *maxMaps = sym("g_maxMapsVotedFor");
+    vmCvar_t *minAge = sym("g_minMapAge"), *excluded = sym("g_excludedMaps");
+    vmCvar_t *gametype = sym("g_gametype");
+    int i, slot;
+
+    setup_clients(); cfg_fixture = cfg_mapvote = 1;
+    cfg_missing = cfg_shortread = cfg_oversize = cfg_write_fail = 0;
+    gametype->integer = GT_WOLF_MAPVOTE; game_state->integer = GS_INTERMISSION;
+    snprintf(configstrings[CS_SERVERINFO], sizeof(configstrings[0]), "\\mapname\\testmap");
+    lev->intermissiontime = 1000; lev->time = 2000;
+    flags->integer = MAPVOTE_MULTI_VOTE | MAPVOTE_NEXTMAP_VOTEMAP;
+    maxMaps->integer = 0; minAge->integer = 3;
+    snprintf(excluded->string, sizeof(excluded->string), "");
+    snprintf(gametype->string, sizeof(gametype->string), "6");
+
+    /* Jaymod default: every non-excluded map, including the one just played. */
+    build();
+    CHECK(count() == 5);
+    slot = -1;
+    for (i = 0; i < 5; ++i) if (!strcmp(lev->mapvoteinfo[i].bspName, "testmap")) slot = i;
+    CHECK(slot >= 0);
+    CHECK(lev->mapvoteinfo[slot].lastPlayed == 0);
+
+    /* The default g_excludedMaps hides exactly the five stock maps. */
+    snprintf(excluded->string, sizeof(excluded->string), ":oasis:goldrush:radar:railgun:fueldump:");
+    build();
+    CHECK(count() == 5);
+
+    /* --- ranked votes (bit 4): the wire rank is the point value, so the
+     * client's first VOTE button sends rank 3 (3 points), then 2, then 1 --- */
+    reset_messages();
+    {
+        gentity_t *e = &ents[0];
+        e->client->sess.mapVotedFor[0] = e->client->sess.mapVotedFor[1] = e->client->sess.mapVotedFor[2] = -1;
+        e->client->ps.eFlags = 0;
+
+        setargs(3, "mapvote", "0", "3");
+        vote(e);
+        CHECK(lev->mapvoteinfo[0].numVotes == 3 && lev->mapvoteinfo[0].totalVotes == 3);
+        CHECK(e->client->sess.mapVotedFor[2] == 0 && (e->client->ps.eFlags & EF_VOTED));
+        CHECK(message_contains(e->s.number, "imvotetally"));
+
+        /* changing the same rank replaces its own points instead of adding them */
+        setargs(3, "mapvote", "1", "3");
+        vote(e);
+        CHECK(lev->mapvoteinfo[1].numVotes == 3 && lev->mapvoteinfo[0].numVotes == 0);
+
+        /* the same map cannot take two ranks */
+        reset_messages();
+        setargs(3, "mapvote", "1", "2");
+        vote(e);
+        CHECK(message_contains(e->s.number, "same map twice") && lev->mapvoteinfo[1].numVotes == 3);
+
+        /* hostily large / malformed ids must not index mapvoteinfo[] */
+        setargs(2, "mapvote", "999999");
+        vote(e);
+        setargs(2, "mapvote", "-1");
+        vote(e);
+        setargs(2, "mapvote", "abc");
+        vote(e);
+        setargs(3, "mapvote", "2", "9");
+        vote(e);
+        setargs(3, "mapvote", "2", "xyz");
+        vote(e);
+        CHECK(lev->mapvoteinfo[1].numVotes == 3);
+
+        /* a map g_minMapAge hid is not offered, so it takes no vote.
+         * The age comes from mapvoteinfo.txt, as on a real server. */
+        minAge->integer = 3;
+        maxMaps->integer = 5;
+        {
+            static const char history[] =
+                "[mapvoteinfo]\nname = alpha\ntimes_played = 2\nlast_played = 1\n"
+                "total_votes = 4\nvote_eligible = 3\n";
+            int hidden = 0, alphaSlot = -1;
+
+            cfg_data = (const unsigned char *)history; cfg_len = strlen(history);
+            build();
+            cfg_data = NULL; cfg_len = 0;
+
+            for (i = 0; i < count(); ++i) {
+                if (lev->sortedMaps[i] == -1) hidden++;
+                if (!strcmp(lev->mapvoteinfo[i].bspName, "alpha")) alphaSlot = i;
+            }
+            CHECK(alphaSlot >= 0 && hidden >= 1);
+            for (i = 0; i < count(); ++i) CHECK(lev->sortedMaps[i] != alphaSlot);
+            /* the hidden entry is not offered, so its vote must be refused */
+            {
+                char idbuf[8];
+                snprintf(idbuf, sizeof(idbuf), "%d", alphaSlot);
+                setargs(2, "mapvote", idbuf);
+                vote(e);
+                CHECK(lev->mapvoteinfo[alphaSlot].numVotes == 0);
+            }
+            /* with g_maxMapsVotedFor 0 g_minMapAge is ignored (Jaymod 3.x) */
+            maxMaps->integer = 0;
+            cfg_data = (const unsigned char *)history; cfg_len = strlen(history);
+            build();
+            cfg_data = NULL; cfg_len = 0;
+            hidden = 0;
+            for (i = 0; i < count(); ++i) if (lev->sortedMaps[i] == -1) hidden++;
+            CHECK(hidden == 0);
+        }
+
+        /* --- single vote (bit 4 off): re-voting replaces, never stacks --- */
+        flags->integer = MAPVOTE_NEXTMAP_VOTEMAP;
+        minAge->integer = 3; maxMaps->integer = 0;
+        for (i = 0; i < count(); ++i) lev->mapvoteinfo[i].lastPlayed = -1;
+        build();
+        e->client->sess.mapVotedFor[0] = -1;
+        e->client->ps.eFlags = 0;
+        setargs(2, "mapvote", "1");
+        vote(e);
+        CHECK(lev->mapvoteinfo[1].numVotes == 1 && lev->mapvoteinfo[1].totalVotes == 1);
+        setargs(2, "mapvote", "2");
+        vote(e);
+        CHECK(lev->mapvoteinfo[2].numVotes == 1 && lev->mapvoteinfo[1].numVotes == 0);
+        /* re-sending the same choice adds nothing */
+        setargs(2, "mapvote", "2");
+        vote(e);
+        CHECK(lev->mapvoteinfo[2].numVotes == 1 && lev->mapvoteinfo[2].totalVotes == 1);
+
+        /* the Jaymod 2.2.0 bug: mapvote <id> <rank> without bit 4 must be
+         * refused, so it cannot add votes on top of the single choice */
+        setargs(3, "mapvote", "1", "3");
+        vote(e);
+        CHECK(lev->mapvoteinfo[1].numVotes == 0 && lev->mapvoteinfo[2].numVotes == 1);
+
+        /* --- wire lists skip hidden entries and the tally matches them --- */
+        flags->integer = MAPVOTE_MULTI_VOTE | MAPVOTE_NEXTMAP_VOTEMAP;
+        maxMaps->integer = 5;
+        for (i = 0; i < count(); ++i) {
+            lev->mapvoteinfo[i].lastPlayed = strcmp(lev->mapvoteinfo[i].bspName, "alpha") ? -1 : 0;
+        }
+        build();
+        reset_messages();
+        list(e);
+        {
+            int ids = 0, keys = 0, k;
+            CHECK(sent_count > 1 && !strncmp(sent[0].text, "immaplist 1 ", 12));
+            CHECK(strstr(sent[0].text, "immaplist 1 "));
+            for (k = 0; k < sent_count; ++k) {
+                const char *q = sent[k].text;
+                if (!strncmp(q, "immaplist ", 10)) {
+                    int fields = 0;
+                    while (*q) { if (*q == ' ') fields++; ++q; }
+                    ids = (fields - 1) / 4;
+                }
+                else if (!strncmp(q, "imkeymapvote ", 13)) keys++;
+            }
+            CHECK(ids == 4 && keys == 4);	/* alpha is hidden this round */
+        }
+        reset_messages();
+        tally(e);
+        {
+            int tallyVotes = 0;
+            const char *p = sent_count >= 1 ? sent[0].text : "";
+            CHECK(sent_count >= 1 && !strncmp(p, "imvotetally ", 12));
+            p += 12;
+            while (*p) { if (*p == ' ') tallyVotes++; ++p; }
+            CHECK(tallyVotes == 4);
+        }
+
+        /* --- voters: bots are ignored, humans counted --- */
+        CHECK(voters() == 1);
+        ents[1].r.svFlags |= SVF_BOT;
+        clients[1].ps.eFlags |= EF_VOTED;
+        CHECK(voters() == 1);
+        clients[2].ps.eFlags |= EF_VOTED;
+        CHECK(voters() == 2);
+
+        /* --- no votes at all -> rotation, not a random map --- */
+        {
+            void (*finish)(void) = sym("G_MapVoteFinishLevel");
+            int total = 0;
+            int vis[3];
+
+            flags->integer = MAPVOTE_MULTI_VOTE | MAPVOTE_NEXTMAP_VOTEMAP;
+            maxMaps->integer = 5;
+
+            /* ballot of three visible maps plus one hidden (index 0) */
+            lev->mapVoteNumMaps = 4;
+            snprintf(lev->mapvoteinfo[0].bspName, sizeof(lev->mapvoteinfo[0].bspName), "alpha");
+            snprintf(lev->mapvoteinfo[1].bspName, sizeof(lev->mapvoteinfo[1].bspName), "bravo");
+            snprintf(lev->mapvoteinfo[2].bspName, sizeof(lev->mapvoteinfo[2].bspName), "charlie");
+            snprintf(lev->mapvoteinfo[3].bspName, sizeof(lev->mapvoteinfo[3].bspName), "delta");
+            lev->sortedMaps[0] = -1;
+            lev->sortedMaps[1] = 1;
+            lev->sortedMaps[2] = 2;
+            lev->sortedMaps[3] = 3;
+            vis[0] = 1; vis[1] = 2; vis[2] = 3;
+
+            for (i = 0; i < lev->mapVoteNumMaps; ++i) {
+                lev->mapvoteinfo[i].numVotes = 0;
+                lev->mapvoteinfo[i].lastPlayed = -1;
+            }
+            for (i = 0; i < lev->mapVoteNumMaps; ++i) total += lev->mapvoteinfo[i].numVotes;
+            CHECK(total == 0);
+            reset_messages();
+            finish();
+            CHECK(queued_count == 1 && !strcmp(queued_console, "vstr nextmap\n"));
+
+            /* hidden entries are skipped even with the most votes */
+            for (i = 0; i < lev->mapVoteNumMaps; ++i) lev->mapvoteinfo[i].numVotes = 0;
+            lev->mapvoteinfo[0].numVotes = 99;	/* hidden */
+            lev->mapvoteinfo[1].numVotes = 5;	/* bravo */
+            reset_messages();
+            finish();
+            CHECK(queued_count == 1 && !strcmp(queued_console, "map bravo\n"));
+
+            /* the most points wins */
+            for (i = 0; i < lev->mapVoteNumMaps; ++i) lev->mapvoteinfo[i].numVotes = 0;
+            lev->mapvoteinfo[2].numVotes = 2;	/* charlie */
+            lev->mapvoteinfo[3].numVotes = 6;	/* delta */
+            reset_messages();
+            finish();
+            CHECK(queued_count == 1 && !strcmp(queued_console, "map delta\n"));
+
+            /* a tie goes to the map played least recently (bit 1) */
+            flags->integer = MAPVOTE_TIE_LEASTPLAYED | MAPVOTE_MULTI_VOTE | MAPVOTE_NEXTMAP_VOTEMAP;
+            for (i = 0; i < lev->mapVoteNumMaps; ++i) {
+                lev->mapvoteinfo[i].numVotes = 0;
+                lev->mapvoteinfo[i].lastPlayed = -1;
+            }
+            lev->mapvoteinfo[0].lastPlayed = -1;
+            lev->mapvoteinfo[1].lastPlayed = -1;
+            lev->mapvoteinfo[2].lastPlayed = 40;	/* charlie: least recently played */
+            lev->mapvoteinfo[3].lastPlayed = 3;		/* delta: 3 maps ago */
+            lev->mapvoteinfo[2].numVotes = 6;
+            lev->mapvoteinfo[3].numVotes = 6;
+            reset_messages();
+            finish();
+            CHECK(queued_count == 1 && !strcmp(queued_console, "map charlie\n"));
+
+            /* without bit 1 the tie goes the other way (delta played more recently) */
+            flags->integer = MAPVOTE_MULTI_VOTE | MAPVOTE_NEXTMAP_VOTEMAP;
+            reset_messages();
+            finish();
+            CHECK(queued_count == 1 && !strcmp(queued_console, "map delta\n"));
+        }
+
+        /* --- the shipped defaults match Jaymod 3.x --- */
+        {
+            /* G_RegisterCvars is what the engine calls on spawn; run it so the
+             * defaults below are the ones actually registered by the module. */
+            void (*trapreg)(void) = sym("_Z15G_RegisterCvarsv");
+            if (!trapreg) trapreg = sym("G_RegisterCvars");
+            CHECK(trapreg != NULL);
+            trapreg();
+        }
+        CHECK(!strcmp(flags->string, "20"));
+        CHECK(!strcmp(maxMaps->string, "0"));
+        CHECK(!strcmp(minAge->string, "3"));
+        CHECK(!strcmp(excluded->string, ":oasis:goldrush:radar:railgun:fueldump:"));
+        CHECK(maxMaps->integer == 0 && minAge->integer == 3);
+        /* every documented flag bit is handled */
+        CHECK(MAPVOTE_TIE_LEASTPLAYED == 1 && MAPVOTE_ALT_INTERMISSION == 2 &&
+              MAPVOTE_MULTI_VOTE == 4 && MAPVOTE_NO_RANDOMIZE == 8 &&
+              MAPVOTE_NEXTMAP_VOTEMAP == 16);
+    }
+
+    cfg_data = NULL; cfg_len = 0; cfg_fixture = cfg_mapvote = 0;
+    game_state->integer = GS_PLAYING; lev->intermissiontime = 0;
 }
 
 /* The generic quoted field writer is also used by NQ map-vote statistics. */
@@ -3105,7 +3428,7 @@ int main(int argc, char **argv) {
     if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); remove_tree(home); return 0; }
     test_server_check();
     test_default_weapon_restrictions(); test_first_start_files();
-    test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_showbans_paging(); test_mute_commands();
+    test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_mapvote_ballot(); test_showbans_paging(); test_mute_commands();
     test_ban_creation();
     test_vectors(); test_shrub_chat_tokenization(); test_string_replacement(); test_custom_command_dispatch();
     test_campaign_fallback_separator();

@@ -205,8 +205,17 @@ restrict anything.
 
 ## 5. Everyday operation
 
-* **Map voting.** `g_gametype 6` keeps history in `mapvoteinfo.txt`.
-  `g_maxMapsVotedFor`, `g_minMapAge` and `g_excludedMaps` control the ballot.
+* **Map voting.** `g_gametype 6` follows the Jaymod 3.x ballot and keeps
+  history in `mapvoteinfo.txt`. `g_excludedMaps` (`:bsp:` list) removes maps
+  from the pool. `g_maxMapsVotedFor` `0` offers every non-excluded map, the
+  just-played one included, and makes `g_minMapAge` irrelevant; any other
+  value offers that many and hides maps played in the last `g_minMapAge`
+  maps. `g_mapVoteFlags` defaults to `20`: bit 1 breaks ties towards the map
+  played least recently, bit 2 waits for READY humans, bit 4 allows ranked
+  multi-votes (the client numbers each pick 3/2/1), bit 8 keeps the file
+  order instead of shuffling, bit 16 starts a map vote when `nextmap` fires.
+  READY counts humans, spectators included, and ignores bots. With no votes
+  the intermission runs `vstr nextmap`.
 * **Votes.** Every vote has a `vote_allow_<name>` cvar (Part III).
   `vote_limit` and `vote_percent` set the per-player limit and the pass
   percentage.

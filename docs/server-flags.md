@@ -355,7 +355,7 @@ Map voting (g_gametype 6). Default **0**; server.
 | Value | Name | Effect |
 |---:|---|---|
 | 1 | `MAPVOTE_TIE_LEASTPLAYED` | On a tie, pick the map played least recently. |
-| 2 | `MAPVOTE_ALT_INTERMISSION` | Alternative intermission (wait for all votes). *(defined, but has no effect in this build)* |
+| 2 | `MAPVOTE_ALT_INTERMISSION` | Alternative intermission (wait for all votes). |
 | 4 | `MAPVOTE_MULTI_VOTE` | Players may vote for several maps. |
 | 8 | `MAPVOTE_NO_RANDOMIZE` | Don't shuffle the map list. |
 | 16 | `MAPVOTE_NEXTMAP_VOTEMAP` | The nextmap vote starts a map vote. |

@@ -2163,6 +2163,9 @@ typedef struct cgs_s
 	int					dbMapID[MAX_VOTE_MAPS];
 	int					dbMapLastPlayed[MAX_VOTE_MAPS];
 	int					dbMapTotalVotes[MAX_VOTE_MAPS];
+	int					dbMapKeyMap[10];	/* Overzealous, Arena.ai, 2026-12-11: "imkeymapvote <key> <id>", number-key ranking */
+	int					dbMapKeySlot[10];
+	int					dbMapNumKeys;
 	int					dbSelectedMap;
 	int					dbSelectedMapTime;
 	qboolean			dbMapListReceived;
@@ -3012,6 +3015,8 @@ void CG_toggleSwing_f(void);
 // MAPVOTE
 void CG_parseMapVoteListInfo(void);
 void CG_parseMapVoteTally(void);
+void CG_parseMapVoteKeyMap(void);
+qboolean CG_MapVote_NumberKey( int key, qboolean down );
 
 //
 // cg_servercmds.c
