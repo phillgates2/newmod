@@ -2638,6 +2638,12 @@ void PM_TraceAll( trace_t *trace, vec3_t start, vec3_t end );
 #define JP_KEEP_ASSASSIN		0x0008
 #define JP_KEEP_MINES			0x0010	// keep covert ops landmine spotting ability
 
+/* Overzealous, Arena.ai, 2026-12-11 (see CHANGES): named bits for nq_scriptMode,
+ * which the code previously tested with the bare literals 1, 2 and 4. */
+#define NQSCRIPT_NQTRIGGER			0x0001	// use the NQ trigger/accum script actions
+#define NQSCRIPT_EXACTEVENTS			0x0002	// match script events on their exact params
+#define NQSCRIPT_KEEPENTITYORDER	0x0004	// do not run the tag parent after its children
+
 #define JP_INSANITY_SPAWN			0x0001	// 1		- players spawn instantly upon death
 #define JP_INSANITY_AMMUNITION		0x0002	// 2		- players have unlimited ammo clips
 #define JP_INSANITY_MORTARCAM		0x0004	// 4		- mortar cam

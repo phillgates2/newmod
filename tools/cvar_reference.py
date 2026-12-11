@@ -60,6 +60,12 @@ FLAG_NOTES = [
     ("user", "created by a player, not registered up front"),
 ]
 
+# registered cvar name -> the C variable the code tests as a bit field
+ALIAS_C_NAMES = {
+    "omnibot_flags": "g_OmniBotFlags",
+    "g_skills": "jp_keepAwards",
+}
+
 GROUPS = [
     # (heading, predicate) - first match wins, like make_manual.py
     ("Map voting and campaigns",
@@ -210,6 +216,15 @@ def escape_cell(text):
     return text.replace("|", "\\|")
 
 
+def meaning_of(name):
+    """The one-line meaning, noting the C variable name for aliased cvars."""
+    text = DESCRIPTIONS.get(name, "")
+    c_name = ALIAS_C_NAMES.get(name)
+    if c_name:
+        text = (text + " (the code tests it as %s)" % c_name).strip()
+    return text
+
+
 def markdown():
     rows = all_cvars()
     counts = {}
@@ -270,7 +285,7 @@ def markdown():
             out.append("| `%s` | %s | %s | %s |" % (
                 name, escape_cell(default) or "(empty)",
                 escape_cell(", ".join(flags)) or "—",
-                escape_cell(DESCRIPTIONS.get(name, ""))))
+                escape_cell(meaning_of(name))))
         out.append("")
 
     for module, heading, blurb in (
@@ -287,7 +302,7 @@ def markdown():
             out.append("| `%s` | %s | %s | %s |" % (
                 name, escape_cell(default) or "(empty)",
                 escape_cell(", ".join(flags)) or "—",
-                escape_cell(DESCRIPTIONS.get(name, ""))))
+                escape_cell(meaning_of(name))))
         out.append("")
 
     undocumented = sorted(name for _, name, _, _ in rows if name not in DESCRIPTIONS)

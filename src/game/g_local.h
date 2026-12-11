@@ -2975,6 +2975,15 @@ extern g_shrubbot_command_t *g_shrubbot_commands[MAX_SHRUBBOT_COMMANDS + 1];
 #define SIF_CHARGE					16	// display charge times
 #define SIF_OPTIMIZED				32	// Optimized - Don't display jp_insanity, g_skills
 
+/* Overzealous, Arena.ai, 2026-12-11 (see CHANGES): name the numeric bits these
+ * cvars were already tested with, so tools/flag_reference.py can document them
+ * and the code reads the same values it did before. */
+#define ANTIWARP_CMDCORRECT			2	// scale movement like PM_CmdScale (diagonal is not over-counted)
+#define DEBUGBULLETS_RAILTRAIL		1	// draw each bullet as a red rail trail
+#define HITBOXDEBUG_BODY			1	// draw the body box (green)
+#define HITBOXDEBUG_HEAD			2	// draw the head box (blue)
+#define NQTEST_BIT8					8	// nq_test switch read by the weapon code
+
 
 // tjw: g_goombaFlags
 #define GBF_ENEMY_ONLY				1	// goomba does only damage enemies

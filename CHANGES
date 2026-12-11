@@ -9,6 +9,25 @@
 NewMod change log
 =================
 
+2026-12-11 (every server bit field documented) — Arena.ai Agent Mode
+-------------------------------------------------------------------
+* docs/server-flags.md now covers every server cvar the code tests as a bit
+  field: 35 settings, up from 29. The six that were missing are g_antiwarp,
+  g_debugBullets, g_debugPlayerHitboxes, g_serverInfo, nq_scriptMode and
+  nq_test. Each lists its values, and a new test fails when a bit-field cvar
+  is added to the code without a reference entry.
+* Five numeric bits that the code tested with bare literals now have names in
+  the headers, with the same values: ANTIWARP_CMDCORRECT (2),
+  DEBUGBULLETS_RAILTRAIL (1), HITBOXDEBUG_BODY (1), HITBOXDEBUG_HEAD (2),
+  NQTEST_BIT8 (8), NQSCRIPT_NQTRIGGER (1), NQSCRIPT_EXACTEVENTS (2) and
+  NQSCRIPT_KEEPENTITYORDER (4). Behaviour is unchanged; the code reads the
+  names instead of the numbers.
+* g_debugBullets is documented as what it is: bit 1 is a flag, but values 2,
+  3 and 4 are thresholds, so adding 2 does not mean "bit 2".
+* Two cvars whose C variable name differs from the registered name are now
+  cross-referenced: g_OmniBotFlags is omnibot_flags and jp_keepAwards is
+  g_skills, so searching either name finds the flags.
+
 2026-12-11 (complete cvar documentation) — Arena.ai Agent Mode
 --------------------------------------------------------------
 * New docs/cvars.md is the complete cvar index: all 657 cvars the game

@@ -6092,7 +6092,7 @@ void G_RunEntity( gentity_t* ent, int msec ) {
 		//     reverting to default behavior as i am fairly certain .001 vs .000000015 is not going to be a game breaker :)
 		//     also sliding the nq_scriptMode bitflag to 4 (last one) as i think it should actually just be removed.
 		//G_RunEntity( ent->tagParent, msec );
-		if ( !(nq_scriptMode.integer & 4) ) {
+		if ( !(nq_scriptMode.integer & NQSCRIPT_KEEPENTITYORDER) ) {
 			G_RunEntity( ent->tagParent, msec );
 		}
 

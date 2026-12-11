@@ -869,12 +869,12 @@ int G_Script_GetEventIndex( gentity_t *ent, gScriptEvent_t eventEnum, char *para
 	}
 
 	// see if this entity has this event
-	if ( nq_scriptMode.integer & 2 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_EXACTEVENTS ) {
 		hash = BG_StringHashValue( params );
 	}
 	for( i = 0; i < ent->numScriptEvents; ++i) {
 		if (ent->scriptEvents[i].eventNum == eventNum) {
-			if ( nq_scriptMode.integer & 2 ) {
+			if ( nq_scriptMode.integer & NQSCRIPT_EXACTEVENTS ) {
 				if ( !ent->scriptEvents[i].params || (ent->scriptEvents[i].paramshash == hash && !Q_stricmp(ent->scriptEvents[i].params, params)) ) {
 					return i;
 				}

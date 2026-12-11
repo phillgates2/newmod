@@ -221,7 +221,7 @@ value the module registers when the cvar is not set anywhere.
 | `lua_allowedModules` | (empty) | — | SHA-1 allow list of Lua scripts (empty = any). |
 | `lua_modules` | (empty) | — | Space-separated Lua scripts to load. |
 | `omnibot_enable` | 0 | archive, norestart | 1 = load Omni-Bot (separate library required). |
-| `omnibot_flags` | 0 | archive, norestart | Omni-Bot options bit field; see Bit-flag settings. |
+| `omnibot_flags` | 0 | archive, norestart | Omni-Bot options bit field; see Bit-flag settings. (the code tests it as g_OmniBotFlags) |
 | `omnibot_path` | (empty) | archive, norestart | Folder containing the Omni-Bot library. |
 | `omnibot_playing` | 0 | serverinfo-noupdate, read-only | Read-only: 1 while Omni-bots are controlling a team. |
 
@@ -317,7 +317,7 @@ value the module registers when the cvar is not set anywhere.
 | `g_shove` | 80 | — | Shove strength (0 = off). |
 | `g_shoveNoZ` | 0 | — | 1 = /shove does not push players vertically. |
 | `g_simpleBullets` | 0 | archive | 1 = hitscan bullets only (no simulated travel), which makes hit detection cheaper. |
-| `g_skills` | 0 | serverinfo | NQ skill-system options (see server-flags.md). |
+| `g_skills` | 0 | serverinfo | NQ skill-system options (see server-flags.md). (the code tests it as jp_keepAwards) |
 | `g_skipCorrection` | 1 | — | 1 = trust client movement more (less server correction); 0 = correct every step. |
 | `g_slashKill` | 0 | — | /kill rules bit field; see Bit-flag settings. 8 = disabled, 64 = not 3 s after being hit, 256 = not during combat (everyone, incl. trip mines). |
 | `g_slashKillCombatTime` | 5 | — | Seconds a player stays in combat after dealing or taking enemy damage (g_slashKill 256). 1-300, default 5. |
