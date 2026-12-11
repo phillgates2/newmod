@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define	GAME_VERSION	"Overzealous 0.3" /* Overzealous, Arena.ai, 2026-11-27 (see CHANGES): weapon-ID change requires matching client modules. */
+#define	GAME_VERSION	"Overzealous 0.3.1" /* Overzealous, Arena.ai, 2026-12-11 (see CHANGES): Jaymod 3.x map-vote ballot. */
 
 #if defined(_DEBUG)
 	#define	GAME_VERSION_DATED	GAME_VERSION
@@ -400,7 +400,7 @@ typedef enum {
 #define	PMF_ALL_TIMES	(PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK|PMF_TIME_LOCKPLAYER|PMF_MEDICUSE)
 
 // MAPVOTE
-#define MAX_VOTE_MAPS 32
+#define MAX_VOTE_MAPS 96	/* Overzealous, Arena.ai, 2026-12-11: Jaymod 3.x offers up to 96 maps; the client arrays grow with this. */
 
 typedef enum {
 	SK_BATTLE_SENSE,
@@ -3122,6 +3122,7 @@ float BG_GetFromTable( float* table, int *skillBits, int skillType );
 #define GS_HASH				26057
 #define BINDSEARCH_C_HASH	153940
 #define IMVOTETALLY_HASH	150058
+#define IMKEYMAPVOTE_HASH	162768	/* Overzealous, Arena.ai, 2026-12-11:BG_StringHashValue( "imkeymapvote" ); server -> client: key a ballot entry 0-9 */
 #define RESTRICT_HASH		107786
 //
 #define TEAM_CTF_REDFLAG_HASH			209279	//BG_StringHashValue( "team_CTF_redflag" );

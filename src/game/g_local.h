@@ -3039,11 +3039,13 @@ extern g_shrubbot_command_t *g_shrubbot_commands[MAX_SHRUBBOT_COMMANDS + 1];
 
 // matt MAPVOTE
 // used when mapvoting is enabled
-#define MAPVOTE_TIE_LEASTPLAYED 1
-#define MAPVOTE_ALT_INTERMISSION 2
-#define MAPVOTE_MULTI_VOTE 4
-#define MAPVOTE_NO_RANDOMIZE 8
-#define MAPVOTE_NEXTMAP_VOTEMAP 16
+// Overzealous, Arena.ai, 2026-12-11: the bits keep their No Quarter meanings
+// (and the ETPub wire values); the defaults in G_InitGame now follow Jaymod 3.x.
+#define MAPVOTE_TIE_LEASTPLAYED 1	// ties go to the map played least recently (Jaymod "least-played wins ties")
+#define MAPVOTE_ALT_INTERMISSION 2	// intermission also waits until g_intermissionReadyPercent have voted
+#define MAPVOTE_MULTI_VOTE 4		// three ranked votes (3/2/1) instead of one; without it /mapvote is a single vote
+#define MAPVOTE_NO_RANDOMIZE 8		// keep the file-system order of the ballot instead of shuffling it
+#define MAPVOTE_NEXTMAP_VOTEMAP 16	// a passed nextmap vote / shrubbot !nextmap ends the game and opens the ballot
 
 // Position of messages (?jP)
 #define MSGPOS_CHAT					0
@@ -3085,6 +3087,18 @@ void G_ShutdownGame( int restart );
 // MAPVOTE
 void G_mapvoteinfo_write( void );
 void G_mapvoteinfo_read( void );
+/* Argument text with the explicit 3-argument syscall (see g_syscalls.c). */
+void NM_Argv( int n, char *buffer, int bufferLength );
+
+/* Overzealous, Arena.ai, 2026-12-11: Jaymod-style ballot; shared with the
+ * map-vote regression tests in tests/game_commands.c. */
+int G_MapVoteMapIndex( const char *name );
+int G_MapVoteListCount( void );
+qboolean G_MapVoteOffered( int slot );
+qboolean G_MapVoteTakeArg( char *out, int size, const char *value, int lo, int hi, int *result );
+int G_MapVoteCountVoters( void );
+void G_MapVoteBuildBallot( void );
+void G_MapVoteFinishLevel( void );
 
 // jaquboss
 void G_RailTrail( vec_t* start, vec_t* end, vec_t* color );
