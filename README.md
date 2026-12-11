@@ -573,6 +573,35 @@ files before testing or migrating; the inherited binary save format is
 platform-dependent. With `g_playerDB 1`, saved XP lives in the player database
 and existing XP files in `g_XPSaveDirectory` are imported once at startup.
 
+## First-boot settings guide
+
+A fresh server writes `overzealous-server.cfg` into the mod folder the first
+time it starts, and never touches it again. The top of the file explains the
+settings a new owner is most likely to change; below that it lists every other
+server cvar with its compiled-in default, each commented out, so nothing
+changes until you uncomment a line.
+
+That list is generated, not hand-written. `src/game/g_defaults_cfg.h` is built
+from `gameCvarTable[]` in `src/game/g_main.c` by
+`python3 tools/gen_defaults_cfg.py` (`--check` verifies it is current), and a
+test fails if the two drift apart.
+
+Every registered cvar is listed, in sections that say what can actually be set:
+
+| Section | Form | Meaning |
+| --- | --- | --- |
+| settings | `//set name value` | writable, default shown |
+| read-only | `// name` | the module owns it; a `set` has no effect |
+| transient | `// name` | dropped at the next map change |
+| identity/text | `// name` | MOTD and hostname: set them in the startup config |
+| engine | `// name` | read before the module loads, or written by it |
+| match state | `// name` | written by the server while it runs |
+
+Entries that only display a name carry no value, so they cannot be mistaken for
+something to paste. `server_motd0` sits in the identity section: its default is
+`^dNo Quarter`, and `^d` is read as a colour escape, so the text would be drawn
+in an unexpected colour.
+
 ## Manual (PDF)
 
 [docs/Overzealous-Manual.pdf](docs/Overzealous-Manual.pdf) collects everything

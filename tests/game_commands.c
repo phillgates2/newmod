@@ -31,7 +31,9 @@ static char owner_guid[64];
 /* Tiny in-memory mod folder for first-start file creation tests. */
 #define VFS_FILES 8
 static int vfs_active, vfs_write_fail;
-static struct { char name[64]; char data[8192]; int exists, creates; } vfs[VFS_FILES];
+/* 32 KiB: overzealous-server.cfg now lists every cvar with its default
+ * (about 11 KiB), well past the old 8 KiB ceiling. */
+static struct { char name[64]; char data[32768]; int exists, creates; } vfs[VFS_FILES];
 static void vfs_reset(void) { memset(vfs, 0, sizeof(vfs)); vfs_write_fail = 0; }
 static int vfs_find(const char *name, int create) {
     for (int i = 0; i < VFS_FILES; ++i) if (vfs[i].name[0] && !strcmp(vfs[i].name, name)) return i;
@@ -3356,6 +3358,23 @@ static void test_first_start_files(void) {
     reset_messages(); first_start();
     for (i = 0; i < 3; ++i) CHECK(vfs_creates(names[i]) == 1 && vfs_get(names[i]) && vfs_get(names[i])[0] == '/');
     CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_ownerGUID \"\"\n"));
+    /* The generated tail lists every settable cvar with its default. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_LTChargeTime 40000\n"));
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_ReportFile reports.log\n"));
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set match_minplayers 4\n"));
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set skill_soldier 20 50 90"));
+    /* The curated lines keep their recommended values, not the built-in one. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_gametype 6"));
+    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set g_gametype 2"));
+    /* server_motd0 defaults to "^dNo Quarter", and "^d" is a colour escape.
+     * It is listed under the startup heading without a value to paste, so it
+     * must never appear as a settable line. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "\n// server_motd0\n"));
+    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set server_motd0"));
+    /* Read-only cvars are listed too, without a value. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "Read-only (set by the module"));
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "\n// sv_mapname\n"));
+    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set sv_mapname"));
     CHECK(strstr(console_output, "Created overzealous-server.cfg") && strstr(console_output, "Created default_comp.cfg"));
     /* Templates are inert: every non-blank line is a comment. */
     for (i = 0; i < 3; ++i) {
