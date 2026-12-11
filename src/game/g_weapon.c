@@ -4560,7 +4560,7 @@ void Bullet_Fire (gentity_t *ent, float spread, int damage, qboolean distance_fa
 
 #ifdef NQ_TEST
 	// core: TEST TEST TEST less spread
-	if ( nq_test.integer & 8 ) {
+	if ( nq_test.integer & NQTEST_BIT8 ) {
 		// half spread..
 		Bullet_Endpos( ent, spread*0.5f, &end );
 	}
@@ -4648,7 +4648,7 @@ qboolean Bullet_Fire_Extended(gentity_t *source, gentity_t *attacker, vec3_t sta
 	}
 
 	// bullet debugging using Q3A's railtrail
-	if(g_debugBullets.integer & 1) {
+	if(g_debugBullets.integer & DEBUGBULLETS_RAILTRAIL) {
 		G_RailTrail( start, tr.endpos, tv(1.f,0.f,0.f));
 	}
 

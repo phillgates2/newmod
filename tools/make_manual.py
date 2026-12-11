@@ -26,7 +26,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, Frame, LongTable, NextPageTemplate,
                                 PageBreak, PageTemplate, Paragraph, Preformatted,
-                                Spacer, TableStyle, KeepTogether, CondPageBreak)
+                                Spacer, Table, TableStyle, KeepTogether, CondPageBreak)
 from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,34 +54,60 @@ pdfmetrics.registerFont(TTFont("DVM-B", _font("DejaVuSansMono-Bold.ttf")))
 pdfmetrics.registerFontFamily("DV", normal="DV", bold="DV-B", italic="DV", boldItalic="DV-B")
 pdfmetrics.registerFontFamily("DVM", normal="DVM", bold="DVM-B", italic="DVM", boldItalic="DVM-B")
 
-ACCENT = colors.HexColor("#7a1f1f")
+# Palette: a warm oxblood accent with cool teal/indigo support colours, so
+# headings, tables, callouts and code each read as a different kind of thing.
+ACCENT = colors.HexColor("#8c1d24")      # part / section headings
+ACCENT2 = colors.HexColor("#0f6e6e")     # level-2 headings (teal)
+ACCENT3 = colors.HexColor("#3d4f8a")     # level-3 headings (indigo)
 GREY = colors.HexColor("#555555")
-LIGHT = colors.HexColor("#f1ece4")
-CODEBG = colors.HexColor("#f4f4f4")
+LIGHT = colors.HexColor("#f6f1e8")       # zebra rows (warm cream)
+LIGHT2 = colors.HexColor("#eef4f4")      # alternating block tint (cool)
+HEADBG = ACCENT
+CODEBG = colors.HexColor("#f2f4f7")
+VERBATIM_BG = colors.HexColor("#fafafc")
+CODEBORDER = colors.HexColor("#c9d2dc")
+CODEFG = colors.HexColor("#3a2f45")
+RULE = colors.HexColor("#d8d0c4")
+NOTE_BG = colors.HexColor("#fff6d9")     # callout fills
+NOTE_BAR = colors.HexColor("#c9971a")
+TIP_BG = colors.HexColor("#e6f4ea")
+TIP_BAR = colors.HexColor("#2e7d4f")
+WARN_BG = colors.HexColor("#fdeceb")
+WARN_BAR = colors.HexColor("#b3261e")
+INFO_BG = colors.HexColor("#e8f0fb")
+INFO_BAR = colors.HexColor("#2b5fa8")
 
 S = {
-    "body": ParagraphStyle("body", fontName="DV", fontSize=9, leading=12.2, spaceAfter=4),
-    "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=22, leading=27, textColor=ACCENT,
-                         spaceAfter=10),
-    "h1": ParagraphStyle("h1", keepWithNext=1, fontName="DV-B", fontSize=15, leading=19, textColor=ACCENT,
-                         spaceBefore=6, spaceAfter=7),
-    "h2": ParagraphStyle("h2", keepWithNext=1, fontName="DV-B", fontSize=11.5, leading=15, spaceBefore=8,
-                         spaceAfter=4, textColor=colors.HexColor("#222222")),
-    "h3": ParagraphStyle("h3", keepWithNext=1, fontName="DV-B", fontSize=9.8, leading=13, spaceBefore=6,
-                         spaceAfter=3, textColor=GREY),
-    "code": ParagraphStyle("code", fontName="DVM", fontSize=7.4, leading=9.2, backColor=CODEBG,
-                           borderPadding=(3, 4, 3, 4), spaceBefore=3, spaceAfter=7,
-                           leftIndent=4, rightIndent=4),
-    "pre": ParagraphStyle("pre", fontName="DVM", fontSize=7.3, leading=9.1),
-    "cell": ParagraphStyle("cell", fontName="DV", fontSize=7.4, leading=9.2),
-    "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=7.2, leading=9.0),
-    "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=7.6, leading=9.4,
+    "body": ParagraphStyle("body", fontName="DV", fontSize=9.4, leading=13.6, spaceAfter=5.5,
+                           textColor=colors.HexColor("#1d1d1f")),
+    "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=23, leading=28, textColor=ACCENT,
+                         spaceAfter=12, spaceBefore=2),
+    "h1": ParagraphStyle("h1", keepWithNext=1, fontName="DV-B", fontSize=15.5, leading=20,
+                         textColor=ACCENT, spaceBefore=10, spaceAfter=8),
+    "h2": ParagraphStyle("h2", keepWithNext=1, fontName="DV-B", fontSize=11.8, leading=15.5,
+                         spaceBefore=11, spaceAfter=5, textColor=ACCENT2),
+    "h3": ParagraphStyle("h3", keepWithNext=1, fontName="DV-B", fontSize=10, leading=13.5,
+                         spaceBefore=8, spaceAfter=3.5, textColor=ACCENT3),
+    "code": ParagraphStyle("code", fontName="DVM", fontSize=7.5, leading=9.6, backColor=CODEBG,
+                           borderPadding=(4, 5, 4, 5), spaceBefore=4, spaceAfter=8,
+                           leftIndent=5, rightIndent=5, textColor=CODEFG,
+                           borderColor=CODEBORDER, borderWidth=0.4),
+    "pre": ParagraphStyle("pre", fontName="DVM", fontSize=7.4, leading=9.4, textColor=CODEFG),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=7.8, leading=10.0),
+    "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=7.5, leading=9.7,
+                            textColor=colors.HexColor("#4a3b52")),
+    "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=8.0, leading=10.2,
                             textColor=colors.white),
-    "small": ParagraphStyle("small", fontName="DV", fontSize=7.6, leading=10, textColor=GREY),
+    "callout": ParagraphStyle("callout", fontName="DV", fontSize=8.8, leading=12.4,
+                              leftIndent=7, rightIndent=7, spaceBefore=4, spaceAfter=4),
+    "callout_h": ParagraphStyle("callout_h", fontName="DV-B", fontSize=8.8, leading=12.4,
+                                leftIndent=7, rightIndent=7, spaceBefore=4, spaceAfter=1),
+    "small": ParagraphStyle("small", fontName="DV", fontSize=7.8, leading=10.4, textColor=GREY),
     "toc0": ParagraphStyle("toc0", fontName="DV-B", fontSize=10.5, leading=15, leftIndent=0,
-                           spaceBefore=5),
-    "toc1": ParagraphStyle("toc1", fontName="DV", fontSize=9, leading=12, leftIndent=14),
-    "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=8, leading=10.5, leftIndent=28,
+                           spaceBefore=7, textColor=ACCENT),
+    "toc1": ParagraphStyle("toc1", fontName="DV-B", fontSize=9, leading=12.5, leftIndent=14,
+                           textColor=colors.HexColor("#2b2b30")),
+    "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=8, leading=11, leftIndent=28,
                            textColor=GREY),
     "title": ParagraphStyle("title", fontName="DV-B", fontSize=34, leading=40,
                             textColor=ACCENT, alignment=TA_CENTER),
@@ -146,19 +172,64 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
     widths = [w * TEXT_W / total for w in widths]
     t = LongTable(data, colWidths=widths, repeatRows=1 if header else 0)
     style = [
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#c8c8c8")),
-        ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.6), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        # horizontal rules only: a full grid on a dense reference table reads
+        # as visual noise, but zebra tinting keeps the eye on one row.
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#e2dcd2")),
+        ("BOX", (0, 0), (-1, -1), 0.5, CODEBORDER),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
     ]
     if header:
-        style.append(("BACKGROUND", (0, 0), (-1, 0), ACCENT))
+        style += [("BACKGROUND", (0, 0), (-1, 0), HEADBG),
+                  ("LINEBELOW", (0, 0), (-1, 0), 0.8, ACCENT)]
     if zebra:
-        for i in range(1 if header else 0, len(data)):
-            if i % 2 == 0:
+        # tint alternate *data* rows, offset so row 1 right under the header
+        # stays white and the header never looks like it bleeds into the table
+        first = 1 if header else 0
+        for n, i in enumerate(range(first, len(data))):
+            if n % 2 == 1:
                 style.append(("BACKGROUND", (0, i), (-1, i), LIGHT))
+    # a tinted first column makes "which cvar / which flag" obvious at a glance
+    if header and len(widths) > 1:
+        style.append(("BACKGROUND", (0, 1), (0, -1), LIGHT2))
     t.setStyle(TableStyle(style))
     return t
+
+
+# ---------------------------------------------------------------- callouts
+CALLOUT_KINDS = (
+    # (regex on the bold lead-in, heading, fill, bar)
+    (r"^(note|notes|important|attention)\b", "NOTE", NOTE_BG, NOTE_BAR),
+    (r"^(tip|tips|hint|shortcut)\b", "TIP", TIP_BG, TIP_BAR),
+    (r"^(warning|caution|danger|beware)\b", "WARNING", WARN_BG, WARN_BAR),
+    (r"^(info|background|context)\b", "INFO", INFO_BG, INFO_BAR),
+)
+
+
+def callout(title, body):
+    """A tinted box with a coloured spine, so notes do not read as body text."""
+    kind, fill, bar = "NOTE", NOTE_BG, NOTE_BAR
+    if title:
+        for pattern, name, f, b in CALLOUT_KINDS:
+            if re.match(pattern, title.strip(), re.I):
+                kind, fill, bar = name, f, b
+                break
+    inner = []
+    if title:
+        inner.append(Paragraph("<b>%s</b>" % escape(title.strip()), S["callout_h"]))
+    inner.append(Paragraph(inline(body), S["callout"]))
+    t = Table([[inner]], colWidths=[TEXT_W])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), fill),
+        ("LINEBEFORE", (0, 0), (0, -1), 3.2, bar),
+        ("BOX", (0, 0), (-1, -1), 0.3, colors.Color(0, 0, 0, 0)),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    return KeepTogether([t, Spacer(1, 6)])
 
 
 # ---------------------------------------------------------------- markdown
@@ -212,6 +283,7 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
             i += 1
             flow.append(Preformatted("\n".join(code) or " ", S["code"], maxLineLength=104,
                                      newLineChars=""))
+            flow.append(Spacer(1, 4))
             continue
         # heading
         m = re.match(r"^(#{1,6})\s+(.*)$", line)
@@ -247,6 +319,30 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
             flow.append(table(rows, widths))
             flow.append(Spacer(1, 5))
             continue
+        # blockquote -> coloured callout ("> **Note** text" or "> Note: text")
+        if stripped.startswith(">"):
+            flush_para()
+            quoted = []
+            while i < len(lines) and lines[i].strip().startswith(">"):
+                quoted.append(lines[i].strip().lstrip(">").strip())
+                i += 1
+            body = " ".join(q for q in quoted if q)
+            # Only treat a lead-in as the box title when it really is one: a
+            # bold run from the source, or a known callout keyword. A plain
+            # blockquote of prose gets no invented title (a hyphen inside a
+            # word like "pre-security" must not split it).
+            bold = re.match(r"^\*\*([^*]{2,40})\*\*\s*[.:\u2014-]?\s*(.*)$", body)
+            keyword = re.match(r"^(note|notes|tip|tips|hint|warning|caution|danger|"
+                               r"important|attention|info|background|context)\s*[:.\u2014-]\s*(.+)$",
+                               body, re.I)
+            if bold:
+                flow.append(callout(bold.group(1), bold.group(2) or bold.group(1)))
+            elif keyword:
+                flow.append(callout(keyword.group(1), keyword.group(2)))
+            else:
+                flow.append(callout(None, body))
+            continue
+
         # list item
         m = re.match(r"^(\s*)([*+-]|\d+[.)])\s+(.*)$", line)
         if m:
@@ -283,15 +379,48 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
     return flow
 
 
+def code_block(text, style="code"):
+    """Monospace block in a tinted panel with a coloured spine."""
+    body = Paragraph(escape(text).replace("\n", "<br/>").replace(" ", "&nbsp;"),
+                     S[style])
+    t = Table([[body]], colWidths=[TEXT_W])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), CODEBG),
+        ("LINEBEFORE", (0, 0), (0, -1), 2.4, ACCENT3),
+        ("BOX", (0, 0), (-1, -1), 0.3, CODEBORDER),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    return t
+
+
 def text_doc(rel, title, level=1):
     """Plain-text documents are reproduced verbatim in a monospaced font."""
     flow = [H(escape(title), level), P("Source file: <font name='DVM'>%s</font>" % escape(rel), "small")]
     txt = read(rel).replace("\t", "    ")
     chunks = txt.split("\n\n")
-    for ch in chunks:
-        if ch.strip():
-            flow.append(Preformatted(ch.rstrip("\n"), S["pre"], maxLineLength=100, newLineChars=""))
-            flow.append(Spacer(1, 4))
+    # A table row cannot split across pages, so cut very long verbatim blocks
+    # into pieces that comfortably fit one frame.
+    lines = []
+    for ch in (c for c in chunks if c.strip()):
+        block = ch.rstrip("\n").split("\n")
+        for start in range(0, len(block), 26):
+            lines.append("\n".join(block[start:start + 26]))
+    for ch in lines:
+        pre = Preformatted(ch, S["pre"], maxLineLength=100, newLineChars="")
+        panel = Table([[pre]], colWidths=[TEXT_W])
+        panel.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), VERBATIM_BG),
+            ("LINEBEFORE", (0, 0), (0, -1), 1.6, RULE),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        flow.append(panel)
+        flow.append(Spacer(1, 4))
     return flow
 
 
@@ -620,21 +749,44 @@ class ManualDoc(BaseDocTemplate):
 
     def _cover(self, c, doc):
         c.saveState()
+        # top masthead: a deep band with a thin teal keyline beneath it
         c.setFillColor(ACCENT)
-        c.rect(0, PAGE_H - 30 * mm, PAGE_W, 30 * mm, stroke=0, fill=1)
-        c.rect(0, 0, PAGE_W, 12 * mm, stroke=0, fill=1)
+        c.rect(0, PAGE_H - 34 * mm, PAGE_W, 34 * mm, stroke=0, fill=1)
+        c.setFillColor(ACCENT2)
+        c.rect(0, PAGE_H - 37 * mm, PAGE_W, 3 * mm, stroke=0, fill=1)
+        # bottom band, with a lighter inset stripe for depth
+        c.setFillColor(ACCENT)
+        c.rect(0, 0, PAGE_W, 14 * mm, stroke=0, fill=1)
+        c.setFillColor(ACCENT3)
+        c.rect(0, 14 * mm, PAGE_W, 1.4 * mm, stroke=0, fill=1)
+        # a muted rule under the title block
+        c.setStrokeColor(RULE)
+        c.setLineWidth(0.8)
+        c.line(MARGIN + 18 * mm, PAGE_H - 96 * mm, PAGE_W - MARGIN - 18 * mm, PAGE_H - 96 * mm)
         c.restoreState()
 
     def _page(self, c, doc):
         c.saveState()
+        # running head: title in oxblood, current section in teal
+        c.setFont("DV-B", 7.5)
+        c.setFillColor(ACCENT)
+        c.drawString(MARGIN, PAGE_H - MARGIN + 6, "OVERZEALOUS")
         c.setFont("DV", 7.5)
         c.setFillColor(GREY)
-        c.drawString(MARGIN, PAGE_H - MARGIN + 6, "Overzealous manual")
-        c.drawRightString(PAGE_W - MARGIN, PAGE_H - MARGIN + 6, self.section[:90])
-        c.setStrokeColor(colors.HexColor("#cccccc"))
-        c.setLineWidth(0.4)
+        c.drawString(MARGIN + 22 * mm, PAGE_H - MARGIN + 6, "manual")
+        c.setFillColor(ACCENT2)
+        c.drawRightString(PAGE_W - MARGIN, PAGE_H - MARGIN + 6, self.section[:88])
+        c.setStrokeColor(RULE)
+        c.setLineWidth(0.5)
         c.line(MARGIN, PAGE_H - MARGIN + 3, PAGE_W - MARGIN, PAGE_H - MARGIN + 3)
-        c.drawCentredString(PAGE_W / 2, MARGIN - 18, "%d" % doc.page)
+        # footer: page number inside a small accent pill
+        label = "%d" % doc.page
+        c.setFont("DV-B", 7.6)
+        w = c.stringWidth(label, "DV-B", 7.6) + 7
+        c.setFillColor(ACCENT)
+        c.roundRect(PAGE_W / 2 - w / 2, MARGIN - 21, w, 10, 3, stroke=0, fill=1)
+        c.setFillColor(colors.white)
+        c.drawCentredString(PAGE_W / 2, MARGIN - 18, label)
         c.restoreState()
 
     def afterFlowable(self, f):
@@ -649,10 +801,26 @@ class ManualDoc(BaseDocTemplate):
 
 
 def part(title, intro=None):
-    flow = [NextPageTemplate("body"), PageBreak(), Spacer(1, 50 * mm), H(escape(title), 0)]
+    """A divider page: coloured rule, big title, and the part's purpose."""
+    rule = Table([[""]], colWidths=[TEXT_W], rowHeights=[3])
+    rule.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), ACCENT),
+                              ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                              ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                              ("TOPPADDING", (0, 0), (-1, -1), 0),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    flow = [NextPageTemplate("body"), PageBreak(), Spacer(1, 62 * mm), rule, Spacer(1, 7),
+            H(escape(title), 0)]
     if intro:
+        flow.append(Spacer(1, 4))
         flow.append(P(intro))
-    flow.append(PageBreak())
+    # a thin teal keyline closes the block
+    tail = Table([[""]], colWidths=[TEXT_W * 0.22], rowHeights=[1.6])
+    tail.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), ACCENT2),
+                              ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                              ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                              ("TOPPADDING", (0, 0), (-1, -1), 0),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    flow += [Spacer(1, 8), tail, PageBreak()]
     return flow
 
 
@@ -945,11 +1113,25 @@ def build(out):
         story.append(table(rows, [24, 16, 15, 45], mono_cols=(0, 1)))
 
     story.append(H("Client cvars (cgame)", 1))
-    story.append(P("%d cvars registered by the client module (players set these in their own config)." % len(ccv)))
-    rows = [["Cvar", "Default", "Flags"]]
+    story.append(P("All %d cvars registered by the client module (players set these in their own "
+                   "config), with the defaults and flags from <font name='DVM'>cvarTable</font>."
+                   % len(ccv)))
+    rows = [["Cvar", "Default", "Flags", "Description"]]
     for cv in sorted(ccv, key=lambda x: x["name"].lower()):
-        rows.append([cv["name"], cv["default"], cv["flags"]])
-    story.append(table(rows, [40, 35, 25], mono_cols=(0, 1)))
+        desc = CVAR_DESC.get(cv["name"], "")
+        rows.append([cv["name"], cv["default"], cv["flags"], desc])
+    story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
+
+    # UI cvars were previously missing from the manual entirely.
+    uicv = get_cvars("src/ui/ui_main.c", "cvarTable[] =")
+    story.append(H("UI cvars (ui_)", 1))
+    story.append(P("All %d cvars registered by the UI module; these back the in-game menus "
+                   "and are saved with the player's config." % len(uicv)))
+    rows = [["Cvar", "Default", "Flags", "Description"]]
+    for cv in sorted(uicv, key=lambda x: x["name"].lower()):
+        desc = CVAR_DESC.get(cv["name"], "")
+        rows.append([cv["name"], cv["default"], cv["flags"], desc])
+    story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
 
     # Build
     story.append(H("Build targets", 1))

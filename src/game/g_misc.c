@@ -813,7 +813,7 @@ void Fire_Lead_Ext( gentity_t *ent, gentity_t *activator, float spread, int dama
 	G_HistoricalTrace( activator, &tr, muzzle, NULL, NULL, end, ent->s.number, MASK_SHOT );
 
 	// bullet debugging using Q3A's railtrail
-	if( g_debugBullets.integer & 1 ) {
+	if( g_debugBullets.integer & DEBUGBULLETS_RAILTRAIL ) {
 		/*tent = G_TempEntity( muzzle, EV_RAILTRAIL );
 		VectorCopy( tr.endpos, tent->s.origin2 );
 		tent->s.otherEntityNum2 = activator->s.number;*/

@@ -34,6 +34,22 @@ class FlagReferenceTest(unittest.TestCase):
             for v in values:
                 self.assertEqual(v & (v - 1), 0, "%s value %d is not a single bit" % (cvar, v))
 
+    def test_every_bit_tested_server_cvar_is_documented(self):
+        """A server cvar the code tests with a named flag constant must appear
+        in the reference, or its numbers are undocumented."""
+        source = "\n".join(p.read_text(errors="replace") for pat in
+                           ("src/game/*.c", "src/game/*.cpp") for p in ROOT.glob(pat))
+        source = re.sub(r"/\*.*?\*/", " ", source, flags=re.S)
+        source = re.sub(r"//[^\n]*", " ", source)
+        tested = set(re.findall(r"\b(g_\w+|nq_\w+|jp_\w+|omnibot_\w+)\.integer\s*&\s*\(?\s*[A-Z][A-Z0-9_]+",
+                                source))
+        # the code may test a C variable whose cvar is registered under
+        # another name (g_OmniBotFlags -> omnibot_flags, jp_keepAwards -> g_skills)
+        tested = {fr.CVAR_ALIASES.get(c, c) for c in tested}
+        documented = {c for c, *_ in fr.SERVER}
+        self.assertFalse(tested - documented,
+                         "bit-field server cvars missing from the reference: %s" % sorted(tested - documented))
+
     def test_generated_markdown_is_current(self):
         self.assertEqual((ROOT / "docs" / "server-flags.md").read_text(), fr.markdown(),
                          "run python3 tools/flag_reference.py")

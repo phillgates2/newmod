@@ -17,7 +17,7 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 
 ## Server settings
 
-[g_medics](#g_medics), [g_adrenaline](#g_adrenaline), [g_slashKill](#g_slashkill), [g_friendlyFire](#g_friendlyfire), [g_weapons](#g_weapons), [g_weaponsOff](#g_weaponsoff), [g_weaponsOff2](#g_weaponsoff2), [g_weaponItems](#g_weaponitems), [g_unlockWeapons](#g_unlockweapons), [g_skills](#g_skills), [g_classChange](#g_classchange), [g_asblock](#g_asblock), [g_goombaFlags](#g_goombaflags), [g_realism](#g_realism), [g_realHead](#g_realhead), [g_XPSave](#g_xpsave), [g_XPDecay](#g_xpdecay), [g_announcer](#g_announcer), [g_censorPenalty](#g_censorpenalty), [g_disableComplaints](#g_disablecomplaints), [g_voting](#g_voting), [g_mapVoteFlags](#g_mapvoteflags), [g_logOptions](#g_logoptions), [jp_insanity](#jp_insanity), [nq_War](#nq_war), [nq_security](#nq_security), [nq_noq](#nq_noq), [nq_playerspawning](#nq_playerspawning), [omnibot_flags](#omnibot_flags)
+[g_medics](#g_medics), [g_adrenaline](#g_adrenaline), [g_slashKill](#g_slashkill), [g_friendlyFire](#g_friendlyfire), [g_weapons](#g_weapons), [g_weaponsOff](#g_weaponsoff), [g_weaponsOff2](#g_weaponsoff2), [g_weaponItems](#g_weaponitems), [g_unlockWeapons](#g_unlockweapons), [g_skills](#g_skills), [g_classChange](#g_classchange), [g_asblock](#g_asblock), [g_goombaFlags](#g_goombaflags), [g_realism](#g_realism), [g_realHead](#g_realhead), [g_XPSave](#g_xpsave), [g_XPDecay](#g_xpdecay), [g_announcer](#g_announcer), [g_censorPenalty](#g_censorpenalty), [g_disableComplaints](#g_disablecomplaints), [g_voting](#g_voting), [g_mapVoteFlags](#g_mapvoteflags), [g_logOptions](#g_logoptions), [jp_insanity](#jp_insanity), [nq_War](#nq_war), [nq_security](#nq_security), [nq_noq](#nq_noq), [nq_playerspawning](#nq_playerspawning), [omnibot_flags](#omnibot_flags), [g_antiwarp](#g_antiwarp), [g_debugBullets](#g_debugbullets), [g_debugPlayerHitboxes](#g_debugplayerhitboxes), [g_serverInfo](#g_serverinfo), [nq_scriptMode](#nq_scriptmode), [nq_test](#nq_test)
 
 ### g_medics
 
@@ -463,6 +463,62 @@ Omni-bot options (needs a WITH_OMNIBOT build). Default **0**; server.
 | 32 | `OBF_TRIGGER_MINES` | Bots trigger team and spotted mines. |
 | 64 | `OBF_SHOVING` | Bots can shove. |
 
+### g_antiwarp
+
+Warp handling for lagging clients. Default **1**; server.
+
+| Value | Name | Effect |
+|---:|---|---|
+| 2 | `ANTIWARP_CMDCORRECT` | Scale movement commands the way PM_CmdScale does, so diagonal movement is not over-counted. |
+
+### g_debugBullets
+
+Bullet debugging. Bit 1 is a flag; values 2, 3 and 4 are thresholds (2 = weapon traces, 3 = plus head boxes, 4 = plus full traces). Default **0**; server (debug).
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `DEBUGBULLETS_RAILTRAIL` | Draw each bullet as a red rail trail (bit 1). |
+
+### g_debugPlayerHitboxes
+
+Draw player hitboxes for debugging. Default **0**; server (debug).
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `HITBOXDEBUG_BODY` | Draw the body box (green, bit 1). |
+| 2 | `HITBOXDEBUG_HEAD` | Draw the head box (blue, bit 2). |
+
+### g_serverInfo
+
+Which optional entries are advertised in serverinfo. Default **1**; server (serverinfo, read-only).
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `SIF_P` | The P player-count string. |
+| 2 | `SIF_PLAYERS` | Players_Axis and Players_Allies. |
+| 4 | `SIF_CAMPAIGN_MAPS` | The campaign map list. |
+| 8 | `SIF_C` | The C campaign-status string. |
+| 16 | `SIF_CHARGE` | Charge times. |
+| 32 | `SIF_OPTIMIZED` | The optimised flag. |
+
+### nq_scriptMode
+
+No Quarter map-script compatibility switches. Default **0**; server.
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `NQSCRIPT_NQTRIGGER` | Use the NQ versions of the trigger and accum script actions (bit 1). |
+| 2 | `NQSCRIPT_EXACTEVENTS` | Match script events on their exact parameters with a hash compare, as NQ does (bit 2). |
+| 4 | `NQSCRIPT_KEEPENTITYORDER` | Do not run the tag parent after its children, keeping NQ entity ordering (bit 4). |
+
+### nq_test
+
+Development test switches; leave at 0. Default **0**; server (debug).
+
+| Value | Name | Effect |
+|---:|---|---|
+| 8 | `NQTEST_BIT8` | Test switch read by the weapon code (bit 8). |
+
 ## Client (player) settings
 
 Players set these in their own config.
@@ -587,5 +643,4 @@ Spectator view. Default **3**; client.
 | Cvar | Default | Meaning |
 |---|---|---|
 | g_slashKillCombatTime | 5 | Seconds a player counts as "in combat" for g_slashKill 256 (1 to 300). |
-| g_serverInfo | 1 (read-only) | Bits 1 P, 2 Players_Axis/Allies, 4 campaign maps, 8 campaign status, 16 charge times, 32 optimised; registered read-only. |
 | z_serverflags | 0 | Internal: 1 = comp settings loaded (set by the server). |

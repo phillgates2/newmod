@@ -235,6 +235,12 @@ restrict anything.
   `g_playerDB 0` they go to `g_ReportFile`; `g_ReportFile ""` turns reports off.
 * **Country flags.** GeoIP.dat is not shipped, so keep `g_countryflags 0`
   unless you supply the file yourself.
+* **Finding a cvar.** Every cvar the game, client and UI modules register is
+  in Part III with its default, its engine flags (`archive`, `latch`,
+  `serverinfo`, `read-only`, ...) and a one-line meaning, and in
+  `docs/cvars.md`. Two flags matter most day to day: `latch` means a change
+  only takes effect after the next map, and `read-only` means the engine
+  refuses `/set` and only the code changes the value.
 * **Bit-flag settings.** Many cvars are bit fields: add the numbers of the
   options you want. Part III, *Bit-flag settings*, lists every one with all
   its values (also in `docs/server-flags.md`). Two common ones:

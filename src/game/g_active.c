@@ -2257,7 +2257,7 @@ extern "C" void ClientThink_real( gentity_t *ent )
 		}
 	}
 
-	if(g_debugPlayerHitboxes.integer & 2) {
+	if(g_debugPlayerHitboxes.integer & HITBOXDEBUG_HEAD) {
 		gentity_t *head;
 		vec3_t maxs;
 		grefEntity_t refent;
@@ -2949,7 +2949,7 @@ void ClientEndFrame( gentity_t *ent )
 	// zinx - realistic hitboxes
     mdx_PlayerAnimation( ent );
 
-	if(g_debugPlayerHitboxes.integer & 1 ) {
+	if(g_debugPlayerHitboxes.integer & HITBOXDEBUG_BODY ) {
 		gentity_t *head;
 		vec3_t maxs;
 		grefEntity_t refent;

@@ -65,7 +65,7 @@ static float G_CmdScale( gentity_t *ent, usercmd_t *cmd ) {
 	}
 
 	scale /= 127.f;
-	if ( g_antiwarp.integer & 2 ) {
+	if ( g_antiwarp.integer & ANTIWARP_CMDCORRECT ) {
 		// core: we do this like done in bg_pmove: PM_CmdScale()
 		scale *= Q_rsqrt( cmd->forwardmove*cmd->forwardmove + cmd->rightmove*cmd->rightmove + cmd->upmove*cmd->upmove );
 	}

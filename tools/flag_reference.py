@@ -338,6 +338,34 @@ SERVER = [
         ("OBF_TRIGGER_MINES", "Bots trigger team and spotted mines."),
         ("OBF_SHOVING", "Bots can shove."),
     ]),
+    # --- Added 2026-12-11: server cvars the code tests as bit fields but the
+    # reference did not list yet. Numeric bits are the literals the code uses.
+    ("g_antiwarp", "1", "server", "Warp handling for lagging clients.", "ANTIWARP_", [
+        ("ANTIWARP_CMDCORRECT", "Scale movement commands the way PM_CmdScale does, so diagonal movement is not over-counted."),
+    ]),
+    ("g_debugBullets", "0", "server (debug)", "Bullet debugging. Bit 1 is a flag; values 2, 3 and 4 are thresholds (2 = weapon traces, 3 = plus head boxes, 4 = plus full traces).", "DEBUGBULLETS_", [
+        ("DEBUGBULLETS_RAILTRAIL", "Draw each bullet as a red rail trail (bit 1)."),
+    ]),
+    ("g_debugPlayerHitboxes", "0", "server (debug)", "Draw player hitboxes for debugging.", "HITBOXDEBUG_", [
+        ("HITBOXDEBUG_BODY", "Draw the body box (green, bit 1)."),
+        ("HITBOXDEBUG_HEAD", "Draw the head box (blue, bit 2)."),
+    ]),
+    ("g_serverInfo", "1", "server (serverinfo, read-only)", "Which optional entries are advertised in serverinfo.", "SIF_", [
+        ("SIF_P", "The P player-count string."),
+        ("SIF_PLAYERS", "Players_Axis and Players_Allies."),
+        ("SIF_CAMPAIGN_MAPS", "The campaign map list."),
+        ("SIF_C", "The C campaign-status string."),
+        ("SIF_CHARGE", "Charge times."),
+        ("SIF_OPTIMIZED", "The optimised flag."),
+    ]),
+    ("nq_scriptMode", "0", "server", "No Quarter map-script compatibility switches.", "NQSCRIPT_", [
+        ("NQSCRIPT_NQTRIGGER", "Use the NQ versions of the trigger and accum script actions (bit 1)."),
+        ("NQSCRIPT_EXACTEVENTS", "Match script events on their exact parameters with a hash compare, as NQ does (bit 2)."),
+        ("NQSCRIPT_KEEPENTITYORDER", "Do not run the tag parent after its children, keeping NQ entity ordering (bit 4)."),
+    ]),
+    ("nq_test", "0", "server (debug)", "Development test switches; leave at 0.", "NQTEST_", [
+        ("NQTEST_BIT8", "Test switch read by the weapon code (bit 8)."),
+    ]),
 ]
 
 CLIENT = [
@@ -408,10 +436,15 @@ CLIENT = [
     ]),
 ]
 
+# C variable name -> the cvar name users actually type. The code tests the
+# variable, but the setting lives under the registered cvar name.
+CVAR_ALIASES = {
+    "g_OmniBotFlags": "omnibot_flags",
+    "jp_keepAwards": "g_skills",
+}
+
 OTHER = [
     ("g_slashKillCombatTime", "5", "Seconds a player counts as \"in combat\" for g_slashKill 256 (1 to 300)."),
-    ("g_serverInfo", "1 (read-only)", "Bits 1 P, 2 Players_Axis/Allies, 4 campaign maps, 8 campaign status, "
-                                      "16 charge times, 32 optimised; registered read-only."),
     ("z_serverflags", "0", "Internal: 1 = comp settings loaded (set by the server)."),
 ]
 

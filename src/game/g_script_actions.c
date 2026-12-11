@@ -7794,7 +7794,7 @@ qboolean G_ScriptAction_FaceAngles( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_Trigger( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_Trigger( ent, params );
 	} else {
 		return G_ScriptAction_Trigger( ent, params );
@@ -7803,7 +7803,7 @@ qboolean Test_ScriptAction_Trigger( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_Accum( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_Accum( ent, params );
 	} else {
 		return G_ScriptAction_Accum( ent, params );
@@ -7812,7 +7812,7 @@ qboolean Test_ScriptAction_Accum( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_GlobalAccum( ent, params );
 	} else {
 		return G_ScriptAction_GlobalAccum( ent, params );
@@ -7821,7 +7821,7 @@ qboolean Test_ScriptAction_GlobalAccum( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_SetState( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_SetState( ent, params );
 	} else {
 		return G_ScriptAction_SetState( ent, params );
@@ -7830,7 +7830,7 @@ qboolean Test_ScriptAction_SetState( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_ToggleSpeaker( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_ToggleSpeaker( ent, params );
 	} else {
 		return G_ScriptAction_ToggleSpeaker( ent, params );
@@ -7839,7 +7839,7 @@ qboolean Test_ScriptAction_ToggleSpeaker( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_DisableSpeaker( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_DisableSpeaker( ent, params );
 	} else {
 		return G_ScriptAction_DisableSpeaker( ent, params );
@@ -7848,7 +7848,7 @@ qboolean Test_ScriptAction_DisableSpeaker( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_EnableSpeaker( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_EnableSpeaker( ent, params );
 	} else {
 		return G_ScriptAction_EnableSpeaker( ent, params );
@@ -7857,7 +7857,7 @@ qboolean Test_ScriptAction_EnableSpeaker( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_Wait( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_Wait( ent, params );
 	} else {
 		return G_ScriptAction_Wait( ent, params );
@@ -7866,7 +7866,7 @@ qboolean Test_ScriptAction_Wait( gentity_t *ent, char *params )
 
 qboolean Test_ScriptAction_ShaderRemap( gentity_t* ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_ShaderRemap( ent, params );
 	} else {
 		return G_ScriptAction_ShaderRemap( ent, params );
@@ -7875,7 +7875,7 @@ qboolean Test_ScriptAction_ShaderRemap( gentity_t* ent, char *params )
 
 qboolean Test_ScriptAction_FollowSpline( gentity_t* ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_FollowSpline( ent, params );
 	} else {
 		return G_ScriptAction_FollowSpline( ent, params );
@@ -7884,7 +7884,7 @@ qboolean Test_ScriptAction_FollowSpline( gentity_t* ent, char *params )
 
 qboolean Test_ScriptAction_GotoMarker( gentity_t *ent, char *params )
 {
-	if ( nq_scriptMode.integer & 1 ) {
+	if ( nq_scriptMode.integer & NQSCRIPT_NQTRIGGER ) {
 		return C_ScriptAction_GotoMarker( ent, params );
 	} else {
 		return G_ScriptAction_GotoMarker( ent, params );
