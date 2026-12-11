@@ -580,7 +580,8 @@ in one document: an operator guide (docs/manual/operator-guide.md), this README,
 INSTALL.txt, the docs/ files, legal/provenance notes, the change log, and
 reference tables generated from the source (every shrubbot command and flag,
 every bit-flag setting, vote, client/console command, Lua function, weapon and cvar). Rebuild it after
-changes with `python3 tools/make_manual.py` (needs `pip install reportlab`).
+changes with `python3 tools/make_manual.py` (needs `pip install reportlab`); the
+layout and colour scheme are defined there, so the styling survives a rebuild.
 
 ## Tests and release checklist
 

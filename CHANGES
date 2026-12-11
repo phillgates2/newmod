@@ -9,6 +9,16 @@
 NewMod change log
 =================
 
+2026-12-11 (manual redesign) — Arena.ai Agent Mode
+-------------------------------------------------
+* docs/Overzealous-Manual.pdf rebuilt with a redesigned visual style: a
+  colour-coded heading hierarchy (oxblood parts, teal sections, indigo
+  subsections), tinted tables with a highlighted first column, callout boxes
+  for notes and warnings, code blocks in framed panels, and a much airier
+  body setting (9.4pt on 13.6pt leading). The restyle lives in
+  tools/make_manual.py, so regenerating the manual keeps it. Content is
+  unchanged: every reference table is still generated from the source.
+
 2026-12-11 (every server bit field documented) — Arena.ai Agent Mode
 -------------------------------------------------------------------
 * docs/server-flags.md now covers every server cvar the code tests as a bit
