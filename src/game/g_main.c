@@ -2141,7 +2141,7 @@ qboolean G_CreateFileIfMissing( const char *name, const char *text ) {
 }
 
 // Everything else a server with only ET: Legacy installed is missing. The
-// private key store, player database and nq_weapons.cfg are created by their
+// private key store, player database and oz_weapons.cfg are created by their
 // own loaders. These files are guides/templates: nothing here is executed
 // automatically or changes gameplay until the owner edits it.
 void G_CreateFirstStartFiles( void ) {
@@ -2181,7 +2181,7 @@ void G_CreateFirstStartFiles( void ) {
 		"\n"
 		"// --- Optional extras ---\n"
 		"//set g_countryflags 0         // 1 needs a legacy GeoIP.dat in this folder\n"
-		"// Weapon limits live in nq_weapons.cfg (created on first start).\n"
+		"// Weapon limits live in oz_weapons.cfg (created on first start).\n"
 		"// The pub/comp votes run default_pub.cfg / default_comp.cfg.\n"
 		"\n"
 		"// ============================================================\n"
@@ -2225,12 +2225,12 @@ void G_CreateFirstStartFiles( void ) {
 	}
 }
 
-// Write a commented, empty nq_weapons.cfg template. Called only when neither
+// Write a commented, empty oz_weapons.cfg template. Called only when neither
 // the map-specific nor the default file exists, so nothing is overwritten.
 qboolean G_CreateDefaultWeaponRestrictions(void) {
 	static const char *header =
-		"// nq_weapons.cfg - weapon restrictions, created automatically on first start.\n"
-		"// Used for every map unless nq_weapons_<mapname>.cfg exists.\n"
+		"// oz_weapons.cfg - weapon restrictions, created automatically on first start.\n"
+		"// Used for every map unless oz_weapons_<mapname>.cfg exists.\n"
 		"// Nothing is restricted until you add entries below a section, one per line:\n"
 		"//   WEAPON_NAME = value\n"
 		"//\n"
@@ -2250,7 +2250,7 @@ qboolean G_CreateDefaultWeaponRestrictions(void) {
 	static const char *body = "\n[minplayers]\n\n[maxweap]\n\n[percentage]\n";
 	fileHandle_t f;
 	int i;
-	if (trap_FS_FOpenFile("nq_weapons.cfg", &f, FS_WRITE) < 0 || !f) {
+	if (trap_FS_FOpenFile("oz_weapons.cfg", &f, FS_WRITE) < 0 || !f) {
 		return qfalse;
 	}
 	trap_FS_Write(header, strlen(header), f);
@@ -2293,28 +2293,28 @@ qboolean G_ReadWeaponRestrictions(void) {
 		Q_strncpyz( mapname, Info_ValueForKey( cs, "mapname" ), sizeof(mapname) );
 	}
 
-	len = trap_FS_FOpenFile(va("nq_weapons_%s.cfg", mapname), &f, FS_READ);
+	len = trap_FS_FOpenFile(va("oz_weapons_%s.cfg", mapname), &f, FS_READ);
 
 	// if there is no file with map suffix load the default one
 	if(len < 0)	{
 		// read the file into memory..
-		len = trap_FS_FOpenFile("nq_weapons.cfg", &f, FS_READ);
+		len = trap_FS_FOpenFile("oz_weapons.cfg", &f, FS_READ);
 		if(len < 0)	{
 			// First start: leave an editable template behind. It contains only
 			// comments and empty sections, so the result is still "no restrictions".
 			if (G_CreateDefaultWeaponRestrictions()) {
-				G_Printf("Created default weapon restrictions config \"nq_weapons.cfg\" (no restrictions set; edit it to add some).\n");
+				G_Printf("Created default weapon restrictions config \"oz_weapons.cfg\" (no restrictions set; edit it to add some).\n");
 			} else {
-				G_Printf("%s", va("^3Warning: could not open weapon restrictions config files \"nq_weapons.cfg\" or \"nq_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
+				G_Printf("%s", va("^3Warning: could not open weapon restrictions config files \"oz_weapons.cfg\" or \"oz_weapons_%s.cfg\" - No restrictions are set!\n", mapname));
 			}
 			return qfalse;
 		}
 		else {
-			G_Printf("Reading restrictions from file \"nq_weapons.cfg\"\n");
+			G_Printf("Reading restrictions from file \"oz_weapons.cfg\"\n");
 		}
 	}
 	else {
-		G_Printf("%s", va("Reading restrictions from file \"nq_weapons_%s.cfg\"\n", mapname));
+		G_Printf("%s", va("Reading restrictions from file \"oz_weapons_%s.cfg\"\n", mapname));
 	}
 
 	cfg = (char*)malloc(len+1);
@@ -2432,11 +2432,11 @@ qboolean G_WriteWeaponRestrictions( qboolean mapSpecific ) {
 		trap_GetServerinfo( str, sizeof(str) );
 		Q_strncpyz( mapname, Info_ValueForKey(str,"mapname"), sizeof(mapname) );
 		// filename..
-		filename = va("nq_weapons_%s.cfg", mapname);
+		filename = va("oz_weapons_%s.cfg", mapname);
 	}
 	else {
 		// default filename..
-		filename = va("nq_weapons.cfg");
+		filename = va("oz_weapons.cfg");
 	}
 	// open the file for writing..
 	len = trap_FS_FOpenFile(filename, &f, FS_WRITE);

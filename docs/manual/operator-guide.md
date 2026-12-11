@@ -92,7 +92,7 @@ set g_ownerGUID "<your 32-hex ET GUID>"
 | --- | --- |
 | `ozmod/players.sqlite3` | The one player database: every player's profile, XP, level, bans, mutes, history and reports, all admin login keys and the server scope key. Starts with level 0 Player, level 5 Owner and your owner login key. Mode 600. |
 | `ozmod/admin-<scope>-<GUID>.key` | A copy of your login key to take to your PC. The server never reads it. Mode 600. |
-| `ozmod/nq_weapons.cfg` | Weapon-limit template. No limits are set. |
+| `ozmod/oz_weapons.cfg` | Weapon-limit template. No limits are set. |
 | `ozmod/overzealous-server.cfg` | Settings guide: the important settings explained, then every server cvar the module registers, all commented out. Writable ones show their default; read-only and internal ones are listed by name only. Not executed automatically. |
 | `ozmod/default_pub.cfg` | Empty template run by the `pub` vote. |
 | `ozmod/default_comp.cfg` | Empty template run by the `comp` vote. |
@@ -153,7 +153,7 @@ owner and never replaces an existing key. Every action is written to the log.
    numbering.** Server and clients must use the same PK3: keep `sv_pure 1`
    and allow downloads so players get the new `overzealous-all.pk3`
    automatically, and delete older Overzealous PK3s from the server. Saved
-   `nq_weapons.cfg` limits are by name and keep working.
+   `oz_weapons.cfg` limits are by name and keep working.
 8. New cvars keep the old game unless you set them: `g_weaponsOff 0`,
    `g_weaponsOff2 4096` (only the molotov off) and `g_tripmines 2`. Add them
    to your server config to make the choice explicit.
@@ -221,7 +221,7 @@ restrict anything.
   percentage.
 * **Pub and comp settings.** The `pub` and `comp` votes run `default_pub.cfg`
   and `default_comp.cfg`. Put the settings you want in these files.
-* **Weapon limits.** Edit `nq_weapons.cfg`. The template comments explain the
+* **Weapon limits.** Edit `oz_weapons.cfg`. The template comments explain the
   syntax.
 * **Bots.** Set `omnibot_enable 1` and `omnibot_path`, then use the `bots` and
   `difficulty` votes or `g_botDifficulty`. You need the separate Omni-Bot

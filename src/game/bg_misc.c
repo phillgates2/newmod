@@ -556,7 +556,7 @@ int weaponCanDisable[WP_NUM_CAN_DISABLE] =
 */
 
 /*
- *  core: weapons that can be restricted using the nq_weapons.cfg restrictions config file..
+ *  core: weapons that can be restricted using the oz_weapons.cfg restrictions config file..
  */
 int weaponCanRestrict[WP_NUM_CAN_RESTRICT] =
 {
