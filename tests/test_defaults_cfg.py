@@ -85,18 +85,22 @@ class DefaultsCfgTest(unittest.TestCase):
             self.assertNotIn("\n", text)
 
     def test_server_motd_is_marked_startup_not_settable_in_place(self):
-        """server_motd0 defaults to "^dNo Quarter"; ^d is a colour code.
+        """server_motd0 is listed for reference but must not be pasted.
 
-        The game consumes "^d" as a colour escape, so the text would render in
-        an unexpected colour.  It is still listed, but under the startup
-        heading and without a value to paste.
+        The default is colour-coded text that the server rewrites from the
+        connected client, so it is shown under the startup heading without a
+        settable line.
         """
         fn = gd.build()
         startup = {row[0]: row for row in fn["startup"]}
         self.assertIn("server_motd0", startup)
         name, value, style, _flags = startup["server_motd0"]
         self.assertEqual(style, "show")
-        self.assertEqual(value, "^dNo Quarter")
+        self.assertEqual(value, "^2Overzealous Gamers")
+        # and it must not be offered as a "set" line anywhere
+        for _k, (n, _v, st, _f) in all_rows(fn):
+            if n == "server_motd0":
+                self.assertNotEqual(st, "set")
 
     def test_engine_variables_are_sectioned_not_omitted(self):
         fn = gd.build()

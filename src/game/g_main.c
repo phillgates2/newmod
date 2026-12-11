@@ -568,7 +568,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_intermissionTime,					"g_intermissionTime",					"60",									0 },
 	{ &g_intermissionReadyPercent,			"g_intermissionReadyPercent",			"100",									0 },
 
-	{ &server_motd0,						"server_motd0", 						"^dNo Quarter",							0,															0,		qfalse,		qfalse },
+	{ &server_motd0,						"server_motd0", 						"^2Overzealous Gamers",							0,															0,		qfalse,		qfalse },
 	{ &server_motd1,						"server_motd1", 						"",										0,															0,		qfalse,		qfalse },
 	{ &server_motd2,						"server_motd2", 						"",										0,															0,		qfalse,		qfalse },
 	{ &server_motd3,						"server_motd3", 						"", 									0,															0,		qfalse,		qfalse },
@@ -3127,14 +3127,14 @@ extern "C" void ServerCheck( void ) {
 	// create msg in banner
 	if (msgWhine) {
 		// this will write the admin notify into banner cvars
-		// trap_Cvar_Set( "g_msg0", "^1Warning:^3 Invalid No Quarter installation! Read log & installation instructions."  );
-		trap_Cvar_Set( "g_msg1", "^1Warning:^3 Invalid No Quarter installation! Read logs & docs."  );
-		trap_Cvar_Set( "g_msg2", "^1Warning:^3 Invalid No Quarter installation! Read logs & docs."  );
-		trap_Cvar_Set( "g_msg3", "^1Warning:^3 Invalid No Quarter installation! Read logs & docs."  );
+		// trap_Cvar_Set( "g_msg0", "^1Warning:^3 Invalid Overzealous installation! Read log & installation instructions."  );
+		trap_Cvar_Set( "g_msg1", "^1Warning:^3 Invalid Overzealous installation! Read logs & docs."  );
+		trap_Cvar_Set( "g_msg2", "^1Warning:^3 Invalid Overzealous installation! Read logs & docs."  );
+		trap_Cvar_Set( "g_msg3", "^1Warning:^3 Invalid Overzealous installation! Read logs & docs."  );
 		// get message in chat for intermission
 		// g_msgPos is set in nq.cfg ... in case of no whine anymore (and wanted by admins) it's set <> 0
 		trap_Cvar_Set( "g_msgPos", "0" );
-		G_Printf("--- Invalid No Quarter installation found! Read installation instructions! ---\n" );
+		G_Printf("--- Invalid Overzealous installation found! Read installation instructions! ---\n" );
 	}
 	else {
 		G_Printf("--- Server check done. Installation seems to be fine. ---\n" );

@@ -7,7 +7,7 @@
 //#define WINDOW_WIDTH	608
 #define WINDOW_WIDTH	425
 #define WINDOW_HEIGHT	446
-#define GROUP_NAME		"grpOptionsNQ"
+#define GROUP_NAME		"grpOptionsOZ"
 
 // Macros //
 
@@ -16,14 +16,14 @@
 // Customise Game Menu //
 	
 menuDef {
-	name		"options_nq"
+	name		"options_oz"
 	visible		0
 	fullscreen	0
 	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
 	style		WINDOW_STYLE_FILLED
 	
 	onESC {
-		close options_nq ;
+		close options_oz ;
 #ifdef FUI
 		open main
 #else
@@ -33,7 +33,7 @@ menuDef {
 
 // Window //
 
-	WINDOW( "^?NO QUARTER^7", 94 )
+	WINDOW( "^2OVERZEALOUS^7 GAMERS", 94 )
 
 // Subwindows //
 //#define SUBWINDOW_WIDTH		.5*(WINDOW_WIDTH-22)
@@ -72,7 +72,7 @@ menuDef {
 	YESNO( 8, (CONFIG_Y)+14, (SUBWINDOW_WIDTH)-48, 10, "Draw Graphic Obituaries:", .2, 8, "cg_graphicObituaries", "Draw Graphical Obituaries" )
 	YESNO( 8, (CONFIG_Y)+26, (SUBWINDOW_WIDTH)-48, 10, "Draw Powerups in HUD:", .2, 8, "hud_drawPowerups", "Draw Icons of Powerups Currently Available" )
 	MULTI( 8, (CONFIG_Y)+38, (SUBWINDOW_WIDTH)-48, 10, "Power Up Size:", .2, 8, "hud_powerupSize", cvarFloatList { "Small" 12 "Normal" 18 "Large" 24 }, "Size of Powerup Icons" )
-	YESNO( 8, (CONFIG_Y)+50, (SUBWINDOW_WIDTH)-48, 10, "Use NQ Hud:", .2, 8, "hud_drawAltHud", "Use Alternate No Quarter HUD" )
+	YESNO( 8, (CONFIG_Y)+50, (SUBWINDOW_WIDTH)-48, 10, "Use Overzealous HUD:", .2, 8, "hud_drawAltHud", "Use the alternate Overzealous HUD" )
 	MULTI( 8, (CONFIG_Y)+62, (SUBWINDOW_WIDTH)-48, 10, "HUD Color:", .2, 8, "cg_hudBackgroundColor", cvarStrList { "Default"; ".16 .2 .17 .8"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Magenta"; "1 0 1 .8"; "Cyan"; "0 1 1 .8"; "Orange"; "1 .5 0 .8"; "Purple"; "0.5 0 0.5 .8"; "Light Blue"; ".5 .5 1 .8"; "Medium Blue"; "0 0 .5 .8"; "Dark Blue"; "0 0 0.15 .8" ;"Light Red"; "1 .25 .25 .8"; "Medium Red"; ".5 0 0 .8"; "Dark Red"; "0.15 0 0 .8"; "Light Green"; ".25 1 .25 .8"; "Medium Green"; "0 .5 0 .8"; "Dark Green"; "0 .15 0 .8"; "Medium Cyan"; "0 .5 .5 .8"; "Medium Yellow"; ".5 .5 0 .8"; "Medium Orange"; ".5 .25 0 .8"; "Light Grey"; ".6 .6 .6 .8"; "Medium Grey"; ".3 .3 .3 .8"; "Dark Grey"; ".1 .1 .1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
 	MULTI( 8, (CONFIG_Y)+74, (SUBWINDOW_WIDTH)-48, 10, "HUD Border Color:", .2, 8, "cg_hudBorderColor", cvarStrList { "Default"; ".5 .5 .5 .5"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Magenta"; "1 0 1 .8"; "Cyan"; "0 1 1 .8"; "Orange"; "1 .5 0 .8"; "Purple"; "0.5 0 0.5 .8"; "Light Blue"; ".5 .5 1 .8"; "Medium Blue"; "0 0 .5 .8"; "Dark Blue"; "0 0 0.15 .8"; "Light Red"; "1 .25 .25 .8"; "Medium Red"; ".5 0 0 .8"; "Dark Red"; "0.15 0 0 .8"; "Light Green"; ".25 1 .25 .8"; "Medium Green"; "0 .5 0 .8"; "Dark Green"; "0 .15 0 .8"; "Medium Cyan"; "0 .5 .5 .8"; "Medium Yellow"; ".5 .5 0 .8"; "Medium Orange"; ".5 .25 0 .8"; "Light Grey"; ".6 .6 .6 .8"; "Medium Grey"; ".3 .3 .3 .8"; "Dark Grey"; ".1 .1 .1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )
 	SLIDER( 8, (CONFIG_Y)+86, (SUBWINDOW_WIDTH)-48, 10, "HUD Alpha:", .2, 8, "cg_hudAlpha" .8 0 1, "Transparency of HUD" )
@@ -83,9 +83,9 @@ menuDef {
 	YESNO( 8, (CONFIG_Y)+156, (SUBWINDOW_WIDTH)-48, 10, "Draw Objective Icons:", .2, 8, "cg_drawObjIcons", "Draw Objective Icons" )
 	
 #ifdef FUI
-	BUTTON( 6, WINDOW_HEIGHT-24, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close options_nq ; open main )
+	BUTTON( 6, WINDOW_HEIGHT-24, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close options_oz ; open main )
 #else
-	BUTTON( 6, WINDOW_HEIGHT-24, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close options_nq ; open ingame_main )
+	BUTTON( 6, WINDOW_HEIGHT-24, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close options_oz ; open ingame_main )
 #endif // FUI
 
 }

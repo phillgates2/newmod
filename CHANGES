@@ -9,6 +9,24 @@
 NewMod change log
 =================
 
+2026-12-11 (Overzealous Gamerz menus) — Arena.ai Agent Mode
+-----------------------------------------------------------
+* New menu art: the main menu uses the Overzealous Gamerz key art as its
+  background, with the wordmark, a tagline and green/yellow rules. Buttons
+  are dark green plates with green labels that go yellow on hover, replacing
+  the neutral grey inherited from No Quarter.
+* Every No Quarter title is gone from the shipped UI: the NO QUARTER button
+  is now GAMERS CONFIG, the credits header reads OVERZEALOUS GAMERS, the
+  loading screen says OVERZEALOUS GAMERS, the console banner and crash
+  notices name this project, and the default MOTD is no longer
+  "^dNo Quarter". Base No Quarter authors are still credited: attribution is
+  a licence condition, the product name is not.
+* Six menu textures are generated from one master PNG by
+  tools/ui_assets/build_assets.py, so the palette cannot drift between
+  screens. The master keeps the game logos and Discord invite from the
+  supplied art; see pak/MEDIA-PROVENANCE.md.
+* The console background, previously the NQ sunset, is now the same green art.
+
 2026-12-11 (complete first-boot config) — Arena.ai Agent Mode
 --------------------------------------------------------------
 * overzealous-server.cfg, written on first start, now lists every settable
