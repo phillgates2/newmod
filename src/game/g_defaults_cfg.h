@@ -3,10 +3,10 @@
  *
  *     python3 tools/gen_defaults_cfg.py
  *
- * Every entry is a commented "set" line carrying the compiled-in default, so
- * overzealous-server.cfg can list all 222 settings a server owner may
- * change.  Read-only, internal and per-server identity cvars are deliberately
- * left out; see SKIP in the generator.
+ * The first-boot guide lists every registered cvar. Writable settings appear
+ * as "//set name value" with the compiled-in default; read-only and internal
+ * ones appear as "// name" under a heading that says a set command will not
+ * take. 261 entries in total.
  */
 #ifndef G_DEFAULTS_CFG_H
 #define G_DEFAULTS_CFG_H
@@ -233,6 +233,50 @@
 /*:vote_allow_timelimit            */ "//set vote_allow_timelimit 0\n" \
 /*:vote_allow_warmupdamage         */ "//set vote_allow_warmupdamage 1\n" \
 /*:vote_limit                      */ "//set vote_limit 5\n" \
-/*:vote_percent                    */ "//set vote_percent 50\n"
+/*:vote_percent                    */ "//set vote_percent 50\n" \
+"// ---- Read-only (set by the module; listed for completeness) ----\n" \
+/*:C                               */ "// C\n" \
+/*:P                               */ "// P\n" \
+/*:Players_Allies                  */ "// Players_Allies\n" \
+/*:Players_Axis                    */ "// Players_Axis\n" \
+/*:campaign_maps                   */ "// campaign_maps\n" \
+/*:csMethod                        */ "// csMethod\n" \
+/*:g_lms_currentMatch              */ "// g_lms_currentMatch\n" \
+/*:gamestate                       */ "// gamestate\n" \
+/*:omnibot_playing                 */ "// omnibot_playing\n" \
+/*:sv_mapname                      */ "// sv_mapname\n" \
+"// ---- Transient state (reset every map, not saved) ----\n" \
+/*:nextcampaign                    */ "// nextcampaign\n" \
+/*:nextmap                         */ "// nextmap\n" \
+/*:sv_privatepassword              */ "// sv_privatepassword\n" \
+"// ---- Identity and text (set these in the startup config) ----\n" \
+/*:g_ownerGUID                     */ "// g_ownerGUID\n" \
+/*:server_motd0                    */ "// server_motd0\n" \
+/*:server_motd1                    */ "// server_motd1\n" \
+/*:server_motd2                    */ "// server_motd2\n" \
+/*:server_motd3                    */ "// server_motd3\n" \
+/*:server_motd4                    */ "// server_motd4\n" \
+/*:server_motd5                    */ "// server_motd5\n" \
+"// ---- Engine variables (set these in the startup config, not here) ----\n" \
+/*:URL                             */ "// URL\n" \
+/*:dedicated                       */ "// dedicated\n" \
+/*:developer                       */ "// developer\n" \
+/*:pmove_fixed                     */ "// pmove_fixed\n" \
+/*:pmove_msec                      */ "// pmove_msec\n" \
+/*:server_autoconfig               */ "// server_autoconfig\n" \
+/*:sv_cheats                       */ "// sv_cheats\n" \
+/*:z_serverflags                   */ "// z_serverflags\n" \
+"// ---- Match state (written by the server while it runs) ----\n" \
+/*:g_alliedwins                    */ "// g_alliedwins\n" \
+/*:g_axiswins                      */ "// g_axiswins\n" \
+/*:g_balancedteams                 */ "// g_balancedteams\n" \
+/*:g_currentCampaign               */ "// g_currentCampaign\n" \
+/*:g_currentCampaignMap            */ "// g_currentCampaignMap\n" \
+/*:g_needpass                      */ "// g_needpass\n" \
+/*:g_oldCampaign                   */ "// g_oldCampaign\n" \
+/*:g_reset                         */ "// g_reset\n" \
+/*:g_restarted                     */ "// g_restarted\n" \
+/*:g_swapteams                     */ "// g_swapteams\n" \
+/*:voteFlags                       */ "// voteFlags\n"
 
 #endif

@@ -1,14 +1,19 @@
-"""The first-boot settings guide must list every settable cvar with its default.
+"""The first-boot settings guide must list every registered cvar.
 
 overzealous-server.cfg is written once, on first start, from a C literal in
 g_main.c.  The hand-written section at the top explains the settings that
 matter most; everything else comes from src/game/g_defaults_cfg.h, which
 tools/gen_defaults_cfg.py generates out of gameCvarTable[].
 
+The generated part covers *every* cvar the module registers, split into
+sections: ordinary settings as "//set name value", and the rest (read-only,
+transient, engine, startup-only, match state) as "// name" under a heading
+that says a set command will not take.
+
 These tests pin the properties that make such a generated file safe to ship:
 it stays in sync with the table, it never contains a live (uncommented) line,
-and it never re-applies a value the server writes itself - server_motd0 is the
-cautionary case, since its compiled default is colour-code text.
+and read-only entries are shown without a value so they cannot be mistaken for
+something to paste.
 """
 import importlib.util
 import re
@@ -22,6 +27,12 @@ gd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gd)
 
 
+def all_rows(fn):
+    for key, rows in fn.items():
+        for row in rows:
+            yield key, row
+
+
 class DefaultsCfgTest(unittest.TestCase):
     def test_generated_header_is_current(self):
         path = ROOT / "src" / "game" / "g_defaults_cfg.h"
@@ -30,63 +41,75 @@ class DefaultsCfgTest(unittest.TestCase):
                          "src/game/g_defaults_cfg.h is stale relative to "
                          "gameCvarTable[]; run python3 tools/gen_defaults_cfg.py")
 
-    def test_every_writable_cvar_is_covered(self):
-        """Each settable cvar appears once: curated up top or in the tail."""
+    def test_every_registered_cvar_appears(self):
+        """Nothing is silently dropped except the four identity/omit rows."""
         curated = gd.curated_from_source() | set(gd.CURATED)
-        generated = {name for name, _lit in gd.build()}
-        missing = []
-        for name, default, flags in gd.read_table():
-            if "CVAR_ROM" in flags or "CVAR_TEMP" in flags:
-                continue
-            if name in gd.SKIP or name in gd.ENGINE_SKIP:
-                continue
-            if name not in generated and name not in curated:
-                missing.append(name)
-        self.assertFalse(missing, "settable cvars absent from the guide: %s" % missing)
+        listed = {row[0] for _k, row in all_rows(gd.build())}
+        omitted = {name for name, _d, _f in gd.read_table()
+                   if gd.KIND.get(name) == "omit"}
+        missing = [name for name, _d, _f in gd.read_table()
+                   if name not in listed and name not in curated
+                   and name not in omitted]
+        self.assertFalse(missing, "registered cvars absent from the guide: %s" % missing)
+
+    def test_read_only_cvars_are_listed_without_a_value(self):
+        """CVAR_ROM entries must appear, and must not look settable."""
+        fn = gd.build()
+        readonly = {row[0] for row in fn["readonly"]}
+        self.assertTrue(readonly, "no read-only section generated")
+        for name, _value, style, flags in fn["readonly"]:
+            self.assertIn("CVAR_ROM", flags, "%s is not read-only" % name)
+            self.assertEqual(style, "show", "%s should not offer a value" % name)
+            # the emitted line is "// name", never "//set name"
+            self.assertNotIn("//set", gd.emit_line(name, "", style))
 
     def test_no_cvar_is_listed_twice(self):
-        rows = gd.build()
-        names = [name for name, _lit in rows]
-        self.assertEqual(len(names), len(set(names)), "duplicate entry in the tail")
+        names = [row[0] for _k, row in all_rows(gd.build())]
+        self.assertEqual(len(names), len(set(names)), "duplicate entry")
 
-    def test_curated_names_are_not_repeated_in_the_tail(self):
+    def test_curated_names_are_not_repeated(self):
         """The hand-written lines carry recommended values, not the default."""
         curated = gd.curated_from_source()
-        generated = {name for name, _lit in gd.build()}
-        self.assertFalse(curated & generated,
-                         "listed both by hand and generated: %s" % (curated & generated))
+        listed = {row[0] for _k, row in all_rows(gd.build())}
+        self.assertFalse(curated & listed,
+                         "listed both by hand and generated: %s" % (curated & listed))
+
+    def test_prose_does_not_register_a_cvar(self):
+        """The heading says '//set name value'; that must not curate 'name'."""
+        self.assertNotIn("name", gd.curated_from_source())
 
     def test_every_emitted_line_is_a_comment(self):
-        for name, literal in gd.build():
-            # literal looks like: /*:name ... */ "//set name value\n"
-            m = re.search(r'"(//set [^"\\]*)\\n"$', literal)
-            self.assertTrue(m, "%s emitted a non-commented line: %s" % (name, literal))
-            self.assertTrue(m.group(1).startswith("//set"), name)
+        for key, (name, _value, style, _flags) in all_rows(gd.build()):
+            text = gd.emit_line(name, "1", style)
+            self.assertTrue(text.startswith("//"), "%s emitted a live line: %s" % (name, text))
+            self.assertNotIn("\n", text)
 
-    def test_server_written_values_are_excluded(self):
-        """server_motd0 is refreshed from the server on every client connect.
+    def test_server_motd_is_marked_startup_not_settable_in_place(self):
+        """server_motd0 defaults to "^dNo Quarter"; ^d is a colour code.
 
-        Its compiled default is "^dNo Quarter" - colour-code text - which would
-        render as a mangled message of the day if an owner uncommented it.
+        The game consumes "^d" as a colour escape, so the text would render in
+        an unexpected colour.  It is still listed, but under the startup
+        heading and without a value to paste.
         """
-        names = {name for name, _lit in gd.build()}
-        self.assertNotIn("server_motd0", names)
-        self.assertNotIn("server_motd1", names)
+        fn = gd.build()
+        startup = {row[0]: row for row in fn["startup"]}
+        self.assertIn("server_motd0", startup)
+        name, value, style, _flags = startup["server_motd0"]
+        self.assertEqual(style, "show")
+        self.assertEqual(value, "^dNo Quarter")
 
-    def test_engine_variables_are_excluded(self):
-        names = {name for name, _lit in gd.build()}
-        for engine in ("URL", "dedicated", "developer", "z_serverflags"):
-            self.assertNotIn(engine, names)
+    def test_engine_variables_are_sectioned_not_omitted(self):
+        fn = gd.build()
+        engine = {row[0] for row in fn["engine"]}
+        for name in ("URL", "dedicated", "developer", "z_serverflags"):
+            self.assertIn(name, engine)
 
     def test_values_match_the_table(self):
         """Spot-check: the emitted default is the table's default."""
-        # resolve macro defaults (WOF2_DEFAULT -> "4096") the way the
-        # generator does, so this compares values and not C identifiers
         resolved = gd.resolve_identifiers()
         by_name = {r[0]: resolved.get(r[1], r[1]) for r in gd.read_table()}
-        lit = dict(gd.build())
-        # curated names carry a recommended value up top, so only the tail is
-        # checked here; the table itself is checked for all of them.
+        lines = {row[0]: gd.emit_line(row[0], row[1], row[2])
+                 for _k, row in all_rows(gd.build())}
         for name, expect in (("g_gametype", "2"), ("g_medics", "65"),
                              ("g_weaponsOff2", "4096")):
             self.assertEqual(by_name[name], expect, "table default changed for %s" % name)
@@ -95,7 +118,7 @@ class DefaultsCfgTest(unittest.TestCase):
                              ("g_XPDecayRate", "0.0"),
                              ("skill_soldier", "20 50 90 140 200 270 350 440 540")):
             self.assertEqual(by_name[name], expect, "table default changed for %s" % name)
-            self.assertIn("//set %s %s" % (name, expect), lit[name])
+            self.assertIn("//set %s %s" % (name, expect), lines[name])
 
 
 if __name__ == "__main__":

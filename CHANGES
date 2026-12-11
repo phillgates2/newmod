@@ -18,10 +18,14 @@ NewMod change log
   src/game/g_defaults_cfg.h by tools/gen_defaults_cfg.py, so the list cannot
   drift from the code. Every line is still commented out, and files that
   already exist are never overwritten.
-* Read-only, transient and server-owned cvars are excluded. In particular
-  server_motd0 is not offered: its built-in default is "^dNo Quarter", which
-  the game renders as colour-code text, so a copied default would have shown a
-  mangled message of the day.
+* Every registered cvar is covered, including read-only ones. Rather than
+  dropping what cannot be set, the guide says so: writable settings appear as
+  "//set name value" with their default, while read-only, transient, engine,
+  identity and match-state entries are listed by name only, under a heading
+  that states a set command will not take. 261 cvar entries in total.
+* server_motd0 is listed under the identity heading without a value. Its
+  built-in default is "^dNo Quarter", and ^d is consumed as a colour escape,
+  so pasting the default would draw the message of the day in mid-blue.
 
 2026-12-11 (manual redesign) — Arena.ai Agent Mode
 -------------------------------------------------

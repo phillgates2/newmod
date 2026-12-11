@@ -3366,8 +3366,15 @@ static void test_first_start_files(void) {
     /* The curated lines keep their recommended values, not the built-in one. */
     CHECK(strstr(vfs_get("overzealous-server.cfg"), "//set g_gametype 6"));
     CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set g_gametype 2"));
-    /* server_motd0 defaults to color codes; it must not be offered. */
-    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "server_motd0"));
+    /* server_motd0 defaults to "^dNo Quarter", and "^d" is a colour escape.
+     * It is listed under the startup heading without a value to paste, so it
+     * must never appear as a settable line. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "\n// server_motd0\n"));
+    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set server_motd0"));
+    /* Read-only cvars are listed too, without a value. */
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "Read-only (set by the module"));
+    CHECK(strstr(vfs_get("overzealous-server.cfg"), "\n// sv_mapname\n"));
+    CHECK(!strstr(vfs_get("overzealous-server.cfg"), "//set sv_mapname"));
     CHECK(strstr(console_output, "Created overzealous-server.cfg") && strstr(console_output, "Created default_comp.cfg"));
     /* Templates are inert: every non-blank line is a comment. */
     for (i = 0; i < 3; ++i) {
