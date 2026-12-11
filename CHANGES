@@ -9,6 +9,26 @@
 NewMod change log
 =================
 
+2026-12-11 (complete cvar documentation) — Arena.ai Agent Mode
+--------------------------------------------------------------
+* New docs/cvars.md is the complete cvar index: all 657 cvars the game
+  module (280), client module (191) and UI module (186) register, each with
+  the default value and CVAR_* engine flags read from the source tables, a
+  legend explaining what every flag does, and a one-line meaning. A cvar
+  registered by more than one module appears once per module with that
+  module's own flags.
+* tools/cvar_reference.py generates it and --check fails when the file is
+  stale, the same way tools/flag_reference.py guards server-flags.md. The
+  meanings live in tools/manual_cvars.py, shared with the PDF manual, and
+  every one of the 657 cvars now has an entry (previously 127 server cvars,
+  185 client cvars and 133 UI cvars had none).
+* The PDF manual gains a UI-cvar table it did not have, and the client-cvar
+  table now carries the same Flags and Description columns as the server
+  table.
+* docs/cvars.md and docs/server-flags.md are shipped inside the PK3, and the
+  README and operator guide point at the new index and explain the two flags
+  operators most often need: latch and read-only.
+
 2026-12-11 (Jaymod 3.x map vote) — Arena.ai Agent Mode
 -------------------------------------------------------
 * The ETPub/NQ map-vote ballot (g_gametype 6) now matches the documented

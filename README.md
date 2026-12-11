@@ -357,6 +357,14 @@ All values are in [docs/server-flags.md](docs/server-flags.md).
 nq_War and the rest, plus the client ones) with all values. It is generated
 from the headers by `python3 tools/flag_reference.py`.
 
+[docs/cvars.md](docs/cvars.md) is the complete cvar index: all 657 cvars the
+game, client and UI modules register, each with its default value, its
+`CVAR_*` engine flags (archive, latch, serverinfo, read-only and so on) and a
+one-line meaning. It is generated from the module cvar tables by
+`python3 tools/cvar_reference.py`, so the defaults and flags cannot drift
+from the code; add a meaning in `tools/manual_cvars.py` if one is missing
+(the test suite fails if any cvar lacks one).
+
 ## Identity, admin authentication, and detection
 
 **New default:** `g_requireAdminAuth 1`. A copied ET GUID no longer unlocks

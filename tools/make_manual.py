@@ -945,11 +945,25 @@ def build(out):
         story.append(table(rows, [24, 16, 15, 45], mono_cols=(0, 1)))
 
     story.append(H("Client cvars (cgame)", 1))
-    story.append(P("%d cvars registered by the client module (players set these in their own config)." % len(ccv)))
-    rows = [["Cvar", "Default", "Flags"]]
+    story.append(P("All %d cvars registered by the client module (players set these in their own "
+                   "config), with the defaults and flags from <font name='DVM'>cvarTable</font>."
+                   % len(ccv)))
+    rows = [["Cvar", "Default", "Flags", "Description"]]
     for cv in sorted(ccv, key=lambda x: x["name"].lower()):
-        rows.append([cv["name"], cv["default"], cv["flags"]])
-    story.append(table(rows, [40, 35, 25], mono_cols=(0, 1)))
+        desc = CVAR_DESC.get(cv["name"], "")
+        rows.append([cv["name"], cv["default"], cv["flags"], desc])
+    story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
+
+    # UI cvars were previously missing from the manual entirely.
+    uicv = get_cvars("src/ui/ui_main.c", "cvarTable[] =")
+    story.append(H("UI cvars (ui_)", 1))
+    story.append(P("All %d cvars registered by the UI module; these back the in-game menus "
+                   "and are saved with the player's config." % len(uicv)))
+    rows = [["Cvar", "Default", "Flags", "Description"]]
+    for cv in sorted(uicv, key=lambda x: x["name"].lower()):
+        desc = CVAR_DESC.get(cv["name"], "")
+        rows.append([cv["name"], cv["default"], cv["flags"], desc])
+    story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
 
     # Build
     story.append(H("Build targets", 1))

@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 DOCUMENTS = (
-    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md", "docs/player-database.md", "src/sqlite/README.md",
+    "README.md", "INSTALL.txt", "LEGAL", "PROVENANCE.md", "CHANGES", "docs/security-identity.md", "docs/player-database.md", "docs/cvars.md", "docs/server-flags.md", "src/sqlite/README.md",
     "licenses/Apache-2.0.txt", "licenses/Jaymod-LICENSE.txt",
     "licenses/ETPub-id-ET-SDK-License.rtf", "licenses/Lua-5.1.txt",
     "licenses/NoQuarter-LICENSE.txt", "licenses/NoQuarter-media-readme.txt",
