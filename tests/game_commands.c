@@ -3323,7 +3323,7 @@ static void test_server_check(void) {
     snprintf(fake_fs_game, sizeof(fake_fs_game), "%s", "newmod");
 }
 
-/* First start leaves an editable, comment-only nq_weapons.cfg; reading it
+/* First start leaves an editable, comment-only oz_weapons.cfg; reading it
  * back restricts nothing, and an existing file is never rewritten. */
 static void test_default_weapon_restrictions(void) {
     qboolean (*read_restrictions)(void) = sym("G_ReadWeaponRestrictions");
@@ -3332,14 +3332,14 @@ static void test_default_weapon_restrictions(void) {
     int i;
     vfs_reset(); vfs_active = 1;
     reset_messages(); CHECK(!read_restrictions());
-    CHECK(vfs_creates("nq_weapons.cfg") == 1 && strstr(console_output, "Created default weapon restrictions config"));
+    CHECK(vfs_creates("oz_weapons.cfg") == 1 && strstr(console_output, "Created default weapon restrictions config"));
     CHECK(!strstr(console_output, "could not open weapon restrictions"));
-    CHECK(!vfs_get("nq_weapons_testmap.cfg"));
-    made = vfs_get("nq_weapons.cfg");
+    CHECK(!vfs_get("oz_weapons_testmap.cfg"));
+    made = vfs_get("oz_weapons.cfg");
     CHECK(made && strstr(made, "\n[minplayers]\n") && strstr(made, "\n[maxweap]\n") &&
           strstr(made, "\n[percentage]\n") && strstr(made, "//   WP_PANZERFAUST\n"));
-    reset_messages(); CHECK(read_restrictions()); CHECK(vfs_creates("nq_weapons.cfg") == 1);
-    CHECK(strstr(console_output, "Reading restrictions from file \"nq_weapons.cfg\""));
+    reset_messages(); CHECK(read_restrictions()); CHECK(vfs_creates("oz_weapons.cfg") == 1);
+    CHECK(strstr(console_output, "Reading restrictions from file \"oz_weapons.cfg\""));
     CHECK(!strstr(console_output, "warning missing"));
     for (i = 0; i < WP_NUM_WEAPONS; ++i) CHECK(!wr[i].restricted && !wr[i].disabled);
     vfs_reset(); vfs_write_fail = 1;   /* read-only mod folder: old warning */

@@ -108,7 +108,7 @@ FRESH SERVER (only ET: Legacy installed)
                                       Owner, your owner login key
      ozmod/admin-<scope>-<GUID>.key   a COPY of your login key to take to
                                       your PC (the server never reads it)
-     ozmod/nq_weapons.cfg             weapon limits template (none set)
+     ozmod/oz_weapons.cfg             weapon limits template (none set)
      ozmod/overzealous-server.cfg     settings guide (not run automatically)
      ozmod/default_pub.cfg            empty template for the pub vote
      ozmod/default_comp.cfg           empty template for the comp vote

@@ -9,6 +9,17 @@
 NewMod change log
 =================
 
+2026-12-11 (weapon limits file renamed) — Arena.ai Agent Mode
+-------------------------------------------------------------
+* The weapon-restrictions file is now oz_weapons.cfg (per-map
+  oz_weapons_<mapname>.cfg), renamed from the No Quarter name. Covers the
+  first-start template, the console messages, the live `weap` command's
+  save path and the map-specific variant.
+* Existing nq_weapons.cfg files are NOT read or migrated. A server that had
+  limits set must rename the file to oz_weapons.cfg in its mod folder to
+  keep them. Without it the server writes a fresh empty template on the
+  next map load, which restricts nothing.
+
 2026-12-11 (0.4 — Overzealous Gamers release) — Arena.ai Agent Mode
 -------------------------------------------------------------------
 * Version 0.4. GAME_VERSION (the game/cgame handshake) and
