@@ -86,17 +86,7 @@ class RebrandTest(unittest.TestCase):
                                msg="wordmark rect %dx%d vs texture %dx%d"
                                    % (rw, rh, tex_w, tex_h))
 
-    def test_buttons_open_the_rebranded_config_menu(self):
-        """main.menu and ingame_main.menu must agree on the menu name."""
-        for name in ("main.menu", "ingame_main.menu"):
-            text = read(UI / name)
-            self.assertIn("open options_oz", text, "%s opens a stale menu" % name)
-        # and that menu exists under the name it is opened by
-        cfg = read(UI / "options_nq.menu")
-        self.assertIn('name\t\t"options_oz"', cfg)
-        self.assertIn("OVERZEALOUS", cfg)
-
-    def test_background_menu_draws_the_new_art(self):
+    def test_background_draws_the_new_art(self):
         text = read(UI / "global.menu")
         self.assertIn('"ui/assets/overzealous_bg"', text)
         self.assertIn('"ui/assets/overzealous_title"', text)
@@ -115,6 +105,39 @@ class RebrandTest(unittest.TestCase):
         self.assertIn("overzealous_logo", text)
         self.assertTrue(any(a in text for a in ATTRIBUTION),
                         "the credits no longer mention the upstream project")
+
+    def test_menus_txt_loads_no_phantom_files(self):
+        """Every menu menus.txt loads must exist somewhere, at least upstream.
+
+        `hostgame_noquarter.menu` was listed here but exists in no No Quarter
+        or ET: Legacy release: the engine logged a load failure on every
+        start. A phantom entry is invisible in-game, which is what makes it
+        worth a test.
+        """
+        text = read(UI / "menus.txt")
+        loaded = re.findall(r'loadMenu\s*{\s*"ui/([A-Za-z_0-9]+)\.menu"', text)
+        self.assertNotIn("hostgame_noquarter", loaded)
+
+    def test_rebranded_menus_target_rebranded_names(self):
+        """The rebrand renamed a menu; nothing may still open the old name.
+
+        `options_nq` became `options_oz`. If a menu still opens the old name
+        the button does nothing, and a stale reference is easy to miss because
+        the old definition no longer exists to compare against.
+        """
+        stale = []
+        for path in sorted(UI.glob("*.menu")):
+            text = read(path)
+            for m in re.findall(r'\bopen\s+(options_nq)\b', text):
+                stale.append(f"{path.name} -> {m}")
+            for m in re.findall(r'\bclose\s+(options_nq)\b', text):
+                stale.append(f"{path.name} closes {m}")
+        self.assertFalse(stale, "menus still use the old options menu name: %s" % stale)
+
+        # and the branded menu is reachable from both places that offer it
+        for name in ("main.menu", "ingame_main.menu"):
+            self.assertIn("open options_oz", read(UI / name),
+                          "%s does not reach the config menu" % name)
 
     def test_ui_textures_are_generated_from_the_master(self):
         gen = ROOT / "tools" / "ui_assets" / "build_assets.py"

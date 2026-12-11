@@ -106,6 +106,31 @@ The inherited `ui/assets/logo_nq.tga` and `sunset.tga` are still shipped
 because base-game menus loaded from the retail pk3 reference them; nothing in
 this mod's own menus uses them any more.
 
+### Menus supplied by the media pk3
+
+`ui/menus.txt` loads 65 menus but this repository ships 28 of them; the rest
+come from the retail pk3 at runtime. Auditing both upstream sets at the
+revisions recorded in `PROVENANCE.md` (No Quarter 0.71 and ET: Legacy 2.86.2)
+found:
+
+* 11 are No Quarter menus, all free of No Quarter branding;
+* 31 are ET: Legacy menus, which never carried it;
+* 2 (`playonline_disablepb`, `playonline_enablepb`) are in neither, and are
+  supplied by the media pk3 alone.
+
+So the fallback menus do not need rebranding - they are not branded. The one
+exception was `wm_ftquickmessageAlt.menu`, whose fireteam quick-message header
+read "NO QUARTER"; it is now shipped with the Overzealous header and can be
+regenerated with `tools/rebrand_inherited_menu.py`.
+
+The No Quarter option sub-pages (`options_nq_controls`, `..._display`,
+`..._sound`, `..._tweak`, `..._hud`) are branded upstream but unreachable:
+`options_oz` folds all six onto one page. They are not shipped.
+
+`hostgame_noquarter.menu` was listed in `menus.txt` but exists in no No
+Quarter or ET: Legacy release, so the engine failed to load it on every start.
+The entry has been removed.
+
 ## License
 
 WET-NoQuarter is derived from id Software's Enemy Territory under the

@@ -17,7 +17,6 @@
 	loadMenu { "ui/playonline_enablepb.menu" }
 	loadMenu { "ui/hostgame.menu" }
 	loadMenu { "ui/hostgame_advanced.menu" }
-	loadMenu { "ui/hostgame_noquarter.menu" } //No Quarter Hostgame Options
 	loadMenu { "ui/hostgame_advanced_default.menu" }
 	loadMenu { "ui/hostgame_dedicated_warning.menu" }
 	loadMenu { "ui/mods.menu" } // fretn (rain) adding mods menu

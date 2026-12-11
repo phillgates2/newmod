@@ -9,9 +9,17 @@
 NewMod change log
 =================
 
-2026-12-11 (Overzealous Gamerz menus) — Arena.ai Agent Mode
+2026-12-11 (Overzealous Gamers menus) — Arena.ai Agent Mode
 -----------------------------------------------------------
-* New menu art: the main menu uses the Overzealous Gamerz key art as its
+* Audited the 44 menus that `menus.txt` loads from the retail pk3 rather than
+  from this repository. None carry No Quarter branding: 11 are No Quarter
+  menus that never did, 31 are ET: Legacy menus that never had it. The one
+  branded leftover, the fireteam quick-message header, is now shipped and
+  reads OVERZEALOUS GAMERS.
+* Dropped `hostgame_noquarter.menu` from `menus.txt`: it exists in no No
+  Quarter or ET: Legacy release, so the engine logged a load failure on every
+  start.
+* New menu art: the main menu uses the Overzealous Gamers key art as its
   background, with the wordmark, a tagline and green/yellow rules. Buttons
   are dark green plates with green labels that go yellow on hover, replacing
   the neutral grey inherited from No Quarter.
