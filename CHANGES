@@ -9,6 +9,19 @@
 NewMod change log
 =================
 
+2026-12-12 (0.7.3 - bot count for !botson) — Arena.ai Agent Mode
+------------------------------------------------------------------
+* `!botson` takes an optional count: `!botson 6` turns bots on and tells the bot
+  library to field six. The count is remembered in `omnibot_maxbots` and handed
+  to the library as `bot maxbots <n>`; `!botsoff` clears it to 0.
+* The count cannot be turned into bots by the game module. Adding a bot means
+  `ClientConnect` and then `ClientBegin`, and `CON_CONNECTED` is set in exactly
+  one place - inside `ClientBegin`, which is reached only through the engine's
+  `GAME_CLIENT_BEGIN` callback. A bot connected from the game module would sit
+  at `CON_CONNECTING` forever. The library adds bots through its own engine
+  handle, so the count goes to the library and it does the adding. There is a
+  test pinning this so the shortcut is not tried again.
+
 2026-12-12 (0.7.2 - full-screen background, bot on/off commands) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------
 * MENU BACKGROUND DRAWN TWICE, FIXED. The key art item in `global.menu` was both

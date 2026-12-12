@@ -291,6 +291,58 @@ class RebrandTest(unittest.TestCase):
         self.assertIn("trap_DropClient", body,
                       "botsoff must drop the bots that are playing now")
 
+    def test_botson_takes_a_count_and_defers_spawning(self):
+        """!botson N sets the count for the library instead of adding bots.
+
+        The game module cannot add a bot itself. ClientConnect leaves the
+        client at CON_CONNECTING, and CON_CONNECTED is set only inside
+        ClientBegin, which the game reaches solely through the engine's
+        GAME_CLIENT_BEGIN callback. A bot connected from the game module would
+        therefore never enter the world. This test pins both halves: the count
+        is handed to the library, and the game does not try to connect bots
+        itself.
+        """
+        code = read(ROOT / "src" / "game" / "g_shrubbot.c")
+        start = code.index("qboolean G_shrubbot_botson(")
+        body = code[start:code.index("qboolean G_shrubbot_botsoff(", start)]
+
+        # The count reaches the library through its own command.
+        self.assertIn('"bot maxbots', body,
+                      "botson must tell the library the count")
+        self.assertIn("omnibot_maxbots", body,
+                      "the count must be remembered in a cvar")
+
+        # Strip comments: the explanation above the code names these calls,
+        # and a test that reads prose would fail on its own documentation.
+        stripped = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+        stripped = re.sub(r"//[^\n]*", "", stripped)
+
+        # And the game must not fake the client itself.
+        self.assertNotIn("ClientConnect", stripped,
+                         "the game module cannot complete a bot connection: "
+                         "ClientBegin is engine-only, so the bot would hang at "
+                         "CON_CONNECTING and never spawn")
+        self.assertNotIn("trap_BotAllocateClient", stripped,
+                         "allocating a bot client here starts a connection the "
+                         "game cannot finish")
+
+        # botsoff clears the count so bots do not return on reload.
+        off = code[code.index("qboolean G_shrubbot_botsoff("):]
+        off = off[:off.index("\n}")]
+        self.assertIn("omnibot_maxbots", off,
+                      "botsoff must clear the count, or bots come back when "
+                      "the library is next loaded")
+
+    def test_botson_count_is_bounded(self):
+        """A typo like !botson 6000 must not try to fill 6000 slots."""
+        code = read(ROOT / "src" / "game" / "g_shrubbot.c")
+        start = code.index("qboolean G_shrubbot_botson(")
+        body = code[start:code.index("qboolean G_shrubbot_botsoff(", start)]
+        m = re.search(r"#define\s+NM_MAXBOT_LIMIT\s+(\d+)", code)
+        self.assertIsNotNone(m, "no cap on the requested bot count")
+        self.assertIn("NM_MAXBOT_LIMIT", body,
+                      "the requested count must be clamped to the cap")
+
     def test_bot_commands_are_declared(self):
         header = read(ROOT / "src" / "game" / "g_shrubbot.h")
         self.assertIn("G_shrubbot_botson", header)

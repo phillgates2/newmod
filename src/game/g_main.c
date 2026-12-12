@@ -55,6 +55,7 @@ vmCvar_t	g_OmniBotPath;
 vmCvar_t	g_OmniBotEnable;
 vmCvar_t	g_OmniBotFlags;
 vmCvar_t	g_OmniBotPlaying;
+vmCvar_t	g_OmniBotMaxBots;	/* NewMod, Arena.ai, 2026-12-12: !botson count */
 vmCvar_t	g_botDifficulty;
 #ifdef DEBUG
 vmCvar_t	g_allowBotSwap;
@@ -808,6 +809,9 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_OmniBotPath,						"omnibot_path",							"",										CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
 	{ &g_OmniBotEnable,						"omnibot_enable",						"0",									CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
 	{ &g_OmniBotPlaying,					"omnibot_playing",						"0",									CVAR_SERVERINFO_NOUPDATE | CVAR_ROM,						0,		qfalse },
+	// NewMod, Arena.ai, 2026-12-12 (see CHANGES): how many bots
+	// !botson asks the bot library to field. 0 means no count given.
+	{ &g_OmniBotMaxBots,						"omnibot_maxbots",						"0",										CVAR_ARCHIVE,										0,		qfalse },
 	{ &g_botDifficulty,				"g_botDifficulty",			"50",					CVAR_SERVERINFO | CVAR_ARCHIVE,			0,		qfalse },
 	{ &g_OmniBotFlags,						"omnibot_flags",						"0",									CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
 #ifdef DEBUG
