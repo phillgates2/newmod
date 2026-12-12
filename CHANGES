@@ -9,6 +9,34 @@
 NewMod change log
 =================
 
+2026-12-12 (ban evidence) — Arena.ai Agent Mode
+----------------------------------------------
+* New console command `ozban [name|slot#|GUID] (ip)`: correlating a connecting
+  client with active sanctions. It prints every ban or mute whose target
+  shares this connection's address or one of its machine hashes, plus a GUID
+  that has used more than three addresses in a day. It bans nobody - see the
+  reasoning below - and it writes nothing.
+* `!ban` already records the target's IP, and G_shrubbot_ban_check matches on
+  it, so a plain ban already stops the cheapest evasion (new GUID, same
+  address). That is now asserted by a test rather than assumed.
+* schema 5 adds `ban_evidence`, a snapshot taken when a sanction is applied:
+  the target GUID, the address, and up to eight machine hashes known for it.
+  It is a separate table because G_DB_Save deletes and rebuilds `sanctions`
+  from memory on every write, so an added column there would not survive a
+  map change. Keyed by (guid, made), bounded to 2000 rows.
+* The snapshot is written by G_DB_BanIdentity() from `ban`, `banguid` and
+  `banip`. An address ban snapshots every connected identity currently
+  resolving to that address, which is exactly the set a human will want to
+  review.
+* Deliberate omission: nothing auto-bans on a machine match. Two players can
+  share a household PC, and a blind hardware ban is how servers lose innocent
+  players. The correlation is computed and shown; the decision is the
+  operator's. The data needed to make it automatic is in the tables.
+* Note on strength: the device hash is per-server and the MAC itself never
+  leaves the client, so this cannot correlate a player across servers, and
+  MAC randomisation on Wi-Fi defeats it. Documented in the operator guide
+  rather than papered over.
+
 2026-12-12 (simple admin grants, full identity history) — Arena.ai Agent Mode
 ------------------------------------------------------------------------------
 * Admin auth is no longer a key-file ritual by default. Set

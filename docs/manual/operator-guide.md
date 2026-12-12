@@ -187,6 +187,7 @@ character (listed in Part III).
 | List levels / show one level | `!levlist`, `!levinfo <level>` |
 | Add, edit or delete a level | Console only: `levadd`, `levedit`, `levdelete` |
 | Look up profiles | `!userlist`, `!seen <name>`, `!userinfo <target>`, `!userhistory <target>` |
+| Check a suspect for evading a ban | Console: `ozban <name\|slot#\|GUID>` (see *Stopping ban evasion*) |
 | Database status and backup | Console: `dbstatus`, `dbbackup` |
 
 Steps to add a new admin (default mode):
@@ -374,6 +375,60 @@ an existing hash for that player.
 If your players are in a jurisdiction with data-protection rules, you are the
 controller of this data: it is personal data, it stays in a mode-600 file on
 your server, and it is never uploaded anywhere by the mod.
+
+### Stopping ban evasion
+
+The short version: **the address is handled for free, the machine is evidence
+only, and neither is proof.** Evasion defence is a spectrum, and it is worth
+knowing exactly where this build sits on it.
+
+**What already works.** `!ban <name>` records the player's IP in the ban. If
+they come back on a new GUID from the same address, `ban_check` refuses them
+because the address matches. That happens with no extra configuration and no
+new command. So a lazy evader who just changes their GUID is already stopped.
+
+**The gap.** Changing address is easy: a phone hotspot, a VPN, or a new
+DHCP lease defeats an IP ban. After that nothing in an address-based ban
+applies. This is what the device hash is for.
+
+**How to use it.** With the suspect online, run this in the **server** console:
+
+```
+ozban SomePlayerName
+```
+
+It prints the sanctions that share this connection's address or machine, and
+it bans nobody. You get something like:
+
+```
+PlayerDB: ban evidence. This is information, not a verdict; the console decides.
+PlayerDB:   this GUID 3434... (Player0), first seen ..., last seen ...
+PlayerDB:   machine 0123456789ab... belongs to both this GUID and
+            Player0 (1212...), who is banned
+PlayerDB: to ban anyway: `ban <name>`; to also ban this address: `banip <ip> ...`
+```
+
+Then you decide. Two choices matter:
+
+* **Same address, different name.** Very often a sibling, a housemate, or a
+  shared connection. Look at whether the play patterns match before banning:
+  `!userhistory` shows both.
+* **Same machine hash.** Stronger, because it is per-adapter and scoped to
+  your server. But MAC randomisation on Wi-Fi, a reinstall, or a new NIC all
+  produce a new hash, and a shared PC produces one hash for two people.
+
+**Why this is a report instead of an automatic ban.** A household PC that two
+players share would otherwise get both of them banned the moment one cheats.
+Blind, automatic hardware bans are how servers lose innocent players. The
+information is there, correlated and ready; the judgement stays with you.
+
+**If you want it automatic anyway**, the pieces are there to build on: the
+`ban_evidence` table holds a snapshot of the banned GUID, the address and up
+to eight machine hashes taken at the moment of the ban, and the `macs` table
+holds the live history. A future cvar could refuse a connect whose hash is in
+`ban_evidence`; it is not in this build on purpose.
+
+`ozban` is console-only. It reads the database and writes nothing.
 
 ## 9. Limitations
 

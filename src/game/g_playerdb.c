@@ -21,7 +21,7 @@ static char dbPath[2304];
 struct db_slot { char guid[33]; int tick, kills, deaths, damage; };
 static db_slot slots[MAX_CLIENTS];
 static int bootstrapping;
-#define DB_SCHEMA 4
+#define DB_SCHEMA 5
 static const char *schema3=
   "BEGIN IMMEDIATE;"
   "CREATE TABLE server(name TEXT PRIMARY KEY,value BLOB NOT NULL);"
@@ -47,6 +47,30 @@ static const char *schema4=
   "CREATE INDEX macs_hash ON macs(hash);"
   "CREATE TABLE idle_ips(ip TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,claimed_by TEXT NOT NULL DEFAULT '');"
   "PRAGMA user_version=4;COMMIT;";
+
+/* Overzealous 2026-12-12 (schema 5): ban evidence, so a ban survives the
+ * cheap evasions.
+ *
+ * A ban is a (guid, ip) pair, and either one alone is trivial to shed: a new
+ * GUID from the same machine, or the same GUID behind a new address. A sanit
+ * can therefore carry the device hashes and the address history its target
+ * had at the moment it was applied. The console decides what to do with that
+ * evidence (NM_BanEvidenceQuery), because only a human knows whether two
+ * players sharing a machine are a household or an evasion. Nothing here
+ * blocks anything on its own.
+ *
+ *  ban_evidence  a snapshot taken when a sanction is applied: the target
+ *                GUID, the address it was banned from, and every machine
+ *                hash known for it. Separate from sanctions because
+ *                G_DB_Save rebuilds that table from memory on every write, so
+ *                a column there would not survive a map change. Keyed by
+ *                (guid, made) so the same player can be banned twice and both
+ *                snapshots are kept. */
+static const char *schema5=
+  "BEGIN IMMEDIATE;"
+  "CREATE TABLE ban_evidence(guid TEXT NOT NULL,made TEXT NOT NULL,identity TEXT NOT NULL DEFAULT '',ip TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,PRIMARY KEY(guid,made));"
+  "CREATE INDEX ban_evidence_at ON ban_evidence(at);"
+  "PRAGMA user_version=5;COMMIT;";
 
 qboolean G_DB_Enabled(void) { return enabled?qtrue:qfalse; }
 qboolean G_DB_Healthy(void) { return !enabled||(db&&ready&&!failed)?qtrue:qfalse; }
@@ -293,6 +317,10 @@ void G_DB_Init(void) {
     if(!sql(schema4)){sql("ROLLBACK");fault();return;}
     version=4;
   }
+  if(version==4){
+    if(!sql(schema5)){sql("ROLLBACK");fault();return;}
+    version=5;
+  }
   schemaVersion=version;
   if(version!=DB_SCHEMA){G_Printf("PlayerDB: schema %d unsupported (expected %d). Restore a compatible backup; no downgrade attempted.\n",version,DB_SCHEMA);fault();return;}
   s=prepare("PRAGMA quick_check");
@@ -325,7 +353,7 @@ qboolean G_DB_Save(void) {
   for(int kind=0;ok&&kind<2;++kind){
     g_shrubbot_ban_t **list=kind?g_shrubbot_mutes:g_shrubbot_bans;
     for(int i=0;ok&&list[i];++i){
-      g_shrubbot_ban_t *v=list[i];sqlite3_stmt *s=prepare("INSERT INTO sanctions VALUES(?,?,?,?,?,?,?,?,?,?)");if(!s){ok=0;break;}
+      g_shrubbot_ban_t *v=list[i];sqlite3_stmt *s=prepare("INSERT INTO sanctions(kind,ordinal,name,guid,ip,reason,made,expires,banner,hwguid) VALUES(?,?,?,?,?,?,?,?,?,?)");if(!s){ok=0;break;}
       sqlite3_bind_int(s,1,kind);sqlite3_bind_int(s,2,i);bind(s,3,v->name);bind(s,4,v->guid);bind(s,5,v->ip);bind(s,6,v->reason);bind(s,7,v->made);sqlite3_bind_int(s,8,v->expires);bind(s,9,v->banner);bind(s,10,v->hwguid);ok=done(s);
     }
   }
@@ -520,6 +548,137 @@ void G_DB_Mac(int slot,const char *hash,const char *device) {
   G_DB_Event(slot,"device-recorded","a server-scoped device hash was recorded for this player");
 }
 
+/* --- ban evidence ---------------------------------------------------------
+ * Overzealous 2026-12-12.
+ *
+ * The question this answers: a player was banned, and a few minutes later a
+ * different GUID appears from the same address or the same machine. Is that
+ * the same person, or a sibling on the family PC?
+ *
+ * The module will not guess. This gathers what the database already knows
+ * about the ban targets and about the connecting address, prints it in one
+ * block, and leaves the decision to a human. `ozban` applies no automatable
+ * rule: it is a policy question whether shared hardware means evasion.
+ *
+ * Every identifier is server-scoped or already in the ban record, so this
+ * adds no new information collection: it only correlates what schema 4
+ * records. */
+/* Snapshot the target's identity so a later rename, GUID change or pruned
+ * history cannot erase what the ban was applied against. Called when a ban is
+ * recorded; harmless when the database is off. */
+void G_DB_BanIdentity(const char *target,const char *ip) {
+  char key[33];
+  time_t t=time(NULL);
+  if(!db||!G_DB_Healthy()||!target||!guid(target,key)||t==(time_t)-1)return;
+  /* Identity is the GUID plus every machine hash ever seen for it, so the
+   * evidence survives the macs rows being pruned. Addresses are already in
+   * the sanction row (column ip), so they are not duplicated here. */
+  /* Bounded: a profile with more machines than this keeps the most
+   * recently seen ones. */
+  enum { MAX_IDENT_HASHES = 8 };
+  char ident[33+1+MAX_IDENT_HASHES*65];
+  int n=snprintf(ident,sizeof(ident),"%s|",key);
+  if(n<0||(size_t)n>=sizeof(ident))return;
+  sqlite3_stmt *s=prepare("SELECT hash FROM macs WHERE guid=? ORDER BY seen DESC");
+  if(s){
+    bind(s,1,key);
+    int taken=0;
+    while(taken<MAX_IDENT_HASHES&&sqlite3_step(s)==SQLITE_ROW&&(size_t)n+66<sizeof(ident)){
+      char h[65]="";if(!textcol(s,0,h,sizeof(h)))continue;
+      n+=snprintf(ident+n,sizeof(ident)-(size_t)n,"%s,",h);
+      ++taken;
+    }
+    sqlite3_finalize(s);
+  }
+  /* One snapshot per (guid, minute): a repeated ban of the same player in the
+   * same minute refreshes rather than fills the table. */
+  char made[32];
+  strftime(made,sizeof(made),"%Y-%m-%dT%H:%M",gmtime(&t));
+  sqlite3_stmt *u=prepare("INSERT INTO ban_evidence VALUES(?,?,?,?,?) "
+                          "ON CONFLICT(guid,made) DO UPDATE SET identity=excluded.identity,ip=excluded.ip,at=excluded.at");
+  if(u){
+    bind(u,1,key);bind(u,2,made);bind(u,3,ident);bind(u,4,ip?ip:"");sqlite3_bind_int64(u,5,(long long)t);
+    if(!done(u))fault();
+  }
+  audit(key,"console","ban-evidence","identity snapshot recorded with the sanction");
+  /* Keep the table bounded; the oldest snapshots fall off first. */
+  (void)sql("DELETE FROM ban_evidence WHERE rowid <= (SELECT coalesce(max(rowid),0)-2000 FROM ban_evidence)");
+}
+
+void G_DB_BanEvidence(const char *ip,const char *guid) {
+  if(!db||!G_DB_Healthy()){G_Printf("PlayerDB: no database, so no ban evidence is available.\n");return;}
+  time_t t=time(NULL);
+  if(t==(time_t)-1){G_Printf("PlayerDB: the clock is unreadable; evidence is unavailable.\n");return;}
+  G_Printf("PlayerDB: ban evidence. This is information, not a verdict; the console decides.\n");
+  /* The connecting client itself, if we already know it. */
+  if(guid&&guid[0]){
+    sqlite3_stmt *s=prepare("SELECT name,first_seen,last_seen FROM players WHERE guid=?");
+    if(s){
+      bind(s,1,guid);
+      if(sqlite3_step(s)==SQLITE_ROW){
+        char name[MAX_NAME_LENGTH]="";textcol(s,0,name,sizeof(name));
+        G_Printf("PlayerDB:   this GUID %s (%s), first seen %lld, last seen %lld\n",guid,name,
+                 (long long)sqlite3_column_int64(s,1),(long long)sqlite3_column_int64(s,2));
+      }
+      sqlite3_finalize(s);
+    }
+  }
+  /* Addresses shared with a currently banned or muted player. This is the
+   * strongest cheap signal: the same NAT address, minutes later. */
+  int shown=0;
+  sqlite3_stmt *a=prepare("SELECT DISTINCT p.guid,p.name,x.ip,s.kind "
+                          "FROM sanctions s JOIN players p ON p.guid=s.guid "
+                          "JOIN addresses x ON x.guid=p.guid "
+                          "WHERE x.ip=? AND (s.expires=0 OR s.expires>?)");
+  if(a&&ip&&ip[0]){
+    bind(a,1,ip);sqlite3_bind_int64(a,2,(long long)t-SHRUBBOT_BAN_EXPIRE_OFFSET);
+    while(sqlite3_step(a)==SQLITE_ROW){
+      char bg[33]="",bn[MAX_NAME_LENGTH]="",bip[64]="";
+      textcol(a,0,bg,sizeof(bg));textcol(a,1,bn,sizeof(bn));textcol(a,2,bip,sizeof(bip));
+      G_Printf("PlayerDB:   address %s is also the history of %s (%s), who is %s\n",
+               bip,bn,bg,sqlite3_column_int(a,3)?"muted":"banned");
+      ++shown;
+    }
+  }
+  sqlite3_finalize(a);
+  /* Machine matches: a banned player's device hash belongs to this
+   * connection too. The hash is scoped to this server, so a match means the
+   * same adapter was read by this server - not a coincidence across servers. */
+  if(guid&&guid[0]){
+    sqlite3_stmt *m=prepare("SELECT DISTINCT p.guid,p.name,m.hash,s.kind "
+                            "FROM sanctions s JOIN players p ON p.guid=s.guid "
+                            "JOIN macs m ON m.guid=p.guid "
+                            "WHERE (s.expires=0 OR s.expires>?) AND m.hash IN (SELECT hash FROM macs WHERE guid=?)");
+    if(m){
+      sqlite3_bind_int64(m,1,(long long)t-SHRUBBOT_BAN_EXPIRE_OFFSET);bind(m,2,guid);
+      while(sqlite3_step(m)==SQLITE_ROW){
+        char bg[33]="",bn[MAX_NAME_LENGTH]="",bh[65]="";
+        textcol(m,0,bg,sizeof(bg));textcol(m,1,bn,sizeof(bn));textcol(m,2,bh,sizeof(bh));
+        if(!strcmp(bg,guid))continue;   /* the banned player coming back */
+        G_Printf("PlayerDB:   machine %s belongs to both this GUID and %s (%s), who is %s\n",
+                 bh,bn,bg,sqlite3_column_int(m,3)?"muted":"banned");
+        ++shown;
+      }
+    }
+    sqlite3_finalize(m);
+  }
+  /* A GUID seen from many addresses in a short window is either an evasion
+   * attempt or a mobile connection; say which facts apply, not which it is. */
+  if(guid&&guid[0]){
+    sqlite3_stmt *r=prepare("SELECT count(*) FROM addresses WHERE guid=? AND last_seen>?");
+    if(r){
+      bind(r,1,guid);sqlite3_bind_int64(r,2,(long long)t-86400);
+      if(sqlite3_step(r)==SQLITE_ROW){
+        int n=sqlite3_column_int(r,0);
+        if(n>3)G_Printf("PlayerDB:   note: this GUID used %d addresses in the last 24 hours\n",n);
+      }
+      sqlite3_finalize(r);
+    }
+  }
+  if(!shown)G_Printf("PlayerDB:   nothing links this connection to an active sanction.\n");
+  G_Printf("PlayerDB: to ban anyway: `ban <name>`; to also ban this address: `banip <ip> %s`.\n",ip?ip:"<ip>");
+}
+
 
 /* One-time initialization shared by the console commands and first start.
  * imp=1 parses the legacy shrubbot file into one transaction; imp=0 creates
@@ -671,7 +830,7 @@ static int visible(gentity_t *ent,const char *key) {
   return 1;
 }
 qboolean G_DB_Reserved(const char *cmd) {
-  const char *names[]={"userlist","userinfo","useredit","userdelete","userhistory","levlist","levinfo","levadd","levedit","levdelete","seen","ozgrant",NULL};
+  const char *names[]={"userlist","userinfo","useredit","userdelete","userhistory","levlist","levinfo","levadd","levedit","levdelete","seen","ozgrant","ozban",NULL};
   if(!enabled)return qfalse;
   for(int i=0;names[i];++i)if(!Q_stricmp(cmd,names[i]))return qtrue;
   return qfalse;
@@ -757,6 +916,43 @@ qboolean G_DB_Command(gentity_t *ent,int skiparg) {
     if(!G_DB_Save()){G_Printf("PlayerDB: could not save the grant; nothing changed.\n");return qfalse;}
     audit(key,"console","admin-grant",va("ozgrant assigned level %d",lev));
     G_Printf("PlayerDB: %s is now level %d (%s). It is trusted from its next connect; no login key needed.\n",key,lev,found>=0?level.clients[found].pers.netname:"offline");
+    return qtrue;
+  }
+  /* Overzealous 2026-12-12: correlate a connecting address/GUID with active
+   * sanctions, so evasions are visible instead of assumed. Console-only and
+   * read-only: it prints evidence and bans nobody. */
+  if(!Q_stricmp(cmd,"ozban")){
+    char who[MAX_STRING_CHARS]="",whoip[64]="";
+    if(ent){response(ent,"PlayerDB: ozban is console-only.");return qfalse;}
+    argc=Q_SayArgc()-skiparg;
+    if(argc>4)goto usage;
+    Q_SayArgv(skiparg+1,who,sizeof(who));
+    if(argc>=3)Q_SayArgv(skiparg+2,whoip,sizeof(whoip));
+    char key[33]="";int slot=-1;
+    if(who[0]){
+      if(!target(who,key)){
+        int nums[MAX_CLIENT_MATCHES];int n=ClientNumbersFromString(who,nums);
+        if(n==1&&nums[0]>=0&&nums[0]<MAX_CLIENTS)slot=nums[0];
+      }
+      else{
+        for(int i=0;i<MAX_CLIENTS;++i)
+          if(slots[i].guid[0]&&!Q_stricmp(slots[i].guid,key)){slot=i;break;}
+      }
+      if(!key[0]&&slot>=0)Q_strncpyz(key,slots[slot].guid,sizeof(key));
+      if(!key[0]&&slot<0){G_Printf("PlayerDB: no player matches \"%s\"; give a name, slot or GUID.\n",who);return qfalse;}
+    }
+    /* Default address: the slot's live address, or the last one on record. */
+    if(!whoip[0]){
+      if(slot>=0&&level.clients[slot].pers.client_ip[0])
+        Q_strncpyz(whoip,level.clients[slot].pers.client_ip,sizeof(whoip));
+      else if(key[0]){
+        sqlite3_stmt *s=prepare("SELECT last_ip FROM players WHERE guid=?");
+        if(s){bind(s,1,key);if(sqlite3_step(s)==SQLITE_ROW)textcol(s,0,whoip,sizeof(whoip));sqlite3_finalize(s);}
+      }
+      /* strip a port if the engine reported host:port */
+      for(char *c=whoip;*c;++c)if(*c==':'){*c=0;break;}
+    }
+    G_DB_BanEvidence(whoip,key);
     return qtrue;
   }
   if(!Q_stricmp(cmd,"levlist")||!Q_stricmp(cmd,"levinfo")){
