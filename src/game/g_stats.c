@@ -950,6 +950,15 @@ void jP_BuildEndgameStats(void)
 	*buffer = '\0';
 
 	//--- Highest Ranking Officer ----------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_RANKINGOFFICER) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_rankingofficer;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -977,8 +986,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_rankingofficer:;
 
 	//--- Most Experience ------------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_EXPERIENCE) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_experience;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -998,8 +1017,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_experience:;
 
 	//--- Most Kills - Highest Fragger ----------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_FRAGGER) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_fragger;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1040,8 +1069,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_fragger:;
 
 	//--- Most Headshots -------------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_HEADSHOTS) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_headshots;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1061,8 +1100,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_headshots:;
 
 	//--- Highest Overall Accuracy ---------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_ACCURACY) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_accuracy;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1082,8 +1131,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_accuracy:;
 
 	//--- Best Killing Spree ---------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_SPREE) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_spree;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1118,8 +1177,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_spree:;
 
 	//--- Bounty Hunter --------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_BOUNTY) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_bounty;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1139,8 +1208,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_bounty:;
 
 	//--- core: Most XP Gain ---------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_MAPXP) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_mapxp;
+	}
 	xpbest = 0.0f;
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
@@ -1164,8 +1243,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_mapxp:;
 
 	//--- core: War Hero -------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_WARHERO) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_warhero;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1185,8 +1274,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_warhero:;
 
 	//--- core: Best Engineer --------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_ENGINEER) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_engineer;
+	}
 	xpbest = 0.0f;
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
@@ -1209,8 +1308,15 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_engineer:;
 
 	//--- core: Best Medic AND/OR Life Saver -----------------------------
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): this block emits two awards
+	 * (Best Medic, then Life Saver) from one pass, so g_endAwards switches
+	 * them individually by forcing the corresponding decision flag off. Both
+	 * slots are still emitted either way. */
+	if( !(g_endAwards.integer & ENDAWARD_MEDIC) ) awardBestMedic = qfalse;
+	if( !(g_endAwards.integer & ENDAWARD_LIFESAVER) ) awardLifeSaver = qfalse;
 	xpbest = 0.0f;	// medic
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
@@ -1273,6 +1379,15 @@ void jP_BuildEndgameStats(void)
 	best2 = NULL;
 
 	//--- jaquboss most knife kills - jack the ripper award -------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_KNIFE) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_knife;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1292,8 +1407,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_knife:;
 
 	//--- core: most poison kills - dr. overdose award ----------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_POISON) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_poison;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1313,8 +1438,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_poison:;
 
 	//--- jaquboss most executions - The Executioner Award-----------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_EXECUTIONER) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_executioner;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1334,8 +1469,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_executioner:;
 
 	//--- core: Kick Ass Award -------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_KICK) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_kick;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1354,8 +1499,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_kick:;
 
 	//--- Most Goombas Super Mario Award -----------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_GOOMBA) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_goomba;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1375,8 +1530,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_goomba:;
 
 	//--- core: Purple Heart, most deaths but excluding Darwin/Newton/Panzernoob
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_PURPLEHEART) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_purpleheart;
+	}
 	vbest = 0;
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
@@ -1413,8 +1578,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_purpleheart:;
 
 	//--- core: most (throwing) grenade kills ----------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_GRENADIER) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_grenadier;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1434,8 +1609,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_grenadier:;
 
 	//--- core: most riflenade kills -------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_RIFLENADE) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_riflenade;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1455,8 +1640,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_riflenade:;
 
 	//--- core: Panzernoob Award (these kills do not count for Darwin) ---
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_PANZERNOOB) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_panzernoob;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1476,8 +1671,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_panzernoob:;
 
 	//--- Darwin Award ---------------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_DARWIN) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_darwin;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1497,8 +1702,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_darwin:;
 
 	//--- Isaac Newton Award ---------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_NEWTON) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_newton;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1518,8 +1733,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_newton:;
 
 	//--- jaquboss - no friends Award------------------------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_NOFRIENDS) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_nofriends;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1539,8 +1764,18 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_nofriends:;
 
 	//--- jaquboss - arty spammer award, todo autokick? ---------------------------
+
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): g_endAwards can switch this
+	 * award off. The slot still has to be emitted, or every later award
+	 * shifts into the wrong name on the client. */
+	if( !(g_endAwards.integer & ENDAWARD_ARTYSPAM) ) {
+		Q_strcat(buffer, 1024, "-1 0 -1 ");
+		best = NULL;
+		goto award_done_artyspam;
+	}
 	for (i = 0; i < level.numConnectedClients; i++) {
 		clientNum = level.sortedClients[i];
 		cl = &level.clients[clientNum];
@@ -1560,9 +1795,13 @@ void jP_BuildEndgameStats(void)
 		Q_strcat(buffer, 1024, "-1 0 -1 ");
 	}
 	best = NULL;
+award_done_artyspam:;
 
 	//---------- Soul Collector - Most Dogtags Collected ----------
-	if ( jp_insanity.integer & JP_INSANITY_DOGTAGS ) {
+	/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): needs dog tags enabled on the
+	 * server AND the award itself switched on in g_endAwards. */
+	if ( (jp_insanity.integer & JP_INSANITY_DOGTAGS) &&
+		 (g_endAwards.integer & ENDAWARD_SOULCOLLECTOR) ) {
 		for (i = 0; i < level.numConnectedClients; i++) {
 			clientNum = level.sortedClients[i];
 			cl = &level.clients[clientNum];

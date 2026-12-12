@@ -334,6 +334,7 @@ vmCvar_t	g_doubleJumpHeight;
 
 vmCvar_t	jp_falloff;
 vmCvar_t	jp_insanity;			// bitmask for Insanity Mode
+vmCvar_t	g_endAwards;			// bitmask of end-of-round awards to hand out (ENDAWARD_*)
 vmCvar_t	nq_War;					// bitmask for NQ War Mode
 
 vmCvar_t	jp_keepAwards;			// bitmask for keeping award powerups between classes
@@ -750,6 +751,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_weaponItems,						"g_weaponItems",						"1",									0 },
 	{ &jp_keepAwards,						"g_skills",								"0",									CVAR_SERVERINFO },
 	{ &jp_insanity,							"jp_insanity",							"0",									CVAR_SERVERINFO },
+	{ &g_endAwards,						"g_endAwards",							"67108863",									0 },	// NewMod: which end awards to hand out (ENDAWARD_*)
 	{ &nq_War,								"nq_War",								"0",									0 },
 	{ &g_weaponBounce,						"g_weaponBounce",						"0.25",									0 },
 	{ &g_throwDistance,						"g_throwDistance",						"75",									0 },

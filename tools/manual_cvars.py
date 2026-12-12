@@ -151,6 +151,7 @@ DESCRIPTIONS = {
     "g_lms_followTeamOnly": "Last man standing: dead players may only follow their team.",
     "nq_War": "NQ war mode bit field (panzer/sniper/rifle war set by !panzerwar etc.); see Bit-flag settings.",
     "jp_insanity": "NQ 'insanity' options bit field (unlimited charge, ammo, etc.); see Bit-flag settings.",
+    "g_endAwards": "Bit field choosing which end-of-map awards are handed out (default: all 26); see Bit-flag settings.",
     "nq_noq": "1 = NOQ Lua database mode; must be 0 for the shrubbot import.",
     "nq_security": "NQ client security options.",
     "dedicated": "Dedicated server mode (set by the engine).",

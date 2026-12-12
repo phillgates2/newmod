@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define	GAME_VERSION	"Overzealous 0.6" /* Overzealous, Arena.ai, 2026-12-12 (see CHANGES): 0.6 release. */
+#define	GAME_VERSION	"Overzealous 0.7" /* Overzealous, Arena.ai, 2026-12-12 (see CHANGES): 0.7 release. */
 
 #if defined(_DEBUG)
 	#define	GAME_VERSION_DATED	GAME_VERSION
@@ -33,7 +33,7 @@ extern "C" {
 
 #define USE_MDXFILE
 
-#define OVERZEALOUS_VERSION "0.6" /* Overzealous, Arena.ai, 2026-12-12; see CHANGES */
+#define OVERZEALOUS_VERSION "0.7" /* Overzealous, Arena.ai, 2026-12-12; see CHANGES */
 #define NQ_VERSION "1.3.0b" // compatibility reasons with Omni-Bots...
 #define NOQUARTER
 
@@ -2660,6 +2660,41 @@ void PM_TraceAll( trace_t *trace, vec3_t start, vec3_t end );
 #define JP_INSANITY_RIFLENADECAM	0x2000	// 8192		- riflenade cam
 #define JP_INSANITY_SYRINGEGIBS		0x4000	// 16384	- syringe gibs instantly
 #define JP_INSANITY_NUM_MODES		15
+
+/* Which end-of-round awards the server hands out, one bit each (g_endAwards).
+ * The cvar defaults to ENDAWARD_ALL, so an unmodified server behaves exactly as
+ * it did before this existed. The order here is the order awards appear in the
+ * end-of-map screen, and each bit's position matches the award's slot in
+ * jP_BuildEndgameStats(); a switched-off award still emits its slot, so the
+ * remaining names do not shift. Awards marked "stunt" only ever go to the worst
+ * performer, so a server that wants a friendlier end screen drops those. */
+#define ENDAWARD_RANKINGOFFICER		0x0001	// 1		- Highest Ranking Officer
+#define ENDAWARD_EXPERIENCE			0x0002	// 2		- Highest Experience Points
+#define ENDAWARD_FRAGGER				0x0004	// 4		- Highest Fragger
+#define ENDAWARD_HEADSHOTS			0x0008	// 8		- Most Headshots
+#define ENDAWARD_ACCURACY			0x0010	// 16		- Highest Overall Accuracy
+#define ENDAWARD_SPREE				0x0020	// 32		- Best Killing Spree
+#define ENDAWARD_BOUNTY				0x0040	// 64		- Bounty Hunter
+#define ENDAWARD_MAPXP				0x0080	// 128		- Map XP Collector
+#define ENDAWARD_WARHERO				0x0100	// 256		- War Hero (best objective play)
+#define ENDAWARD_ENGINEER				0x0200	// 512		- Best Engineer
+#define ENDAWARD_MEDIC				0x0400	// 1024		- Best Medic
+#define ENDAWARD_LIFESAVER			0x0800	// 2048		- Life Saver
+#define ENDAWARD_KNIFE				0x1000	// 4096		- Jack the Ripper (most knife kills)
+#define ENDAWARD_POISON				0x2000	// 8192		- Dr. Overdose (most poison kills)
+#define ENDAWARD_EXECUTIONER			0x4000	// 16384	- The Executioner (kills from behind)
+#define ENDAWARD_KICK				0x8000	// 32768	- Kick Ass (most kick kills)
+#define ENDAWARD_GOOMBA				0x10000	// 65536	- Super Mario (goomba stomps)
+#define ENDAWARD_PURPLEHEART			0x20000	// 131072	- Purple Heart (most deaths)
+#define ENDAWARD_GRENADIER			0x40000	// 262144	- Best Grenadier
+#define ENDAWARD_RIFLENADE			0x80000	// 524288	- Riflenade Master
+#define ENDAWARD_PANZERNOOB			0x100000	// 1048576	- Panzernoob (stunt)
+#define ENDAWARD_DARWIN				0x200000	// 2097152	- Darwin (stunt)
+#define ENDAWARD_NEWTON				0x400000	// 4194304	- Isaac Newton (stunt)
+#define ENDAWARD_NOFRIENDS			0x800000	// 8388608	- I Ain't Got No Friends (stunt)
+#define ENDAWARD_ARTYSPAM				0x1000000	// 16777216	- Artillery Spammer (stunt)
+#define ENDAWARD_SOULCOLLECTOR		0x2000000	// 33554432	- Soul Collector (dog tags)
+#define ENDAWARD_ALL					0x3FFFFFF	// 67108863	- every award above
 
 
 #define DYNA_KICKDISTANCE 80			// kick distance for dynamites (jp_insanity & JP_INSANITY_DYNAKICK)

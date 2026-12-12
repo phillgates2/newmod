@@ -49,7 +49,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"mute",		G_shrubbot_mute,		'm', 0,				"mutes a player", "[^3name|slot#^9]"},
 	{"unmute",		G_shrubbot_unmute,		'm', 0,				"unmutes a muted player", "[^3name|slot#^9]"},
 	{"showbans",	G_shrubbot_showbans,	'B', 0,				"display a (partial) list of active bans", "(^hstart at ban#^9) ((^hbanner^9) (^3banner's name^9)) ((^3find^9) (^hbanned player^9)) ((^3reason^9) (^hreason for ban^9))"},
-	{"help",		G_shrubbot_help,		'h', 0,				"display commands available to you or help on a specific command", "^9(^hcommand^9)"},
+	{"help",		G_shrubbot_help,		'h', 0,				"display commands available to you or help on a specific command", "^9(^hcommand^9|^hpage^9|^hnext^9|^hprev^9)"},
 	{"admintest",	G_shrubbot_admintest,	'a', 0,				"display your current admin level", ""},
 	{"cancelvote",	G_shrubbot_cancelvote,	'c', 0,				"cancels the vote currently taking place", ""},
 	{"passvote",	G_shrubbot_passvote,	'V', 0,				"passes the vote currently taking place", ""},
@@ -3512,65 +3512,205 @@ usage:
 	return qfalse;
 }
 
+/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !help used to build one string
+ * containing every command the caller could use. On a full admin account that
+ * is 77 commands, which overran the engine's 1022-byte server-command limit:
+ * instead of a command list the player got
+ *     trap_SendServerCommand( 0, ... ) length exceeds 1022.
+ * The list is now paginated. Each page stays far under the limit, and the
+ * player's position is remembered so "!help next" continues where they left
+ * off. Page names are aliases for page numbers, so both "!help 2" and
+ * "!help admin" work.
+ *
+ * Page 1 is a table of contents. Later pages are command groups.
+ */
+#define NM_HELP_PAGES          5      /* contents + 4 command groups */
+
+typedef struct {
+    int page;                 /* 0 = table of contents */
+} nm_help_page_t;
+static nm_help_page_t nm_help_pages[MAX_CLIENTS + 1]; /* console has its own slot */
+
+typedef struct {
+    const char *name;         /* alias accepted by "!help <name>" */
+    const char *title;        /* shown in the page heading */
+    int         page;         /* 0-based page index */
+} nm_help_topic_t;
+
+static const nm_help_topic_t nm_help_topics[] = {
+    { "contents", "contents",             0 },
+    { "admin",    "administration, fun and war modes", 1 },
+    { "fun",      "punishments and gadgets", 2 },
+    { "info",     "information",          3 },
+    { "votes",    "voting, teams and access", 4 },
+    { NULL, NULL, 0 }
+};
+
+/* Which page a command belongs to. Anything not named here lands on the
+ * "administration" page, which is the safe default: a new command is far more
+ * likely to be an admin action than a vote or a piece of fun. */
+static int NM_HelpPageFor( const char *keyword ) {
+    static const char *fun[] = {
+        "gib", "slap", "burn", "warn", "dewarn", "lock", "unlock", "nadE",
+        "pip", "pop", "fling", "throw", "launch", "disorient", "orient",
+        "rocket", "disguise", "poison", "pants", "finger", "glow", "freeze",
+        "unfreeze", "putteam", "lol", "spec", "spec999", NULL
+    };
+    static const char *info[] = {
+        "help", "admintest", "time", "uptime", "listplayers", "listteams",
+        "showbans", "giba", "dw", "weapons", "fresetxp", "fresetmyxp", "report", "news", NULL
+    };
+    static const char *votes[] = {
+        "cancelvote", "passvote", "shuffle", "swap", "nextmap", "restart",
+        "reset", "pause", "unpause", "rename", "put", "revive", "give",
+        "setlevel", "kick", "ban", "banguid", "banip", "unban", "mute",
+        "unmute", "readconfig", NULL
+    };
+    int i;
+    for (i = 0; fun[i]; i++)    if (!Q_stricmp(keyword, fun[i]))    return 2;
+    for (i = 0; info[i]; i++)   if (!Q_stricmp(keyword, info[i]))   return 3;
+    for (i = 0; votes[i]; i++)  if (!Q_stricmp(keyword, votes[i]))  return 4;
+
+    /* Commands that come in variants share a stem: "fling"/"flinga",
+     * "panzerwar"/"sniperwar"/"riflewar", "throw"/"throwa". Match the stem so
+     * a new variant lands with its base command instead of defaulting to the
+     * administration page. */
+    for (i = 0; fun[i]; i++)
+        if (!Q_stricmpn(keyword, fun[i], strlen(fun[i]))) return 2;
+    for (i = 0; fun[i]; i++)
+        if (strlen(keyword) > strlen(fun[i]) &&
+            !Q_stricmp(keyword + strlen(keyword) - strlen(fun[i]), fun[i]))
+            return 2;
+    return 1;
+}
+
+/* Resolve a page token ("next", "prev", "2", "admin", ...) to a page index,
+ * or -1 if the token is not a page reference at all, so the caller falls
+ * through to the per-command help lookup. A page number past the end clamps
+ * to the last page rather than failing. */
+static int NM_HelpPageFromToken( gentity_t *ent, const char *token ) {
+	int viewer = MAX_CLIENTS, i, n;
+	char *tail;
+	long  number;
+
+	if (ent) {
+		viewer = (int)(ent - g_entities);
+		if (viewer < 0 || viewer >= level.maxclients || viewer >= MAX_CLIENTS || !ent->client)
+			viewer = MAX_CLIENTS;
+	}
+
+	if (!Q_stricmp(token, "next")) {
+		n = nm_help_pages[viewer].page + 1;
+		return n >= NM_HELP_PAGES ? NM_HELP_PAGES - 1 : n;
+	}
+	if (!Q_stricmp(token, "prev") || !Q_stricmp(token, "previous")) {
+		n = nm_help_pages[viewer].page - 1;
+		return n < 0 ? 0 : n;
+	}
+
+	/* 1-based on the command line: "!help 2" is the second page */
+	errno = 0;
+	number = strtol(token, &tail, 10);
+	if (tail != token && !*tail && errno != ERANGE && number >= 1 && number <= NM_HELP_PAGES)
+		return (int)number - 1;
+
+	for (i = 0; nm_help_topics[i].name; i++)
+		if (!Q_stricmp(token, nm_help_topics[i].name))
+			return nm_help_topics[i].page;
+
+	return -1;
+}
+
+/* Send one page of the command list. A command is printed only if the caller
+ * may use it, so a page can be short or empty for a low-level admin. */
+static void NM_HelpShowPage( gentity_t *ent, int page ) {
+	int i, shown = 0, total = 0, viewer = MAX_CLIENTS;
+
+
+	if (ent) {
+		viewer = (int)(ent - g_entities);
+		if (viewer < 0 || viewer >= level.maxclients || viewer >= MAX_CLIENTS || !ent->client)
+			viewer = MAX_CLIENTS;
+	}
+	if (page < 0) page = 0;
+	if (page >= NM_HELP_PAGES) page = NM_HELP_PAGES - 1;
+	nm_help_pages[viewer].page = page;
+
+	/* Count everything the caller can use, for the "n commands" line. */
+	for (i = 0; g_shrubbot_cmds[i].keyword[0]; i++)
+		if (G_shrubbot_permission(ent, g_shrubbot_cmds[i].flag)) total++;
+	for (i = 0; g_shrubbot_commands[i]; i++)
+		if (_shrubbot_command_permission(ent, g_shrubbot_commands[i]->command)) total++;
+
+	SBP_begin();
+
+	if (page == 0) {
+		SBP(va("^dhelp: ^9%i commands available to you. ^dPages:^7\n", total));
+		for (i = 0; nm_help_topics[i].name; i++) {
+			if (nm_help_topics[i].page == 0) continue;
+			SBP(va("  ^2!help %i^9 (^2%s^9)  %s^7\n",
+				nm_help_topics[i].page + 1,
+				nm_help_topics[i].name,
+				nm_help_topics[i].title));
+		}
+		SBP("^9Type ^2!help <command> ^9for one command, or ^2!help next ^9to step through.^7\n");
+		SBP_end();
+		return;
+	}
+
+	SBP(va("^dhelp: ^9page ^2%i^9/^2%i^9 - %s^7\n",
+		page, NM_HELP_PAGES - 1, nm_help_topics[page].title));
+
+	for (i = 0; g_shrubbot_cmds[i].keyword[0]; i++) {
+		if (!G_shrubbot_permission(ent, g_shrubbot_cmds[i].flag)) continue;
+		if (NM_HelpPageFor(g_shrubbot_cmds[i].keyword) != page) continue;
+		SBP(va("^f%-12s%s", g_shrubbot_cmds[i].keyword, (++shown % 6) ? "" : "\n"));
+	}
+	for (i = 0; g_shrubbot_commands[i]; i++) {
+		if (!_shrubbot_command_permission(ent, g_shrubbot_commands[i]->command)) continue;
+		if (NM_HelpPageFor(g_shrubbot_commands[i]->command) != page) continue;
+		SBP(va("^f%-12s%s", g_shrubbot_commands[i]->command, (++shown % 6) ? "" : "\n"));
+	}
+	if (shown == 0)
+		SBP("^9(no commands you can use on this page)^7\n");
+	if (shown % 6)
+		SBP("\n");
+
+	if (page < NM_HELP_PAGES - 1)
+		SBP("^9Type ^2!help next ^9for the next page, ^2!help prev ^9to go back.^7\n");
+	else
+		SBP("^9That is the last page. ^2!help ^9starts again at the contents.^7\n");
+	SBP_end();
+}
+
+
+
 qboolean G_shrubbot_help(gentity_t *ent, int skiparg) {
 	int i;
 
 	if(Q_SayArgc() < 2+skiparg) {
-		//!help
-		int j = 0;
-		int count = 0;
-		char *str = "";
-
-		for (i=0; g_shrubbot_cmds[i].keyword[0]; i++) {
-
-			if(G_shrubbot_permission(ent, g_shrubbot_cmds[i].flag)) {
-				str = va( "%s^f%-12s", str, g_shrubbot_cmds[i].keyword);
-				j++;
-				count++;
-			}
-			// show 6 commands per line
-			if( j == 6) {
-				str = va("%s\n",str);
-				j = 0;
-			}
-		}
-		SBP_begin();
-		SBP(str);
-		// tjw: break str into at least two parts to try to avoid
-		//      1022 char limitation
-		str = "";
-		for (i=0; g_shrubbot_commands[i]; i++) {
-			if(!_shrubbot_command_permission(ent,
-				g_shrubbot_commands[i]->command)) {
-
-				continue;
-			}
-			str = va( "%s^f%-12s", str,
-				va("%s", g_shrubbot_commands[i]->command));
-			j++;
-			count++;
-			// show 6 commands per line
-			if( j == 6) {
-				str = va("%s\n",str);
-				j = 0;
-			}
-		}
-		if(count) {
-			str = va("%s\n",str);
-		}
-		CP(va("chat \"^dhelp: ^9%i available commands (open console for the full list)\" -1", count));
-
-		SBP( str );
-		SBP("^9Type ^2!help ^d[command] ^9for help with a specific command.^7\n");
-		SBP_end();
-
+		/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): "!help" with no argument
+		 * now shows page 1 (the table of contents) instead of dumping every
+		 * command. See the paging notes above G_shrubbot_help. */
+		NM_HelpShowPage(ent, 0);
 		return qtrue;
 	}
 	else {
 		//!help param
 		char param[20];
+		int  page;
 
 		Q_SayArgv(1+skiparg, param, sizeof(param));
+
+		/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): a page token is handled
+		 * before the command lookup, so "!help next" pages rather than looking
+		 * for a command called "next". */
+		page = NM_HelpPageFromToken(ent, param);
+		if (page >= 0) {
+			NM_HelpShowPage(ent, page);
+			return qtrue;
+		}
+
 		SBP_begin();
 		for( i=0; g_shrubbot_cmds[i].keyword[0]; i++ ){
 			if(	!Q_stricmp(param, g_shrubbot_cmds[i].keyword ) ) {

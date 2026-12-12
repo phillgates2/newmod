@@ -5,6 +5,34 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7
+
+0.7 is a server-side release: nothing in it changes what a player sees unless
+an admin asks for it. It fixes `!help` and adds control over the end-of-map
+awards.
+
+`!help` used to assemble every command an admin could use into a single
+message. A full admin can use 77 of them, which overran the engine's
+1022-byte limit for server commands, so instead of a command list the player
+was shown `trap_SendServerCommand( 0, ... ) length exceeds 1022.` It is now
+five short pages: a contents page, then administration, punishments and
+gadgets, information, and voting/teams. `!help` alone opens the contents,
+`!help 2` or `!help admin` jumps to a page, and `!help next` / `!help prev`
+step through. Each admin's position is remembered separately. The largest
+page is 536 bytes, so the limit is out of reach.
+
+`g_endAwards` is a new bit field choosing which of the 26 end-of-map awards
+are handed out. It defaults to all of them, so an unmodified server is
+unchanged; see *Everyday operation* for how to drop the stunt awards.
+
+`GAME_VERSION` moves to `Overzealous 0.7`. Because the mod's name is part of
+the client/server handshake, 0.6 clients cannot join a 0.7 server and the
+reverse is also true: everyone has to update together. The reason for taking
+that cost is that the two builds now differ in what an admin can do, and
+telling them apart is worth more than avoiding one round of downloads.
+
+Gameplay is unchanged from 0.6.
+
 ## What's new in 0.6
 
 0.6 fixes what the client reports about itself. The loading screen used to
@@ -317,6 +345,21 @@ restrict anything.
   engineer's kit. The laser is visible to everyone and only enemies set it
   off. Players switch landmine type (standard, Bouncing Betty, poison gas)
   with alt-fire while holding landmines, or with `/minetype`.
+* **Choosing which end-of-map awards appear.** `g_endAwards` is another bit
+  field, one bit per award; the default `67108863` keeps all 26, so an
+  unmodified server behaves as before. `nqadmin g_endAwards` lists them, and
+  *Bit-flag settings* has the numbers. The usual reason to change it is the
+  five stunt awards, which only ever go to the worst performer: Panzernoob,
+  Darwin, Isaac Newton, No Friends and Artillery Spammer add up to 32505856,
+  so `set g_endAwards 34603007` keeps everything else and stops rewarding the
+  worst players. Award positions are fixed, so a switched-off award shows as
+  nobody rather than disappearing, and the rest keep their names.
+* **Browsing `!help`.** `!help` now shows a contents page rather than the
+  whole command list at once; the old single message was long enough that the
+  engine rejected it. `!help <page>` or `!help <topic>` jumps straight to a
+  page (`admin`, `fun`, `info`, `votes`), and `!help next` / `!help prev`
+  step through. `!help <command>` still prints one command's syntax and
+  required flag.
 * **Switching weapons off.** `g_weaponsOff` (guns) and `g_weaponsOff2`
   (grenades, explosives, tools) have one bit per weapon, covering every ET,
   No Quarter and Jaymod weapon. Add the numbers of the weapons you want gone,
