@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define	GAME_VERSION	"Overzealous 0.7.4" /* Overzealous, Arena.ai, 2026-12-12 (see CHANGES): 0.7.4 release. */
+#define	GAME_VERSION	"Overzealous 0.7.5" /* Overzealous, Arena.ai, 2026-12-11 (see CHANGES): 0.7.5 release. */
 
 #if defined(_DEBUG)
 	#define	GAME_VERSION_DATED	GAME_VERSION
@@ -33,7 +33,7 @@ extern "C" {
 
 #define USE_MDXFILE
 
-#define OVERZEALOUS_VERSION "0.7.4" /* Overzealous, Arena.ai, 2026-12-12; see CHANGES */
+#define OVERZEALOUS_VERSION "0.7.5" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES */
 #define NQ_VERSION "1.3.0b" // compatibility reasons with Omni-Bots...
 #define NOQUARTER
 

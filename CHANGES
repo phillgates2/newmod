@@ -9,6 +9,28 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.5 - empty textures no longer break models) — Arena.ai Agent Mode
+-----------------------------------------------------------------------------------
+* Fixed the wall of "LoadTGA: header too short" / "shader not found" errors.
+  The mod shipped two zero-byte textures. Because our PK3 loads before the
+  retail paks, an empty file does not merely fail on its own: it wins the
+  lookup and hides the real texture behind it.
+  - `models/weapons2/johnson/johnson.tga` was committed empty and shadowed the
+    retail Johnson texture, breaking every surface of the Johnson LMG that
+    maps to it. The file never existed in any non-empty revision, so it is
+    deleted rather than invented; the retail pak now supplies the original.
+  - `models/weapons2/mp34/mp34.tga` was also empty. It is restored byte for
+    byte from the No Quarter 1.0.2 media tree already in this repository
+    (1,048,620 bytes, 512x512 RGBA), so the MP34 draws its real texture again.
+* `tools/package_pk3.py` now refuses to package any empty or unreadable image
+  and names the offender, so this class of bug fails the build instead of
+  reaching players. Three tests cover it.
+* Remaining `shader not found` lines for hands, arms and player skins are
+  retail Enemy Territory media (`models/weapons2/arms/*`,
+  `models/weapons2/mp40/hand16.tga`, `models/players/*`). They are not in this
+  repository, in any of its history, or in No Quarter, and they cannot be
+  recreated: they are copied in with the retail pak0/pak1/pak2 install.
+
 2026-12-12 (0.7.4 - ShitStorm removal, m97 fix, quieter logs) — Arena.ai Agent Mode
 -----------------------------------------------------------------------------------
 * The exit screen's ShitStorm branding is gone: the two `logo_ss` wordmark
