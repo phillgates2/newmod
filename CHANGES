@@ -9,8 +9,13 @@
 NewMod change log
 =================
 
-2026-12-12 (help paging, end awards) — Arena.ai Agent Mode
---------------------------------------------------------
+2026-12-12 (0.7 - help paging, end awards) — Arena.ai Agent Mode
+----------------------------------------------------------------
+* Version 0.7. `mod_version` and `GAME_VERSION` are now `0.7`; a 0.7 client
+  and server only talk to each other, as with every earlier release. Both
+  features below are server-side, so 0.7 does not require a client update to
+  work - but the handshake means 0.6 clients cannot join a 0.7 server, so
+  players do have to update to keep playing.
 * `!help` is paginated. A full admin used to get every command in one server
   message, which overran the engine's 1022-byte limit and printed
   `trap_SendServerCommand( 0, ... ) length exceeds 1022.` instead of a list.

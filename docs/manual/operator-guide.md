@@ -5,6 +5,34 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7
+
+0.7 is a server-side release: nothing in it changes what a player sees unless
+an admin asks for it. It fixes `!help` and adds control over the end-of-map
+awards.
+
+`!help` used to assemble every command an admin could use into a single
+message. A full admin can use 77 of them, which overran the engine's
+1022-byte limit for server commands, so instead of a command list the player
+was shown `trap_SendServerCommand( 0, ... ) length exceeds 1022.` It is now
+five short pages: a contents page, then administration, punishments and
+gadgets, information, and voting/teams. `!help` alone opens the contents,
+`!help 2` or `!help admin` jumps to a page, and `!help next` / `!help prev`
+step through. Each admin's position is remembered separately. The largest
+page is 536 bytes, so the limit is out of reach.
+
+`g_endAwards` is a new bit field choosing which of the 26 end-of-map awards
+are handed out. It defaults to all of them, so an unmodified server is
+unchanged; see *Everyday operation* for how to drop the stunt awards.
+
+`GAME_VERSION` moves to `Overzealous 0.7`. Because the mod's name is part of
+the client/server handshake, 0.6 clients cannot join a 0.7 server and the
+reverse is also true: everyone has to update together. The reason for taking
+that cost is that the two builds now differ in what an admin can do, and
+telling them apart is worth more than avoiding one round of downloads.
+
+Gameplay is unchanged from 0.6.
+
 ## What's new in 0.6
 
 0.6 fixes what the client reports about itself. The loading screen used to
