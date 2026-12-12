@@ -5,6 +5,17 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.6
+
+0.6 fixes what the client reports about itself. The loading screen used to
+print the No Quarter compatibility version (`1.3.0b`) as the mod's own, so it
+advertised a release that never existed. It now shows the version of the
+server being joined, falling back to this build's version when a server does
+not publish one. The same string is used by `nqadmin mod_version` and by the
+loading screen, so the two cannot drift apart again.
+
+Gameplay is unchanged from 0.5.
+
 ## What's new in 0.5
 
 0.5 is a presentation release: the menu, credits screens and background art

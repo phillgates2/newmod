@@ -144,7 +144,7 @@ helpText_t helpTexts[] =
 										"Value 3 : Intermission",
 										"","","","","","","","","","","","","",""}},
 
-{"mod_version",							"1.3.0",
+{"mod_version",							OVERZEALOUS_VERSION,
 										HELP_CAT_NONE,
 										{"Type: Read-Only String",
 										"Version of the modification the server is running.",

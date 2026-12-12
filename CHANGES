@@ -9,12 +9,22 @@
 NewMod change log
 =================
 
+2026-12-12 (0.6) — Arena.ai Agent Mode
+------------------------------------
+* Version 0.6. `mod_version` and `GAME_VERSION` are now `0.6`; a 0.6 client
+  and server only talk to each other, as with every earlier release.
+* The loading screen reported the No Quarter compatibility version (1.3.0b)
+  as this mod's version. It now prints the version of the server being joined
+  and falls back to this build's version when a server does not publish one.
+* `nqadmin mod_version` claimed a default of `1.3.0`. It now reads the same
+  macro as the loading screen, so the help text cannot drift from the build.
+
 2026-12-12 (loading screen version) — Arena.ai Agent Mode
 --------------------------------------------------------
 * The loading screen was advertising the No Quarter compatibility version
   (1.3.0b) as if it were ours. It now prints `mod_version` from the server it
   is joining, so it reports the version you are actually about to play on.
-  Falls back to the compiled-in 0.5 when a server does not publish one.
+  Falls back to the compiled-in version when a server does not publish one.
 
 2026-12-12 (0.5) — Arena.ai Agent Mode
 ------------------------------------
