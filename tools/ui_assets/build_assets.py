@@ -59,61 +59,94 @@ def save(img, name):
     return out
 
 
-def crop_background(src):
-    """Compose a background the menus can draw their own wordmark over.
+def _fit(src, out_w, out_h):
+    """Scale the master to the full width and extend its edges to fill.
 
-    The master already contains the wordmark, so using it whole would put two
-    copies on screen. Two bands are kept - the game panels at the top and the
-    icon strip plus Discord invite at the bottom - and the middle is filled
-    with the art's own dark green, which is where the menu draws its wordmark.
+    What went wrong before: the old version kept a thin band of game panels,
+    deleted everything between 0.265 and 0.745 of the height, and repeated the
+    bottom strip. That is where the flat green slab and the floating Discord
+    bar came from - the background was a collage of two fragments, not the
+    designer's picture.
 
-    The upper cut has to land *above* the gamepad crest: its bright outline
-    starts around 0.27 of the master's height, and an earlier cut at 0.300
-    left a slice of it hanging over the green gap. The lower cut skips the
-    bottom of the green ring for the same reason. Both seams are faded out
-    rather than butted, so the bands dissolve into the gradient.
+    Cropping to the menu's aspect is the obvious fix, but the master is 3:2
+    and the menu 4:3, so a centre crop throws away about 12% of the width and
+    slices the ET: Legacy and World of Tanks logos in half. Instead the art is
+    scaled to the full width and the leftover rows are filled by extending the
+    master's own edge rows. The top of the master is the dark crown of the
+    game panels and the bottom is the deep green behind the Discord strip, so
+    the extension reads as part of the picture and nothing is cut off.
     """
     w, h = src.size
-    TOP_FRAC, BOTTOM_FRAC = 0.265, 0.745
-    FADE = 26  # rows of fade at the inner edge of each band
+    scaled = src.resize((out_w, max(1, round(out_w * h / w))), Image.LANCZOS)
+    if scaled.size[1] >= out_h:
+        # taller than needed: trim equally from the top and bottom
+        extra = scaled.size[1] - out_h
+        top = extra // 2
+        return scaled.crop((0, top, out_w, top + out_h))
 
-    top = src.crop((0, 0, w, int(h * TOP_FRAC)))
-    bottom = src.crop((0, int(h * BOTTOM_FRAC), w, h))
+    canvas = Image.new("RGB", (out_w, out_h))
+    canvas.paste(scaled, (0, 0))
+    pad = out_h - scaled.size[1]
+    top_pad = pad // 2
+    # The scaled art moves down by top_pad; fill above with row 0 and below
+    # with the last row, each eased slightly darker so the seam is invisible.
+    canvas = Image.new("RGB", (out_w, out_h))
+    canvas.paste(scaled, (0, top_pad))
+    px = scaled.load()
+    out = canvas.load()
+    for y in range(top_pad):
+        k = 0.82 + 0.18 * (y / max(1, top_pad))   # darken toward the outer edge
+        for x in range(out_w):
+            r, g, b = px[x, 0]
+            out[x, y] = (int(r * k), int(g * k), int(b * k))
+    bottom_start = top_pad + scaled.size[1]
+    for y in range(bottom_start, out_h):
+        k = 0.94 - 0.12 * ((y - bottom_start) / max(1, out_h - bottom_start))
+        for x in range(out_w):
+            r, g, b = px[x, scaled.size[1] - 1]
+            out[x, y] = (int(r * k), int(g * k), int(b * k))
+    return canvas
 
-    out_w, out_h = 1024, 683
-    top = top.resize((out_w, round(out_w * top.size[1] / top.size[0])), Image.LANCZOS)
-    bottom = bottom.resize((out_w, round(out_w * bottom.size[1] / bottom.size[0])), Image.LANCZOS)
 
-    canvas = Image.new("RGB", (out_w, out_h), GREEN_DEEP)
+# Width of the navigation scrim, as a fraction of the menu. main.menu puts its
+# nine buttons in a 150px column starting at x=16 with a full-size window panel
+# behind them, and at 4:3 that lands straight on the left third of the lockup.
+# Shading the art here instead of drawing a panel in the menu keeps the
+# designer's picture visible: a translucent rectangle in the UI would sit on
+# top of the letters at full strength, with a hard edge over the game panels.
+SCRIM_W = 0.285
+SCRIM_FEATHER = 0.105
+SCRIM_DARK = 0.93
 
-    # vertical gradient in the gap so it does not read as a flat slab
-    gap_top, gap_bot = top.size[1], out_h - bottom.size[1]
-    d = ImageDraw.Draw(canvas)
-    for y in range(gap_top, gap_bot):
-        t = (y - gap_top) / max(1, gap_bot - gap_top)
-        # darkest in the middle, easing back toward the art's own green
-        k = abs(t - 0.5) * 2
-        col = (int(4 + 10 * (1 - k)), int(26 + 34 * (1 - k)), int(9 + 14 * (1 - k)))
-        d.line([(0, y), (out_w - 1, y)], fill=col)
 
-    def fade(img, at_top):
-        """Ramp a band's inner edge to transparent in an alpha copy."""
-        n = min(FADE, img.size[1])
-        alpha = Image.new("L", img.size, 255)
-        ap = alpha.load()
-        for i in range(n):
-            y = i if at_top else img.size[1] - 1 - i
-            a = int(255 * i / n)
-            for x in range(img.size[0]):
-                ap[x, y] = a
-        out = img.convert("RGBA")
-        out.putalpha(alpha)
-        return out
+def _scrim(img):
+    """Shade the left edge of the art for the navigation column.
 
-    canvas = canvas.convert("RGBA")
-    canvas.alpha_composite(fade(top, at_top=False), (0, 0))
-    canvas.alpha_composite(fade(bottom, at_top=True), (0, out_h - bottom.size[1]))
-    return canvas.convert("RGB")
+    main.menu's buttons occupy roughly the left quarter of a 4:3 menu. The art
+    is not rearranged for it - the gradient runs from near-black under the
+    column to clear past the middle of the second game panel, so the lockup's
+    left edge still reads and the feather cannot fall on a hard border.
+    """
+    w, h = img.size
+    hard = int(w * SCRIM_W)
+    fade = int(w * SCRIM_FEATHER)
+    mask = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(mask)
+    for x in range(hard + fade):
+        if x < hard:
+            a = 255 * SCRIM_DARK
+        else:
+            t = (x - hard) / max(1, fade)
+            a = 255 * SCRIM_DARK * (1 - t) ** 2
+        d.line([(x, 0), (x, h)], fill=int(a))
+    # a deep green rather than pure black, so the shade belongs to the picture
+    shade = Image.new("RGB", (w, h), (3, 18, 8))
+    return Image.composite(shade, img, mask)
+
+
+def crop_background(src):
+    """4:3 menu background: the master's composition, shaded for the menu."""
+    return _scrim(_fit(src, 1024, 768))
 
 
 def _key_letters(img, keep):
@@ -333,14 +366,40 @@ def build():
     ]
 
 
+def _signature(img):
+    """Cheap content fingerprint: size plus a subsampled hash of the pixels."""
+    import hashlib
+    small = img.convert("RGB").resize((32, 32))
+    return "%dx%d:%s" % (img.size[0], img.size[1],
+                         hashlib.sha256(small.tobytes()).hexdigest()[:16])
+
+
 def main(argv):
     if Image is None:
         print("build_assets: Pillow is required", file=sys.stderr)
         return 1
+
+    check = "--check" in argv
     built = build()
+    stale = []
     for name, img in built:
-        path = save(img, name)
+        path = OUT / name
+        if check:
+            if not path.exists():
+                stale.append("%s (missing)" % name)
+                continue
+            if _signature(Image.open(path)) != _signature(img):
+                stale.append(name)
+            continue
+        save(img, name)
         print("wrote %s  %dx%d" % (path.relative_to(ROOT), img.size[0], img.size[1]))
+
+    if check:
+        if stale:
+            print("ui assets are stale, re-run build_assets.py: %s" % ", ".join(stale),
+                  file=sys.stderr)
+            return 1
+        print("ui assets are up to date (%d textures)" % len(built))
     return 0
 
 

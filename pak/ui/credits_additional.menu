@@ -143,6 +143,38 @@ menuDef {
 // Credits Sections //
 
 #define CREDITS_Y	108
+
+// Overzealous contributors.
+//
+// This screen lists the people behind the upstream base; the builders of this
+// mod now lead it, because attributing inherited code is not the same as
+// crediting the work that produced the current build. The column grid matches
+// the rest of the screen (names right-aligned to the midpoint, roles from
+// there), so the two blocks read as one list.
+	itemDef {
+		name		"headerOverzealous"
+		group		GROUP_NAME
+		rect		$evalfloat(6) $evalfloat(CREDITS_Y-20) $evalfloat(WINDOW_WIDTH-12) 12
+		text		"OVERZEALOUS GAMERS"
+		textfont	UI_FONT_ARIBLK_16
+		textstyle	ITEM_TEXTSTYLE_SHADOWED
+		textscale	.19
+		textalign	ITEM_ALIGN_CENTER
+		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
+		textaligny	10
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+
+	LABELWHITE( 6, CREDITS_Y-4, .5*(WINDOW_WIDTH-24), 10, "jetPilot", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-24), 8 )
+	LABELWHITE( 6+.5*(WINDOW_WIDTH-24)+12, CREDITS_Y-4, .5*(WINDOW_WIDTH-24), 10, "Project lead, programming, design", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 6, CREDITS_Y+8, .5*(WINDOW_WIDTH-24), 10, "Overmars", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-24), 8 )
+	LABELWHITE( 6+.5*(WINDOW_WIDTH-24)+12, CREDITS_Y+8, .5*(WINDOW_WIDTH-24), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 6, CREDITS_Y+20, .5*(WINDOW_WIDTH-24), 10, "Trigger Happy", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-24), 8 )
+	LABELWHITE( 6+.5*(WINDOW_WIDTH-24)+12, CREDITS_Y+20, .5*(WINDOW_WIDTH-24), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 6, CREDITS_Y+32, .5*(WINDOW_WIDTH-24), 10, "BlackRacoon", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-24), 8 )
+	LABELWHITE( 6+.5*(WINDOW_WIDTH-24)+12, CREDITS_Y+32, .5*(WINDOW_WIDTH-24), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	
 // OSP //
 

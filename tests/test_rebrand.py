@@ -47,6 +47,39 @@ def _tga_size(path):
     return w, h
 
 
+def _tga_pixels(path):
+    """Decode a 24/32-bit uncompressed TGA to (width, height, rows-of-RGB).
+
+    The suite has no third-party dependencies - Pillow lives in .cache/py for
+    the asset generator only - so the few tests that look at actual pixels read
+    the file themselves. Only the two formats build_assets.py writes (type 2,
+    24 or 32 bit, bottom-up) are handled, and anything else raises rather than
+    silently returning the wrong picture.
+    """
+    data = path.read_bytes()
+    id_len, cmap_type, img_type = data[0], data[1], data[2]
+    w = data[12] | (data[13] << 8)
+    h = data[14] | (data[15] << 8)
+    depth = data[16]
+    desc = data[17]
+    if cmap_type != 0 or img_type != 2 or depth not in (24, 32):
+        raise AssertionError("%s: unsupported TGA (type %d, %d bit)"
+                             % (path.name, img_type, depth))
+    if desc & 0x20:
+        raise AssertionError("%s: unexpected top-down TGA" % path.name)
+
+    bpp = depth // 8
+    start = 18 + id_len
+    rows = []
+    for y in range(h):
+        off = start + y * w * bpp
+        line = data[off:off + w * bpp]
+        rows.append([(line[i + 2], line[i + 1], line[i])          # BGR -> RGB
+                     for i in range(0, len(line), bpp)])
+    rows.reverse()                                                # bottom-up
+    return w, h, rows
+
+
 class RebrandTest(unittest.TestCase):
     def test_no_branding_strings_in_menus(self):
         offenders = []
@@ -58,10 +91,13 @@ class RebrandTest(unittest.TestCase):
         self.assertFalse(offenders, "No Quarter branding in shipped menus: %s" % offenders)
 
     def test_main_menu_uses_the_overzealous_wordmark(self):
-        """The wordmark is drawn once, by the background the main menu sits on.
+        """The wordmark appears exactly once, and only where the art draws it.
 
-        It used to be drawn by both background_1 and main.menu, which put two
-        lockups on screen at different sizes.
+        The master background already carries the OVERZEALOUS GAMERS lockup.
+        Two earlier bugs put more copies on screen: main.menu drew its own, and
+        background_1 drew a keyed-out copy over the art's. At 4:3 the keyed copy
+        landed on the art's lettering at a different size, which is what the
+        "OV ERZEALOUS" smear in the 2026-12-12 screenshot was.
         """
         main = read(UI / "main.menu")
         self.assertNotIn("ui/assets/logo_nq", main)
@@ -70,27 +106,77 @@ class RebrandTest(unittest.TestCase):
                          "main.menu draws a second wordmark over the background")
 
         bg = read(UI / "global.menu")
-        self.assertIn("ui/assets/overzealous_title", bg)
+        self.assertNotIn("ui/assets/overzealous_title", bg,
+                         "the background draws a keyed wordmark on top of the "
+                         "art's own lockup; the master already has one")
 
-    def test_wordmark_rect_matches_the_texture_aspect(self):
-        """A mismatched rect squashes the lockup; catch it if either side moves."""
-        import re
+    def test_background_covers_the_whole_menu(self):
+        """The background rect must fill the menu, not a band of it.
 
-        tex_w, tex_h = _tga_size(UI / "assets" / "overzealous_title.tga")
-        bg = read(UI / "global.menu")
-        block = bg[bg.index("overzealous_wordmark"):]
+        The old composite kept a slice of game panels, deleted the middle and
+        repeated the bottom strip, which is where the flat green slab in the
+        2026-12-12 screenshot came from. The art is now fitted whole.
+        """
+        text = read(UI / "global.menu")
+        block = text[text.index('"overzealous_bg"'):]
         block = block[:block.index("}")]
-        rect = re.search(r"rect\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", block).groups()
-        _, _, rw, rh = (int(v) for v in rect)
-        self.assertAlmostEqual(rw / rh, tex_w / tex_h, delta=0.08,
-                               msg="wordmark rect %dx%d vs texture %dx%d"
-                                   % (rw, rh, tex_w, tex_h))
+        self.assertIn("0 0 640 480", block,
+                      "the background must fill the 640x480 menu")
+
+    def test_background_texture_keeps_the_master_aspect(self):
+        """A stretched background distorts the logos; check the fit maths.
+
+        The master is 3:2 and the menu 4:3. The generator scales to full width
+        and extends the master's own edge rows, so the texture is 4:3 and no
+        logo is cropped off the sides.
+        """
+        tex_w, tex_h = _tga_size(UI / "assets" / "overzealous_bg.tga")
+        self.assertAlmostEqual(tex_w / tex_h, 4 / 3, delta=0.02,
+                               msg="menu background %dx%d is not 4:3"
+                                   % (tex_w, tex_h))
+
+    def test_background_is_shaded_behind_the_navigation_column(self):
+        """The left edge of the art is darkened for the menu buttons.
+
+        main.menu cannot provide that contrast itself: a translucent panel in
+        the UI sits over the letters at full strength and its hard edge cuts
+        across the game panels. The gradient is baked into the texture instead,
+        so this checks the shading exists and fades out before the lockup.
+        """
+        w, h, rows = _tga_pixels(UI / "assets" / "overzealous_bg.tga")
+
+        def mean_lum(row, fx0, fx1):
+            seg = row[int(w * fx0):int(w * fx1)]
+            return sum(r * 299 + g * 587 + b * 114 for r, g, b in seg) / (1000 * len(seg))
+
+        # Sample several rows: the shade is a vertical band, so one row could
+        # land in a dark patch of the art and pass by accident.
+        samples = [rows[int(h * f)] for f in (0.18, 0.35, 0.50, 0.65, 0.80)]
+        col = sum(mean_lum(r, 0.02, 0.16) for r in samples) / len(samples)
+        far = sum(mean_lum(r, 0.62, 0.94) for r in samples) / len(samples)
+
+        # The far side of the art must stay bright (the lockup and the game
+        # panels), and the column must be materially darker than it - without
+        # the shade the two differ by well under 2x.
+        self.assertGreater(far, 45, "the art is shaded too far across (lum %.0f)" % far)
+        self.assertLess(col, far * 0.55,
+                        "navigation column is not shaded (%.0f vs %.0f)" % (col, far))
+
+    def test_no_orphan_background_textures(self):
+        """Nothing ships a texture no menu loads.
+
+        overzealous_bg_wide was generated for a widescreen menu path that was
+        never wired up; every menu here is authored in 640x480 and scaled by
+        the engine, so the variant was dead weight in the PK3.
+        """
+        self.assertFalse((UI / "assets" / "overzealous_bg_wide.tga").exists(),
+                         "overzealous_bg_wide is back but no menu references it")
 
     def test_background_draws_the_new_art(self):
         text = read(UI / "global.menu")
         self.assertIn('"ui/assets/overzealous_bg"', text)
-        self.assertIn('"ui/assets/overzealous_title"', text)
         self.assertNotIn('"ui/assets/sunset"', text)
+
 
     def test_button_colours_are_green_not_grey(self):
         """The inherited scheme was grey on black; the brand is green/yellow."""
@@ -105,6 +191,123 @@ class RebrandTest(unittest.TestCase):
         self.assertIn("overzealous_logo", text)
         self.assertTrue(any(a in text for a in ATTRIBUTION),
                         "the credits no longer mention the upstream project")
+
+    def test_credits_credit_the_overzealous_contributors(self):
+        """This build's own people are named, on both credits screens.
+
+        Overmars, Trigger Happy and BlackRacoon contributed to this mod, so
+        crediting only the inherited No Quarter team would attribute the
+        current work to the wrong project.
+        """
+        for name in ("Overmars", "Trigger Happy", "BlackRacoon"):
+            for screen in ("credits_no_quarter.menu", "credits_additional.menu"):
+                text = read(UI / screen)
+                self.assertIn(name, text, "%s is missing from %s" % (name, screen))
+
+    def test_credits_keep_the_upstream_team(self):
+        """Attribution is a licence condition: the upstream names stay."""
+        text = read(UI / "credits_no_quarter.menu")
+        for name in ("Meyerinchains", "Jaqubo", "Jay", "ETPub"):
+            self.assertIn(name, text, "upstream credit %r was dropped" % name)
+
+    def test_credits_logo_is_centred_and_undeformed(self):
+        """The wordmark on the credits pages must be centred at its own aspect.
+
+        It used to be placed with a hand-tuned x offset left over from a logo
+        bar that no longer exists, which pushed it past the right margin, and
+        the shadow copy was a different width (216 vs 246) so the two never
+        lined up. Both are checked here.
+        """
+        import re
+
+        tex_w, tex_h = _tga_size(UI / "assets" / "overzealous_logo.tga")
+
+        for screen in ("credits_no_quarter.menu", "credits_quit.menu"):
+            text = read(UI / screen)
+            # every rect that draws the logo
+            for m in re.finditer(r'background\s+"ui/assets/overzealous_logo"', text):
+                head = text[:m.start()]
+                rect = re.findall(r"rect\s+(.+?)\s*\n", head)[-1]
+                parts = rect.split()
+                self.assertEqual(len(parts), 4, "%s: odd rect %r" % (screen, rect))
+                x, _y, w, h = parts
+
+                # width and height are literal numbers: they must match the art
+                self.assertEqual(int(w), 246, "%s draws the logo %s wide" % (screen, w))
+                self.assertEqual(int(h), 27, "%s draws the logo %s tall" % (screen, h))
+                self.assertAlmostEqual(int(w) / int(h), tex_w / tex_h, delta=0.05,
+                                       msg="%s: logo %sx%s vs texture %dx%d"
+                                           % (screen, w, h, tex_w, tex_h))
+
+                # x is an expression; evaluate it the way the compiler would
+                expr = x.replace("$evalfloat(", "(")
+                expr = re.sub(r"\bWINDOW_WIDTH\b", "608", expr)
+                val = eval(expr, {"__builtins__": {}}, {})
+                self.assertAlmostEqual(val + 246 / 2, 608 / 2, delta=2,
+                                       msg="%s: logo not centred (x=%s)" % (screen, expr))
+
+    def test_credits_columns_stay_inside_the_window(self):
+        """Nothing may be laid out past the right edge or under the buttons.
+
+        The old tester grid gave every label half the window width and then
+        nudged it sideways, so the fourth column ran past the margin. Rects are
+        evaluated here the way the menu compiler would.
+        """
+        import re
+
+        W, H = 608, 448
+        text = read(UI / "credits_no_quarter.menu")
+        defines = dict(re.findall(r"^#define\s+(\w+)\s+(.+)$", text, re.M))
+
+        def ev(expr):
+            expr = expr.strip()
+            for _ in range(8):        # resolve nested defines
+                for k, v in defines.items():
+                    expr = re.sub(r"\b%s\b" % k, "(%s)" % v, expr)
+            expr = expr.replace("$evalfloat(", "(")
+            return eval(expr, {"__builtins__": {}}, {})
+
+        offenders = []
+        # Macro-wrapped labels: LABELWHITE( x, y, w, h, ...)
+        for m in re.finditer(r"LABELWHITE\(\s*([^,]+),\s*([^,]+),\s*([^,]+),\s*([^,]+),", text):
+            if "LABELWHITE( LABELWHITE" in text[m.start():m.start() + 40]:
+                continue                     # the macro definition itself
+            x, y, w, h = (ev(g) for g in m.groups())
+            if x + w > W + 0.5 or y + h > H - 24:
+                offenders.append("label at %s,%s size %sx%s" % (x, y, w, h))
+
+        # Plain itemDefs: rect x y w h
+        for m in re.finditer(r"rect\s+((?:\$evalfloat\([^)]*\)|[\w.\-+*/() ]+?))\s+"
+                             r"((?:\$evalfloat\([^)]*\)|[\w.\-+*/() ]+?))\s+"
+                             r"(\d+)\s+(\d+)\s*\n", text):
+            x, y, w, h = m.groups()
+            try:
+                fx, fy = ev(x), ev(y)
+            except Exception:
+                continue
+            if fx + int(w) > W + 0.5 or fy + int(h) > H + 0.5:
+                offenders.append("item at %s,%s size %sx%s" % (fx, fy, w, h))
+
+        self.assertFalse(offenders, "laid out outside the window: %s" % offenders)
+
+    def test_credits_macros_do_not_nest_evalfloat(self):
+        """$evalfloat($evalfloat(x)) is a compile error; catch it before a build.
+
+        The layout constants are plain arithmetic for this reason, and the
+        labels wrap them exactly once.
+        """
+        for screen in ("credits_no_quarter.menu", "credits_quit.menu",
+                       "credits_additional.menu"):
+            text = read(UI / screen)
+            # Comments describe the hazard and name the pattern; only real
+            # directives matter here.
+            code = "\n".join(line.split("//")[0] for line in text.splitlines())
+            self.assertNotIn("$evalfloat($evalfloat", code, screen)
+            # a define must not carry its own $evalfloat, or every use nests
+            for name, value in __import__("re").findall(
+                    r"^#define\s+(\w+)\s+(.+)$", code, __import__("re").M):
+                self.assertNotIn("$evalfloat", value,
+                                 "%s: #define %s already wraps $evalfloat" % (screen, name))
 
     def test_menus_txt_loads_no_phantom_files(self):
         """Every menu menus.txt loads must exist somewhere, at least upstream.
@@ -138,6 +341,25 @@ class RebrandTest(unittest.TestCase):
         for name in ("main.menu", "ingame_main.menu"):
             self.assertIn("open options_oz", read(UI / name),
                           "%s does not reach the config menu" % name)
+
+    def test_ui_textures_match_the_generator(self):
+        """The checked-in textures must be what build_assets.py produces.
+
+        Without this the generator and the shipped art drift apart silently:
+        editing the compositor leaves the old TGA in the PK3, and the only
+        symptom is a menu that still looks wrong.
+        """
+        import subprocess
+        import sys as _sys
+
+        gen = ROOT / "tools" / "ui_assets" / "build_assets.py"
+        env = dict(__import__("os").environ)
+        env["PYTHONPATH"] = str(ROOT / ".cache" / "py")
+        result = subprocess.run([_sys.executable, str(gen), "--check"],
+                                capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 0,
+                         "ui assets do not match the generator: "
+                         + result.stdout + result.stderr)
 
     def test_ui_textures_are_generated_from_the_master(self):
         gen = ROOT / "tools" / "ui_assets" / "build_assets.py"

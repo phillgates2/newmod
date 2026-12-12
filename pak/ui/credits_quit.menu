@@ -41,12 +41,15 @@ menuDef {
 	
 // Logo //
 
-#define LOGOBAR_WIDTH 96+16+96+16+64+16+64
-
-	
+// Centred on the window at the texture's own aspect (492x54 -> 246x27).
+// The old rects carried a hand-tuned +57 x offset left over from a logo bar
+// that no longer exists, which pushed the wordmark past the right margin.
+// The shadow copy is the same image at 1px; the old one was a different size
+// (216 wide) so the two never lined up.
 	itemDef {
 		name		"logoNQShadow"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+57+1) $evalfloat(10+1) 216 27
+		group		GROUP_NAME
+		rect		$evalfloat(.5*(WINDOW_WIDTH-246)+1) $evalfloat(10+1) 246 27
 		style		WINDOW_STYLE_SHADER
 		background	"ui/assets/overzealous_logo"
 		forecolor	0 0 0 1
@@ -56,7 +59,8 @@ menuDef {
 
 	itemDef {
 		name		"logoNQ"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+57-1) $evalfloat(10-1) 246 27
+		group		GROUP_NAME
+		rect		$evalfloat(.5*(WINDOW_WIDTH-246)) $evalfloat(10) 246 27
 		style		WINDOW_STYLE_SHADER
 		background	"ui/assets/overzealous_logo"
 		forecolor	1 1 1 1
