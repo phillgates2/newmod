@@ -9,6 +9,7 @@
 struct oz_evidence { int time, flags, samples, timing, clock; };
 struct oz_connection {
   char nonce[65], guid[33], fingerprint[65];
+  char deviceNonce[65]; int deviceIssued, deviceAsked;
   unsigned char credentialHash[32];
   int purpose, issued, lastRequest, requests, authenticated, fingerprintLogged;
   int windowStart, lastCmd, haveCmd, samples, timing;
@@ -85,12 +86,52 @@ void G_OZ_InitScope(void) {
                home,game,OZ_PrivateDir(dir,sizeof(dir))?dir:"(unknown)",game);
   }
 }
+/* Ask a freshly connected client for its server-scoped device hash. Called
+ * once per connection when g_ozDeviceRecord is on. Failure is silent: a
+ * client that cannot read an adapter (or an older client build) simply
+ * reports "none" and the server records nothing. */
+void G_OZ_AskDevice(int slot) {
+  if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client)return;
+  if(!trap_Cvar_VariableIntegerValue("g_ozDeviceRecord"))return;
+  if(!scopeReady)return;
+  oz_connection *s=&connections[slot];
+  if(s->deviceAsked||g_entities[slot].r.svFlags&SVF_BOT)return;
+  unsigned char random[32];
+  if(!OZ_Random(random,32))return;
+  OZ_Hex(random,32,s->deviceNonce);OZ_Erase(random,32);
+  s->deviceIssued=level.time;s->deviceAsked=1;
+  trap_SendServerCommand(slot,va("oz_device_challenge %s %s",serverScope,s->deviceNonce));
+}
+
 qboolean G_OZ_AdminTrusted(gentity_t *ent) {
-  if(!ent)return qtrue;
-  if(!G_DB_Healthy())return qfalse;
-  if(!trap_Cvar_VariableIntegerValue("g_requireAdminAuth"))return qtrue;
+  int mode;
+  if(!ent)return qtrue;              /* the server console is always trusted */
+  if(!G_DB_Healthy())return qfalse;  /* fail closed: no database, no admins */
+  mode=trap_Cvar_VariableIntegerValue("g_requireAdminAuth");
+  if(!mode)return qtrue;             /* 0: legacy GUID-only, spoofable by design */
   int slot=(int)(ent-g_entities);
-  if(slot<0||slot>=MAX_CLIENTS||!scopeReady)return qfalse;
+  if(slot<0||slot>=MAX_CLIENTS)return qfalse;
+  /* 1 (default): the owner ran `ozgrant`/`useredit` in the console, so a GUID
+   * holding a level is trusted as-is. No key, no /ozauth, nothing for the
+   * player to get wrong. Still refused while the player database is unusable,
+   * above, so a broken store cannot silently promote people.
+   * Strength: cl_guid is client-supplied, so anyone who learns a granted GUID
+   * can claim it. Use mode 2 where that matters.
+   * NOTE: do not call G_shrubbot_level() here - it calls back into this
+   * function, which would recurse forever. Scan the admin list directly. */
+  if(mode!=2){
+    /* The grant lives in the player database, so legacy key-file mode
+     * (g_playerDB 0) has no grant list to consult: fall through to the
+     * login-key path rather than trusting everyone. */
+    if(!use_db())goto keyed;
+    const char *guid=level.clients[slot].pers.cl_guid;
+    if(!guid[0])return qfalse;
+    for(int i=0;g_shrubbot_admins[i];++i)
+      if(!Q_stricmp(g_shrubbot_admins[i]->guid,guid))return g_shrubbot_admins[i]->level>0?qtrue:qfalse;
+    return qfalse;
+  }
+keyed:
+  if(!scopeReady)return qfalse;      /* 2: login-key challenge required */
   oz_connection *s=&connections[slot];
   if(!s->authenticated)return qfalse;
   unsigned char key[32],hash[32];char guid[33];
@@ -104,7 +145,27 @@ qboolean G_OZ_ClientCommand(int slot,const char *cmd) {
   int begin=!Q_stricmp(cmd,"oz_auth_begin"),fp=!Q_stricmp(cmd,"oz_fp_begin");
   int authReply=!Q_stricmp(cmd,"oz_auth_reply"),fpReply=!Q_stricmp(cmd,"oz_fp_reply");
   int clear=!Q_stricmp(cmd,"oz_fp_clear");
-  if(!begin&&!fp&&!authReply&&!fpReply&&!clear)return qfalse;
+  int devReply=!Q_stricmp(cmd,"oz_device_reply");
+  if(!begin&&!fp&&!authReply&&!fpReply&&!clear&&!devReply)return qfalse;
+  /* Overzealous 2026-12-12: the answer to a connect-time device challenge.
+   * The nonce must match the one we issued, once, within the TTL. */
+  if(devReply){
+    if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client)return qtrue;
+    oz_connection *s=&connections[slot];
+    char nonce[128],hash[128],label[64];
+    trap_Argv(1,nonce,sizeof(nonce));trap_Argv(2,hash,sizeof(hash));
+    label[0]=0;if(trap_Argc()>=4)trap_Argv(3,label,sizeof(label));
+    int valid=s->deviceNonce[0]&&!strcmp(nonce,s->deviceNonce)&&
+              (int64_t)level.time-s->deviceIssued>=0&&(int64_t)level.time-s->deviceIssued<=OZ_AUTH_TTL;
+    s->deviceNonce[0]=0;   /* one answer per challenge, like the auth path */
+    if(!valid)return qtrue;
+    if(Q_stricmp(hash,"none")){
+      if(!OZ_HexValid(hash,64)){G_Printf("OZ device: malformed device hash from slot %d ignored\n",slot);return qtrue;}
+      if(!(g_entities[slot].r.svFlags&SVF_BOT))G_DB_Mac(slot,hash,label);
+      if(!s->fingerprint[0]){Q_strncpyz(s->fingerprint,hash,sizeof(s->fingerprint));}
+    }
+    return qtrue;
+  }
   if(slot<0||slot>=MAX_CLIENTS||!g_entities[slot].client)return qtrue;
   oz_connection *s=&connections[slot];char a[128],b[128];
   if(clear){G_DB_Fingerprint(slot, "");s->fingerprint[0]=0;if(s->purpose==2){s->purpose=0;s->nonce[0]=0;}return qtrue;}

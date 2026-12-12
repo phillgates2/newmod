@@ -7,9 +7,10 @@ their default value and flags taken from the source code.
 
 DESCRIPTIONS = {
     # Overzealous additions
-    "g_requireAdminAuth": "1 = admin level/flags need a /ozauth credential proof; 0 = legacy GUID-only (emergency migration only).",
+    "g_requireAdminAuth": "2 = admin level/flags need a /ozauth credential proof; 1 = any level the owner granted in the console is trusted (default); 0 = legacy GUID-only, spoofable (emergency migration only).",
     "g_playerDB": "1 = the unified SQLite player/admin database is the authority (players.sqlite3 in the mod folder).",
-    "g_playerDBStoreIP": "1 = also store IP addresses in profiles/history. Off by default for privacy.",
+    "g_playerDBStoreIP": "1 = record every IP address a player connects from, as history (default); 0 = store no addresses.",
+    "g_ozDeviceRecord": "1 = ask each client for its server-scoped device (MAC) hash on connect and record it against the player (default); 0 = never ask.",
     "g_playerDBAutoInit": "1 = fill an empty database on first start (import g_shrubbot or create Player/Owner levels); 0 = manual dbimport/dbinit.",
     "g_ownerGUID": "32-hex GUID that becomes Owner (top level) while nobody holds it; also creates its login key in the player database (and a copy file to take to the owner's PC) if missing.",
     "g_ozObserve": "1 = observe-only command-clock anomaly evidence and authenticated-admin alerts. Never kicks/bans.",

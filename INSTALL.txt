@@ -60,8 +60,18 @@ INSTALL FROM THE PK3
    Read docs/security-identity.md inside the PK3 or source repository. The
    server keeps every login key inside ozmod/players.sqlite3; never put a
    .key file or the database in a PK3, Git or a game download folder.
-   Fingerprinting requires explicit consent; declining permits play. Timing
-   detection is observe-only and never automatically kicks/bans players.
+6. Runtime data (all in ozmod/players.sqlite3, mode 600): every player's
+   profile, XP, level, bans, mutes, and identity history - every IP address
+   they connect from and a per-server device hash of their adapter's MAC.
+   Address and device recording are on by default; set g_playerDBStoreIP 0
+   and g_ozDeviceRecord 0 to stop recording them. Admins need no key in the
+   default mode: with the player connected, run in the SERVER console
+
+       ozgrant <level> <name|slot#>
+
+   and that GUID is trusted from its next connect. g_requireAdminAuth 2
+   restores the private-key /ozauth challenge. Timing detection is
+   observe-only and never automatically kicks/bans players.
 6. Verify extracted files against the PK3's SHA256SUMS. For example, extract
    the PK3 to an empty temporary folder and run sha256sum -c SHA256SUMS there
    (or use an equivalent SHA-256 verification tool). Never extract all assets

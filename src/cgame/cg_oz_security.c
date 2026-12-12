@@ -22,6 +22,27 @@ qboolean CG_OZ_ConsoleCommand(const char *cmd) {
 }
 qboolean CG_OZ_ServerCommand(const char *cmd) {
   int auth=!Q_stricmp(cmd,"oz_auth_challenge"),fp=!Q_stricmp(cmd,"oz_fp_challenge");
+  /* Overzealous 2026-12-12: the server asks for the scoped device hash on
+   * connect (g_ozDeviceRecord). No local command is required for this path;
+   * the value is a server-scoped HMAC, never the raw MAC, so it cannot be
+   * used to track a player across servers. */
+  if(!Q_stricmp(cmd,"oz_device_challenge")){
+    char scope[128],nonce[128],reply[65],label[64];
+    if(cg.demoPlayback)return qtrue;
+    trap_Argv(1,scope,sizeof(scope));trap_Argv(2,nonce,sizeof(nonce));
+    if(trap_Argc()!=3||!OZ_HexValid(scope,32)||!OZ_HexValid(nonce,64))return qtrue;
+    if(!OZ_DeviceFingerprintEx(scope,reply,label,sizeof(label)))
+      trap_SendClientCommand(va("oz_device_reply %s none",nonce));
+    else {
+      /* label is an interface name: letters, digits and a little punctuation */
+      char safe[64];int i=0;
+      for(;label[i]&&i<(int)sizeof(safe)-1;++i){char c=label[i];safe[i]=(c>32&&c<127&&c!='"'&&c!='\\')?c:'_';}
+      safe[i]=0;
+      trap_SendClientCommand(va("oz_device_reply %s %s %s",nonce,reply,safe[0]?safe:"-"));
+      OZ_Erase(reply,sizeof(reply));
+    }
+    return qtrue;
+  }
   if(!auth&&!fp)return qfalse;
   if(cg.demoPlayback||pendingPurpose!=(auth?1:2))return qtrue;
   char scope[128],guid[128],nonce[128],name[128],text[192],reply[65];

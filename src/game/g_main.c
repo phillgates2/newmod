@@ -441,9 +441,16 @@ vmCvar_t nq_security; // controls different security related settings
 
 cvarTable_t		gameCvarTable[] =
 {
+	/* Overzealous 2026-12-12: admin trust defaults to "any player the owner
+	 * granted in-game" (1) instead of the login-key challenge (2). 2 is the
+	 * strict mode; 0 disables the GUID-integrity check entirely and lets any
+	 * client claim an admin GUID, so it is not recommended. */
 	{ NULL, "g_requireAdminAuth", "1", CVAR_ARCHIVE },
 	{ NULL, "g_playerDB", "1", CVAR_ARCHIVE | CVAR_LATCH },
-	{ NULL, "g_playerDBStoreIP", "0", CVAR_ARCHIVE | CVAR_LATCH },
+	/* Address history is recorded for every player unless the owner opts out. */
+	{ NULL, "g_playerDBStoreIP", "1", CVAR_ARCHIVE | CVAR_LATCH },
+	/* Ask each client for its server-scoped device (MAC) hash on connect. */
+	{ NULL, "g_ozDeviceRecord", "1", CVAR_ARCHIVE },
 	{ NULL, "g_playerDBAutoInit", "1", CVAR_ARCHIVE },
 	{ NULL, "g_ownerGUID", "", 0 },
 	{ NULL, "g_ozObserve", "1", CVAR_ARCHIVE },
@@ -2161,10 +2168,14 @@ void G_CreateFirstStartFiles( void ) {
 		"//set g_ownerGUID \"\"\n"
 		"\n"
 		"// --- Admins and player database (defaults shown) ---\n"
-		"//set g_requireAdminAuth 1     // admins must prove their key with /ozauth\n"
+		"// No login keys are needed in the default mode. With the player online,\n"
+		"// grant admin from the SERVER console:   ozgrant <level> <name|slot#>\n"
+		"// That GUID is trusted from its next connect. See `levlist` for levels.\n"
+		"//set g_requireAdminAuth 1     // 1 = granted GUIDs trusted; 2 = /ozauth key proof\n"
 		"//set g_playerDB 1             // private SQLite player/admin database\n"
 		"//set g_playerDBAutoInit 1     // fill a new database on first start\n"
-		"//set g_playerDBStoreIP 0      // store last IP per player\n"
+		"//set g_playerDBStoreIP 1      // record every IP each player connects from\n"
+		"//set g_ozDeviceRecord 1       // record a server-scoped device (MAC) hash\n"
 		"\n"
 		"// --- Game type ---\n"
 		"//set g_gametype 6             // 6 = map voting (uses every map on the server)\n"

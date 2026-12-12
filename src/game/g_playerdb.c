@@ -21,7 +21,7 @@ static char dbPath[2304];
 struct db_slot { char guid[33]; int tick, kills, deaths, damage; };
 static db_slot slots[MAX_CLIENTS];
 static int bootstrapping;
-#define DB_SCHEMA 3
+#define DB_SCHEMA 4
 static const char *schema3=
   "BEGIN IMMEDIATE;"
   "CREATE TABLE server(name TEXT PRIMARY KEY,value BLOB NOT NULL);"
@@ -29,6 +29,24 @@ static const char *schema3=
   "CREATE TABLE reports(id INTEGER PRIMARY KEY,at INTEGER NOT NULL,reporter_guid TEXT NOT NULL,reporter TEXT NOT NULL,target_guid TEXT NOT NULL,target TEXT NOT NULL,reason TEXT NOT NULL);"
   "CREATE INDEX reports_target ON reports(target_guid,id);"
   "PRAGMA user_version=3;COMMIT;";
+
+/* Overzealous 2026-12-12 (schema 4): every player's network identity, kept as
+ * first-class history rather than a single overwritten column.
+ *  addresses  one row per (guid, ip) ever seen, with first/last seen and count
+ *  macs       one row per (guid, mac hash) seen, with first/last seen and count
+ *  idle_ips   IPs that were seen but not yet tied to a GUID (pre-auth join);
+ *             claimed by G_DB_Begin when the GUID arrives, so a handshake that
+ *             never completes still leaves the address on record.
+ * Existing columns (players.last_ip, players.fingerprint) stay as the "most
+ * recent value" convenience; the tables above are the authoritative history. */
+static const char *schema4=
+  "BEGIN IMMEDIATE;"
+  "CREATE TABLE addresses(guid TEXT NOT NULL,ip TEXT NOT NULL,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(guid,ip));"
+  "CREATE INDEX addresses_ip ON addresses(ip);"
+  "CREATE TABLE macs(guid TEXT NOT NULL,hash TEXT NOT NULL,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 1,device TEXT NOT NULL DEFAULT '',PRIMARY KEY(guid,hash));"
+  "CREATE INDEX macs_hash ON macs(hash);"
+  "CREATE TABLE idle_ips(ip TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,claimed_by TEXT NOT NULL DEFAULT '');"
+  "PRAGMA user_version=4;COMMIT;";
 
 qboolean G_DB_Enabled(void) { return enabled?qtrue:qfalse; }
 qboolean G_DB_Healthy(void) { return !enabled||(db&&ready&&!failed)?qtrue:qfalse; }
@@ -82,6 +100,10 @@ static int ensure_profile(const char *key,const char *name) {
   sqlite3_stmt *s=prepare("INSERT INTO players(guid,name,first_seen,last_seen) VALUES(?,?,0,0) ON CONFLICT(guid) DO NOTHING");
   if(!s)return 0;bind(s,1,key);bind(s,2,name);return done(s);
 }
+/* Defined below, next to the other schema-4 identity helpers. */
+static void record_address(const char *guid_key,const char *ip);
+static void claim_idle(const char *guid_key,const char *ip);
+
 static void audit(const char *target,const char *actor,const char *kind,const char *detail) {
   if(!db||!ready||failed)return;
   char safe[256];clean(detail,safe,sizeof(safe));
@@ -267,6 +289,10 @@ void G_DB_Init(void) {
     if(!sql(schema3)){sql("ROLLBACK");fault();return;}
     version=3;
   }
+  if(version==3){
+    if(!sql(schema4)){sql("ROLLBACK");fault();return;}
+    version=4;
+  }
   schemaVersion=version;
   if(version!=DB_SCHEMA){G_Printf("PlayerDB: schema %d unsupported (expected %d). Restore a compatible backup; no downgrade attempted.\n",version,DB_SCHEMA);fault();return;}
   s=prepare("PRAGMA quick_check");
@@ -389,6 +415,9 @@ static void checkpoint(int slot) {
   if(ok){
     sqlite3_bind_int64(s,1,elapsed);sqlite3_bind_int(s,2,k>v->kills?k-v->kills:0);sqlite3_bind_int(s,3,d>v->deaths?d-v->deaths:0);sqlite3_bind_int(s,4,damage>v->damage?damage-v->damage:0);
     bind(s,5,storeIP?c->pers.client_ip:"");bind(s,6,key);ok=done(s);
+    /* A reconnect or a DHCP renew mid-session adds a row rather than
+     * replacing the previous address. */
+    if(ok&&storeIP)record_address(key,c->pers.client_ip);
   }
   if(ok){s=prepare("INSERT INTO aliases VALUES(?,?,?) ON CONFLICT(guid,name) DO UPDATE SET seen=excluded.seen");ok=s!=NULL;
     if(s){bind(s,1,key);bind(s,2,name);sqlite3_bind_int64(s,3,now());ok=done(s);}}
@@ -413,6 +442,10 @@ void G_DB_Begin(int slot) {
   if(!s){fault();return;}bind(s,1,key);if(!done(s)){fault();return;}
   Q_strncpyz(slots[slot].guid,key,sizeof(slots[slot].guid));slots[slot].tick=level.time;
   slots[slot].kills=c->sess.kills;slots[slot].deaths=c->sess.deaths;slots[slot].damage=c->sess.damage_given;
+  /* Overzealous 2026-12-12: network identity is recorded here, on the first
+   * frame the GUID is known, so it covers every player rather than only
+   * those who opt in to a fingerprint. */
+  if(storeIP){claim_idle(key,c->pers.client_ip);record_address(key,c->pers.client_ip);}
   audit(key,key,"connect","connection/map session began");checkpoint(slot);
 }
 void G_DB_End(int slot) { if(slot>=0&&slot<MAX_CLIENTS){checkpoint(slot);G_DB_Event(slot,"disconnect","connection/map session ended");memset(&slots[slot],0,sizeof(slots[slot]));} }
@@ -434,6 +467,59 @@ void G_DB_Fingerprint(int slot,const char *value) {
   if(!s){fault();return;}bind(s,1,value);bind(s,2,slots[slot].guid);if(!done(s))fault();
   G_DB_Event(slot,*value?"fingerprint-consent":"fingerprint-clear",*value?"scoped hash stored by explicit request":"scoped hash removed");
 }
+
+/* ---- network identity history (schema 4) ---------------------------- */
+
+/* Upsert one (guid, ip) row. Called on every connect and periodically in
+ * G_DB_Frame, so a long session with a DHCP change records both addresses. */
+static void record_address(const char *guid_key,const char *ip) {
+  if(!db||!G_DB_Healthy()||!guid_key||!guid_key[0]||!ip||!ip[0])return;
+  /* Guard here too, not only at the call sites: the opt-out must hold for
+   * every path that can reach this function. */
+  if(!trap_Cvar_VariableIntegerValue("g_playerDBStoreIP"))return;
+  if(strlen(ip)>MAX_IP_LENGTH-1)return;
+  char safe[MAX_IP_LENGTH];clean(ip,safe,sizeof(safe));
+  sqlite3_stmt *s=prepare("INSERT INTO addresses VALUES(?,?,?,?,1) ON CONFLICT(guid,ip) DO UPDATE SET last_seen=excluded.last_seen,seen=seen+1");
+  if(!s){fault();return;}
+  bind(s,1,guid_key);bind(s,2,safe);sqlite3_bind_int64(s,3,now());sqlite3_bind_int64(s,4,now());
+  if(!done(s))fault();
+}
+/* An IP seen before the GUID is known (slot barely joined). Kept so a client
+ * that never finishes the handshake still leaves an address on record. */
+void G_DB_IdleAddress(const char *ip) {
+  if(!db||!G_DB_Healthy()||!ip||!ip[0]||strlen(ip)>MAX_IP_LENGTH-1)return;
+  if(!trap_Cvar_VariableIntegerValue("g_playerDBStoreIP"))return;
+  char safe[MAX_IP_LENGTH];clean(ip,safe,sizeof(safe));
+  sqlite3_stmt *s=prepare("INSERT INTO idle_ips(ip,first_seen,claimed_by) VALUES(?,?,'') ON CONFLICT(ip) DO NOTHING");
+  if(!s){fault();return;}bind(s,1,safe);sqlite3_bind_int64(s,2,now());if(!done(s))fault();
+}
+/* Attach any idle IP rows to this connection's guid, then clear the claim.
+ * Rows are never deleted outright: the address history is the point. */
+static void claim_idle(const char *guid_key,const char *ip) {
+  if(!db||!G_DB_Healthy()||!guid_key||!guid_key[0])return;
+  if(ip&&ip[0]){
+    sqlite3_stmt *s=prepare("UPDATE idle_ips SET claimed_by=? WHERE ip=?");
+    if(s){bind(s,1,guid_key);bind(s,2,ip);done(s);}
+    record_address(guid_key,ip);
+  }
+}
+/* Record a server-scoped MAC hash for this GUID. hash is a 64-hex value or
+ * empty (client could not read an adapter). Records history, never overwrites
+ * a previous device: multi-machine players show every machine. */
+void G_DB_Mac(int slot,const char *hash,const char *device) {
+  if(!db||!G_DB_Healthy()||slot<0||slot>=MAX_CLIENTS)return;
+  if(!trap_Cvar_VariableIntegerValue("g_ozDeviceRecord"))return;
+  G_DB_Begin(slot);
+  if(!slots[slot].guid[0]||!hash||!OZ_HexValid(hash,64))return;
+  char safe[64]="";if(device)clean(device,safe,sizeof(safe));
+  sqlite3_stmt *s=prepare("INSERT INTO macs VALUES(?,?,?,?,1,?) ON CONFLICT(guid,hash) DO UPDATE SET last_seen=excluded.last_seen,seen=seen+1,device=excluded.device");
+  if(!s){fault();return;}
+  bind(s,1,slots[slot].guid);bind(s,2,hash);sqlite3_bind_int64(s,3,now());sqlite3_bind_int64(s,4,now());bind(s,5,safe);
+  if(!done(s)){fault();return;}
+  {sqlite3_stmt *u=prepare("UPDATE players SET fingerprint=? WHERE guid=?");if(u){bind(u,1,hash);bind(u,2,slots[slot].guid);done(u);}}
+  G_DB_Event(slot,"device-recorded","a server-scoped device hash was recorded for this player");
+}
+
 
 /* One-time initialization shared by the console commands and first start.
  * imp=1 parses the legacy shrubbot file into one transaction; imp=0 creates
@@ -585,7 +671,7 @@ static int visible(gentity_t *ent,const char *key) {
   return 1;
 }
 qboolean G_DB_Reserved(const char *cmd) {
-  const char *names[]={"userlist","userinfo","useredit","userdelete","userhistory","levlist","levinfo","levadd","levedit","levdelete","seen",NULL};
+  const char *names[]={"userlist","userinfo","useredit","userdelete","userhistory","levlist","levinfo","levadd","levedit","levdelete","seen","ozgrant",NULL};
   if(!enabled)return qfalse;
   for(int i=0;names[i];++i)if(!Q_stricmp(cmd,names[i]))return qtrue;
   return qfalse;
@@ -634,6 +720,43 @@ qboolean G_DB_Command(gentity_t *ent,int skiparg) {
         response(ent,va("admin login key: %s; reports against: %d; saved XP: %s",login,sqlite3_column_int(s,1),sqlite3_column_int(s,2)?"yes":"no"));
       }
       sqlite3_finalize(s);}
+    return qtrue;
+  }
+  /* Overzealous 2026-12-12: the low-friction admin grant. The owner types
+   *   ozgrant <level> <target>
+   * in the SERVER console, with the player online. No key file, no /ozauth:
+   * the GUID the player is connected with becomes trusted for that level from
+   * then on. That is exactly as strong as cl_guid, which is client-supplied -
+   * a secret who learns a granted GUID can claim it. Set g_requireAdminAuth 2
+   * to go back to the login-key challenge.
+   * Console only (ent==NULL): a player must never grant themselves. */
+  if(!Q_stricmp(cmd,"ozgrant")){
+    int lev;
+    char key[33];
+    if(ent){response(ent,"PlayerDB: ozgrant is console-only.");return qfalse;}
+    if(argc!=3||!integer(a,&lev)||!target(b,key))goto usage;
+    int levelExists=0;
+    for(int i=0;g_shrubbot_levels[i];++i)if(g_shrubbot_levels[i]->level==lev){levelExists=1;break;}
+    if(!levelExists){G_Printf("PlayerDB: no level %d exists; see levlist.\n",lev);return qfalse;}
+    int old=target_level(key);
+    int found=-1;
+    for(int i=0;i<MAX_CLIENTS;++i)if(slots[i].guid[0]&&!strcmp(slots[i].guid,key)){found=i;break;}
+    if(found<0&&old<=0){G_Printf("PlayerDB: %s must be connected (or already have a level) so the grant applies to a live player.\n",key);return qfalse;}
+    int count=0;
+    g_shrubbot_admin_t *mine=NULL;
+    for(int i=0;g_shrubbot_admins[i];++i){++count;if(!Q_stricmp(g_shrubbot_admins[i]->guid,key))mine=g_shrubbot_admins[i];}
+    if(!mine){
+      if(count>=MAX_SHRUBBOT_ADMINS){G_Printf("PlayerDB: admin list is full.\n");return qfalse;}
+      mine=(g_shrubbot_admin_t *)calloc(1,sizeof(*mine));
+      if(!mine){G_Printf("PlayerDB: out of memory.\n");return qfalse;}
+      Q_strncpyz(mine->guid,key,sizeof(mine->guid));
+      Q_strncpyz(mine->name,found>=0?level.clients[found].pers.netname:"admin",sizeof(mine->name));
+      g_shrubbot_admins[count]=mine;
+    }
+    mine->level=lev;
+    if(!G_DB_Save()){G_Printf("PlayerDB: could not save the grant; nothing changed.\n");return qfalse;}
+    audit(key,"console","admin-grant",va("ozgrant assigned level %d",lev));
+    G_Printf("PlayerDB: %s is now level %d (%s). It is trusted from its next connect; no login key needed.\n",key,lev,found>=0?level.clients[found].pers.netname:"offline");
     return qtrue;
   }
   if(!Q_stricmp(cmd,"levlist")||!Q_stricmp(cmd,"levinfo")){

@@ -2888,6 +2888,10 @@ void ClientBegin( int clientNum ) {
 	}
 #endif
 	G_DB_Begin(clientNum);
+	/* Overzealous 2026-12-12: begin the player record as early as the
+	 * connection allows, then ask for the server-scoped device hash.
+	 * Address history is recorded inside G_DB_Begin. */
+	G_OZ_AskDevice(clientNum);
 }
 
 /*

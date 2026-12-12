@@ -9,7 +9,7 @@
 #undef vsnprintf
 
 cg_t cg;
-static const char *args[8];static int argc_,now_,reads,keys,sends;
+static const char *args[8];static int argc_,now_,reads,keys,sends,devices;
 static char last[512];
 int trap_Argc(void) {return argc_;}
 void trap_Argv(int n,char *out,int size) {snprintf(out,size,"%s",n<argc_?args[n]:"");}
@@ -24,6 +24,7 @@ int OZ_PrivateKey(const char *,unsigned char key[32],int mode) {assert(mode==0);
 int OZ_KeyPath(const char *,char *out,size_t size) {snprintf(out,size,"%s","ozmod/admin.key");return 1;}
 const char *OZ_PrivateError(void) {return "fixture";}
 int OZ_DeviceFingerprint(const char *,char out[65]) {++reads;memset(out,'c',64);out[64]=0;return 1;}
+int OZ_DeviceFingerprintEx(const char *,char out[65],char *label,size_t) {++devices;memset(out,'d',64);out[64]=0;if(label)snprintf(label,8,"%s","eth0");return 1;}
 #include "src/cgame/cg_oz_security.c"
 static const char *scope="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 static const char *guid="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -41,6 +42,19 @@ int main(void) {
   local("ozfingerprint",scope);local("ozfingerprint","off");challenge(0,scope);assert(reads==1);
   local("ozauth",scope);challenge(1,scope);assert(keys==1&&reads==1);assert(strstr(last,"oz_auth_reply "));
   challenge(1,scope);assert(keys==1);
+  /* Overzealous 2026-12-12: the server-directed device challenge needs no
+   * local consent command, is single-use, and reports the interface label. */
+  argc_=3;args[0]="oz_device_challenge";args[1]=scope;args[2]=nonce;assert(CG_OZ_ServerCommand(args[0]));
+  assert(devices==1);assert(strstr(last,"oz_device_reply ")&&strstr(last,nonce)&&strstr(last,"eth0"));
+  argc_=3;args[0]="oz_device_challenge";args[1]=scope;args[2]=nonce;assert(CG_OZ_ServerCommand(args[0]));
+  assert(devices==2);
+  /* a malformed scope must not read the device at all */
+  argc_=3;args[0]="oz_device_challenge";args[1]="not-hex";args[2]=nonce;assert(CG_OZ_ServerCommand(args[0]));
+  assert(devices==2);
+  cg.demoPlayback=qtrue;
+  argc_=3;args[0]="oz_device_challenge";args[1]=scope;args[2]=nonce;assert(CG_OZ_ServerCommand(args[0]));
+  assert(devices==2);
+  cg.demoPlayback=qfalse;
   cg.demoPlayback=qtrue;local("ozfingerprint",scope);challenge(0,scope);local("ozauth",scope);challenge(1,scope);assert(keys==1&&reads==1);
-  puts("client security: unsolicited challenges, scope mismatch, expiry, reset, single-use consent and demos passed");
+  puts("client security: unsolicited challenges, scope mismatch, expiry, reset, single-use consent, device challenge and demos passed");
 }
