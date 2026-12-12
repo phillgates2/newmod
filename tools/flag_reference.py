@@ -366,6 +366,40 @@ SERVER = [
     ("nq_test", "0", "server (debug)", "Development test switches; leave at 0.", "NQTEST_", [
         ("NQTEST_BIT8", "Test switch read by the weapon code (bit 8)."),
     ]),
+    ("g_endAwards", "67108863", "server",
+     "Which awards the end-of-map screen hands out. Each bit is one award; the "
+     "default 67108863 is every award, so an unmodified server behaves as before. "
+     "An award that is switched off shows as \"nobody\" rather than disappearing, so "
+     "the remaining awards keep their names. Awards marked * only ever go to the "
+     "worst performer, so they are the ones to drop if the server should stay friendly.",
+     "ENDAWARD_", [
+        ("ENDAWARD_RANKINGOFFICER", "Highest Ranking Officer."),
+        ("ENDAWARD_EXPERIENCE", "Highest Experience Points."),
+        ("ENDAWARD_FRAGGER", "Highest Fragger (most kills)."),
+        ("ENDAWARD_HEADSHOTS", "Most Headshots."),
+        ("ENDAWARD_ACCURACY", "Highest Overall Accuracy."),
+        ("ENDAWARD_SPREE", "Best Killing Spree."),
+        ("ENDAWARD_BOUNTY", "Bounty Hunter (most bounty)."),
+        ("ENDAWARD_MAPXP", "Map XP Collector (most XP this map)."),
+        ("ENDAWARD_WARHERO", "War Hero (best objective play)."),
+        ("ENDAWARD_ENGINEER", "Best Engineer."),
+        ("ENDAWARD_MEDIC", "Best Medic."),
+        ("ENDAWARD_LIFESAVER", "Life Saver (most revives)."),
+        ("ENDAWARD_KNIFE", "Jack the Ripper (most knife kills)."),
+        ("ENDAWARD_POISON", "Dr. Overdose (most poison kills)."),
+        ("ENDAWARD_EXECUTIONER", "The Executioner (most kills from behind)."),
+        ("ENDAWARD_KICK", "Kick Ass (most kick kills)."),
+        ("ENDAWARD_GOOMBA", "Super Mario (most goomba stomps)."),
+        ("ENDAWARD_PURPLEHEART", "Purple Heart (most deaths, excluding the stunt awards below)."),
+        ("ENDAWARD_GRENADIER", "Best Grenadier (most thrown-grenade kills)."),
+        ("ENDAWARD_RIFLENADE", "Riflenade Master."),
+        ("ENDAWARD_PANZERNOOB", "* Panzernoob (most self/team panzer kills)."),
+        ("ENDAWARD_DARWIN", "* Darwin (most accidental deaths)."),
+        ("ENDAWARD_NEWTON", "* Isaac Newton (most falling deaths)."),
+        ("ENDAWARD_NOFRIENDS", "* I Ain't Got No Friends (most team kills, 5 or more)."),
+        ("ENDAWARD_ARTYSPAM", "* Artillery Spammer."),
+        ("ENDAWARD_SOULCOLLECTOR", "Soul Collector (most dog tags). Also needs the dog-tag bit in jp_insanity."),
+    ]),
 ]
 
 CLIENT = [

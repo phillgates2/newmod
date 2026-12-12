@@ -80,7 +80,11 @@ static char fake_sv_pure[16] = "1";
 static char fake_sv_paknames[256] = "overzealous-all pak0";
 static int msg_whine_sets;
 static char campaign_gametype[32];
-static char configstrings[MAX_CONFIGSTRINGS][MAX_QPATH * 2];
+/* MAX_QPATH*2 (128 bytes) is far smaller than the engine's configstring
+ * buffer, and silently truncated CS_ENDGAME_STATS at ~216 bytes - the
+ * end-of-map award string - making slot counts look wrong. Match the real
+ * size so the harness exercises the same data the client sees. */
+static char configstrings[MAX_CONFIGSTRINGS][MAX_STRING_CHARS];
 static char stored[4096], console_output[8192];
 static size_t stored_len;
 /* Optional in-memory shrubbot file for real read/write/reload paths. */
@@ -1040,6 +1044,145 @@ static void test_mapvote_config_roundtrip(void) {
     cfg_write_fail = 1; reset_messages(); write_info(); CHECK(writes == 0 && closes == 0); cfg_write_fail = 0;
     free(cfg_written); cfg_written = NULL; cfg_written_len = cfg_written_cap = 0;
     cfg_data = NULL; cfg_len = 0; cfg_fixture = cfg_mapvote = 0;
+}
+
+/* Count whitespace-separated tokens. Both the real-award writes ("%i %i %i ")
+ * and the placeholders ("-1 0 -1 ") end with a trailing space, but a string
+ * may also end without one, so the final token has to be counted too. */
+static int count_slots(const char *cs) {
+    int slots = 0, in_token = 0;
+    for (; *cs; ++cs) {
+        if (*cs == ' ') { if (in_token) { ++slots; in_token = 0; } }
+        else in_token = 1;
+    }
+    if (in_token) ++slots;
+    return slots;
+}
+
+/* g_endAwards decides which end-of-map awards are handed out. Whatever the
+ * mask says, the CS_ENDGAME_STATS string must keep the same NUMBER of slots:
+ * the client walks it positionally and names each slot from a fixed table, so
+ * a missing slot would shift every later award under the wrong name. */
+static void test_end_awards_mask(void) {
+    void (*build)(void) = sym("jP_BuildEndgameStats");
+    vmCvar_t *mask = sym("g_endAwards");
+    int all_on, all_off, one_on, i, saved;
+
+    setup_clients();
+    for (i = 0; i < 4; ++i) {
+        clients[i].sess.sessionTeam = TEAM_AXIS;
+        clients[i].sess.kills = 10 - i;
+        clients[i].sess.deaths = i;
+        clients[i].sess.rank = i;
+        clients[i].ps.persistant[PERS_SCORE] = 100 - i;
+    }
+    saved = mask->integer;
+
+    mask->integer = (int)ENDAWARD_ALL;
+    reset_messages(); build();
+    all_on = count_slots(configstrings[CS_ENDGAME_STATS]);
+    CHECK(all_on > 0);
+
+    /* The invariant that matters: switching awards off must not change the
+     * number of slots. The client walks the string positionally and names
+     * each slot from a fixed table, so a short string would shift every
+     * later award onto the wrong name. */
+    mask->integer = 0;
+    reset_messages(); build();
+    all_off = count_slots(configstrings[CS_ENDGAME_STATS]);
+    { int t; for (t = 0; t < 2; ++t) {
+        mask->integer = t ? 0 : (int)ENDAWARD_ALL;
+        reset_messages(); build();
+      } }
+    CHECK(all_off == all_on);
+    /* and with everything off nothing may name a real player */
+    CHECK(strstr(configstrings[CS_ENDGAME_STATS], "-1 0 -1") != NULL);
+
+    /* Every single bit on its own must still produce the baseline shape. A
+     * disabled award that emits nothing - instead of its "-1 0 -1"
+     * placeholder - shifts every later award name, and is caught here. */
+    for (i = 0; i < 26; ++i) {
+        mask->integer = 1 << i;
+        reset_messages(); build();
+        one_on = count_slots(configstrings[CS_ENDGAME_STATS]);
+        if (one_on != all_off)
+            fprintf(stderr, "award bit %d changes the slot count: %d vs %d\n", i, one_on, all_off);
+        CHECK(one_on == all_off);
+    }
+
+    /* default (the shipped value) hands out every award */
+    mask->integer = saved;
+    reset_messages(); build();
+    CHECK(count_slots(configstrings[CS_ENDGAME_STATS]) == all_on);
+}
+
+/* !help must never build a server command long enough for the engine to
+ * reject it. A full admin used to get all ~77 commands in one string, which
+ * overran the 1022-byte limit:
+ *     trap_SendServerCommand( 0, ... ) length exceeds 1022.
+ * The list is paginated now; this walks every page as a fully privileged
+ * admin and checks the payload of each one against the limit. */
+#define ENGINE_CMD_LIMIT 1022
+static void test_help_paging(void) {
+    qboolean (*help)(gentity_t *, int) = sym("G_shrubbot_help");
+    int page, i, worst = 0;
+    setup_clients();
+    snprintf(level3.flags, sizeof(level3.flags), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-*/");
+
+    /* !help with no argument is the contents page. */
+    reset_messages(); setargs(2, "say", "!help"); CHECK(help(&ents[0], 1));
+    CHECK(sent_count > 0);
+    for (i = 0; i < sent_count; ++i) {
+        /* "print \"...\"" wrapping is added by the engine; budget for it. */
+        int len = (int)strlen(sent[i].text);
+        if (len > worst) worst = len;
+        CHECK(len < ENGINE_CMD_LIMIT);
+    }
+    CHECK(message_contains(0, "commands available to you"));
+    CHECK(message_contains(0, "!help"));
+
+    /* Every page, by number, must fit - this is the actual regression. */
+    for (page = 1; page <= 4; ++page) {
+        char token[8];
+        snprintf(token, sizeof(token), "%d", page);
+        reset_messages(); setargs(3, "say", "!help", token); CHECK(help(&ents[0], 1));
+        CHECK(sent_count > 0);
+        for (i = 0; i < sent_count; ++i) {
+            int len = (int)strlen(sent[i].text);
+            if (len > worst) worst = len;
+            CHECK(len < ENGINE_CMD_LIMIT);
+        }
+    }
+    CHECK(worst < ENGINE_CMD_LIMIT);
+
+    /* next/prev walk the pages and stay in range. */
+    reset_messages(); setargs(2, "say", "!help"); CHECK(help(&ents[0], 1));
+    reset_messages(); setargs(3, "say", "!help", "next"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "page"));
+    reset_messages(); setargs(3, "say", "!help", "prev"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "commands available to you"));   /* back to contents */
+
+    /* prev at the start and next at the end clamp instead of failing. */
+    reset_messages(); setargs(3, "say", "!help", "prev"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "commands available to you"));
+    reset_messages(); setargs(3, "say", "!help", "4"); CHECK(help(&ents[0], 1));
+    reset_messages(); setargs(3, "say", "!help", "next"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "last page"));
+
+    /* A topic alias is a page too, and a per-command lookup still works. */
+    reset_messages(); setargs(3, "say", "!help", "admin"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "page"));
+    reset_messages(); setargs(3, "say", "!help", "showbans"); CHECK(help(&ents[0], 1));
+    CHECK(message_contains(0, "Syntax"));
+
+    /* Cursors are per viewer: player 1 is not moved by player 0's browsing. */
+    reset_messages(); setargs(3, "say", "!help", "3"); CHECK(help(&ents[0], 1));
+    reset_messages(); setargs(2, "say", "!help"); CHECK(help(&ents[1], 1));
+    CHECK(message_contains(1, "commands available to you"));
+
+    /* The console has its own slot and must not crash. */
+    reset_messages(); setargs(1, "!help"); CHECK(help(NULL, 0));
+    CHECK(strstr(console_output, "commands available to you") != NULL);
 }
 
 /* Actual !showbans handler: paging through expired gaps, per-viewer state,
@@ -3449,7 +3592,7 @@ int main(int argc, char **argv) {
     if (getenv("NEWMOD_FAULT_ONLY") || getenv("OVERZEALOUS_FAULT_ONLY")) { test_config_fault_injection(); dlclose(module); remove_tree(home); return 0; }
     test_server_check();
     test_default_weapon_restrictions(); test_first_start_files();
-    test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_mapvote_ballot(); test_showbans_paging(); test_mute_commands();
+    test_shrubbot_config_reload(); test_mapvote_config_roundtrip(); test_mapvote_ballot(); test_showbans_paging(); test_help_paging(); test_end_awards_mask(); test_mute_commands();
     test_ban_creation();
     test_vectors(); test_shrub_chat_tokenization(); test_string_replacement(); test_custom_command_dispatch();
     test_campaign_fallback_separator();

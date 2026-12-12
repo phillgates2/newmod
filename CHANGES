@@ -9,6 +9,23 @@
 NewMod change log
 =================
 
+2026-12-12 (help paging, end awards) — Arena.ai Agent Mode
+--------------------------------------------------------
+* `!help` is paginated. A full admin used to get every command in one server
+  message, which overran the engine's 1022-byte limit and printed
+  `trap_SendServerCommand( 0, ... ) length exceeds 1022.` instead of a list.
+  It now opens on a contents page; `!help <page>`, `!help <topic>` (`admin`,
+  `fun`, `info`, `votes`), `!help next` and `!help prev` move between pages,
+  and `!help <command>` still shows one command. The largest page is about
+  540 bytes, so the limit is not reachable again; a regression test walks
+  every page as a fully privileged admin.
+* New `g_endAwards` bit field chooses which end-of-map awards are handed out.
+  Default `67108863` is all 26, so an unmodified server is unchanged. Switched
+  off awards keep their slot and show as nobody, so the remaining award names
+  do not shift. Of the 26, only these five punish poor play - Panzernoob,
+  Darwin, Isaac Newton, No Friends and Artillery Spammer - so they are the
+  ones to drop for a friendlier end screen.
+
 2026-12-12 (0.6) — Arena.ai Agent Mode
 ------------------------------------
 * Version 0.6. `mod_version` and `GAME_VERSION` are now `0.6`; a 0.6 client

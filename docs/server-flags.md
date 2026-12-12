@@ -54,6 +54,7 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 | [g_serverInfo](#g_serverinfo) | 1 | Which optional entries are advertised in serverinfo. |
 | [nq_scriptMode](#nq_scriptmode) | 0 | No Quarter map-script compatibility switches. |
 | [nq_test](#nq_test) | 0 | Development test switches; leave at 0. |
+| [g_endAwards](#g_endawards) | 67108863 | Which awards the end-of-map screen hands out. Each bit is one award; the default 67108863 is every award, so an unmodified server behaves as before. An award that is switched off shows as "nobody" rather than disappearing, so the remaining awards keep their names. Awards marked * only ever go to the worst performer, so they are the ones to drop if the server should stay friendly. |
 
 ### g_medics
 
@@ -554,6 +555,39 @@ Development test switches; leave at 0. Default **0**; server (debug).
 | Value | Name | Effect |
 |---:|---|---|
 | 8 | `NQTEST_BIT8` | Test switch read by the weapon code (bit 8). |
+
+### g_endAwards
+
+Which awards the end-of-map screen hands out. Each bit is one award; the default 67108863 is every award, so an unmodified server behaves as before. An award that is switched off shows as "nobody" rather than disappearing, so the remaining awards keep their names. Awards marked * only ever go to the worst performer, so they are the ones to drop if the server should stay friendly. Default **67108863**; server.
+
+| Value | Name | Effect |
+|---:|---|---|
+| 1 | `ENDAWARD_RANKINGOFFICER` | Highest Ranking Officer. |
+| 2 | `ENDAWARD_EXPERIENCE` | Highest Experience Points. |
+| 4 | `ENDAWARD_FRAGGER` | Highest Fragger (most kills). |
+| 8 | `ENDAWARD_HEADSHOTS` | Most Headshots. |
+| 16 | `ENDAWARD_ACCURACY` | Highest Overall Accuracy. |
+| 32 | `ENDAWARD_SPREE` | Best Killing Spree. |
+| 64 | `ENDAWARD_BOUNTY` | Bounty Hunter (most bounty). |
+| 128 | `ENDAWARD_MAPXP` | Map XP Collector (most XP this map). |
+| 256 | `ENDAWARD_WARHERO` | War Hero (best objective play). |
+| 512 | `ENDAWARD_ENGINEER` | Best Engineer. |
+| 1024 | `ENDAWARD_MEDIC` | Best Medic. |
+| 2048 | `ENDAWARD_LIFESAVER` | Life Saver (most revives). |
+| 4096 | `ENDAWARD_KNIFE` | Jack the Ripper (most knife kills). |
+| 8192 | `ENDAWARD_POISON` | Dr. Overdose (most poison kills). |
+| 16384 | `ENDAWARD_EXECUTIONER` | The Executioner (most kills from behind). |
+| 32768 | `ENDAWARD_KICK` | Kick Ass (most kick kills). |
+| 65536 | `ENDAWARD_GOOMBA` | Super Mario (most goomba stomps). |
+| 131072 | `ENDAWARD_PURPLEHEART` | Purple Heart (most deaths, excluding the stunt awards below). |
+| 262144 | `ENDAWARD_GRENADIER` | Best Grenadier (most thrown-grenade kills). |
+| 524288 | `ENDAWARD_RIFLENADE` | Riflenade Master. |
+| 1048576 | `ENDAWARD_PANZERNOOB` | * Panzernoob (most self/team panzer kills). |
+| 2097152 | `ENDAWARD_DARWIN` | * Darwin (most accidental deaths). |
+| 4194304 | `ENDAWARD_NEWTON` | * Isaac Newton (most falling deaths). |
+| 8388608 | `ENDAWARD_NOFRIENDS` | * I Ain't Got No Friends (most team kills, 5 or more). |
+| 16777216 | `ENDAWARD_ARTYSPAM` | * Artillery Spammer. |
+| 33554432 | `ENDAWARD_SOULCOLLECTOR` | Soul Collector (most dog tags). Also needs the dog-tag bit in jp_insanity. |
 
 ## Client (player) settings
 

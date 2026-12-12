@@ -317,6 +317,21 @@ restrict anything.
   engineer's kit. The laser is visible to everyone and only enemies set it
   off. Players switch landmine type (standard, Bouncing Betty, poison gas)
   with alt-fire while holding landmines, or with `/minetype`.
+* **Choosing which end-of-map awards appear.** `g_endAwards` is another bit
+  field, one bit per award; the default `67108863` keeps all 26, so an
+  unmodified server behaves as before. `nqadmin g_endAwards` lists them, and
+  *Bit-flag settings* has the numbers. The usual reason to change it is the
+  five stunt awards, which only ever go to the worst performer: Panzernoob,
+  Darwin, Isaac Newton, No Friends and Artillery Spammer add up to 32505856,
+  so `set g_endAwards 34603007` keeps everything else and stops rewarding the
+  worst players. Award positions are fixed, so a switched-off award shows as
+  nobody rather than disappearing, and the rest keep their names.
+* **Browsing `!help`.** `!help` now shows a contents page rather than the
+  whole command list at once; the old single message was long enough that the
+  engine rejected it. `!help <page>` or `!help <topic>` jumps straight to a
+  page (`admin`, `fun`, `info`, `votes`), and `!help next` / `!help prev`
+  step through. `!help <command>` still prints one command's syntax and
+  required flag.
 * **Switching weapons off.** `g_weaponsOff` (guns) and `g_weaponsOff2`
   (grenades, explosives, tools) have one bit per weapon, covering every ET,
   No Quarter and Jaymod weapon. Add the numbers of the weapons you want gone,

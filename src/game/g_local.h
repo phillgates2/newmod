@@ -2373,6 +2373,7 @@ extern vmCvar_t		jp_falloff;
 extern vmCvar_t		jp_keepAwards;
 extern vmCvar_t		jp_drawBB;
 extern vmCvar_t		jp_insanity;
+extern vmCvar_t		g_endAwards;	// NewMod: end-of-round award bitmask (ENDAWARD_*)
 extern vmCvar_t		nq_War;
 extern vmCvar_t		g_weaponBounce;
 extern vmCvar_t		g_throwDistance;

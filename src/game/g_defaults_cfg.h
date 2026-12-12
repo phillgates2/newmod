@@ -6,7 +6,7 @@
  * The first-boot guide lists every registered cvar. Writable settings appear
  * as "//set name value" with the compiled-in default; read-only and internal
  * ones appear as "// name" under a heading that says a set command will not
- * take. 261 entries in total.
+ * take. 262 entries in total.
  */
 #ifndef G_DEFAULTS_CFG_H
 #define G_DEFAULTS_CFG_H
@@ -68,6 +68,7 @@
 /*:g_dropAmmo                      */ "//set g_dropAmmo 0\n" \
 /*:g_dropHealth                    */ "//set g_dropHealth 0\n" \
 /*:g_dropObj                       */ "//set g_dropObj 0\n" \
+/*:g_endAwards                     */ "//set g_endAwards 67108863\n" \
 /*:g_engineerChargeTime            */ "//set g_engineerChargeTime 30000\n" \
 /*:g_falloff                       */ "//set g_falloff 1\n" \
 /*:g_fastBackStab                  */ "//set g_fastBackStab 0\n" \
