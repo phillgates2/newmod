@@ -143,6 +143,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"userdelete", G_DB_Command, 's', 0, "delete an offline profile with its level and login key (not bans/mutes)", "[target]"},
 	{"userhistory", G_DB_Command, 'e', 0, "show private persistent profile history", "[target]"},
 	{"ozgrant", G_DB_Command, 's', 0, "console-only: grant a connected player an admin level, no login key", "[level] [name|slot#]"},
+	{"ozban", G_DB_Command, 'c', 0, "console-only: show active sanctions sharing an address or machine, then decide", "[name|slot#|GUID] (ip)"},
 	{"levadd", G_DB_Command, 's', 0, "console-only: add an admin level", "[level] [name] [flags]"},
 	{"levedit", G_DB_Command, 's', 0, "console-only: edit an admin level", "[level] [-name|-flags] [value]"},
 	{"levdelete", G_DB_Command, 's', 0, "console-only: delete an unused admin level", "[level]"},
@@ -2065,6 +2066,9 @@ qboolean G_shrubbot_ban(gentity_t *ent, int skiparg) {
 		return qfalse;
 	}
 	g_shrubbot_bans[i] = b;
+	/* Snapshot the machine and address evidence now, while it is certain
+	 * who the target is, so a later GUID change cannot erase the link. */
+	if (G_DB_Enabled()) G_DB_BanIdentity(b->guid, b->ip);
 
 	SP(va("ban: %s^7 is now banned\n", vic->client->pers.netname));
 	_shrubbot_writeconfig();
@@ -2293,6 +2297,7 @@ qboolean G_shrubbot_banguid(gentity_t *ent, int skiparg) {
 		G_globalSoundEnum(GAMESOUND_MISC_BANNED);
 	}
 
+	if ( G_DB_Enabled() ) G_DB_BanIdentity(guid, "");
 	if ( isOnline ) {
 		trap_DropClient(pids[0], va("You have been banned %s, Reason: %s", duration, (*reason) ? reason : "banned by admin"), 0);
 	}
@@ -2496,6 +2501,20 @@ qboolean G_shrubbot_banIP(gentity_t *ent, int skiparg) {
 		G_globalSoundEnum(GAMESOUND_MISC_BANNED);
 	}
 
+	/* An address ban catches whoever is behind it, so snapshot every connected
+	 * identity that currently resolves to it: that is exactly the set a human
+	 * will want to review later. */
+	if ( G_DB_Enabled() ) {
+		int n;
+		for ( n = 0; n < level.maxclients; ++n ) {
+			const char *cip;
+			if ( !level.clients[n].pers.connected || level.clients[n].pers.connected == CON_DISCONNECTED ) continue;
+			cip = level.clients[n].pers.client_ip;
+			if ( !cip[0] || strstr(cip, ip) == NULL ) continue;
+			if ( G_shrubbot_usable_guid(level.clients[n].pers.cl_guid) )
+				G_DB_BanIdentity(level.clients[n].pers.cl_guid, ip);
+		}
+	}
 	if ( isOnline ) {
 		trap_DropClient(pids[0], va("You have been banned %s, Reason: %s", duration, (*reason) ? reason : "banned by admin"), 0);
 	}

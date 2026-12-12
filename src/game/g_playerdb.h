@@ -22,6 +22,8 @@ qboolean G_DB_Reserved(const char *cmd);
 void G_DB_Fingerprint(int slot,const char *value);
 void G_DB_IdleAddress(const char *ip);
 void G_DB_Mac(int slot,const char *hash,const char *device);
+void G_DB_BanEvidence(const char *ip,const char *guid);
+void G_DB_BanIdentity(const char *guid,const char *ip);
 qboolean G_DB_ReadXP(gentity_t *ent, time_t *saved, float *xp);
 qboolean G_DB_WriteXP(gentity_t *ent);
 void G_DB_ResetXP(void);

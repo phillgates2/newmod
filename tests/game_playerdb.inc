@@ -178,7 +178,7 @@ static void test_playerdb(void) {
     snprintf(path,sizeof(path),"%s/players.sqlite3",test_mod_dir);
     struct stat st;CHECK(stat(path,&st)==0&&(st.st_mode&0777)==0600);
     CHECK(dbopen(path,&db)==SQLITE_OK);
-    CHECK(db_number(db,"PRAGMA user_version")==4);
+    CHECK(db_number(db,"PRAGMA user_version")==5);
     CHECK(db_number(db,"SELECT initialized FROM meta")==1);
     setargs(1,"dbimport");CHECK(maintenance("dbimport"));CHECK(db_number(db,"SELECT count(*) FROM levels")==2);
     snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
@@ -319,12 +319,12 @@ static void test_playerdb(void) {
     CHECK(dbclose(copy)==SQLITE_OK);
     /* Verify a version-1 -> version-2 migration with pre-migration backup. */
     close_db();cleanup();
-    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE saved_xp;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
-    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==4);
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE saved_xp;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;DROP TABLE ban_evidence;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==5);
     /* ... and version 2 -> 3 (keys, scope and reports join the database). */
     close_db();cleanup();
-    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);
-    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==4);
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;DROP TABLE ban_evidence;PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==5);
     CHECK(db_number(db,"SELECT count(*) FROM players")==1); /* data survives the migration */
     close_db();cleanup();
     CHECK(dbexec(db,"PRAGMA user_version=999",NULL,NULL,NULL)==SQLITE_OK);
@@ -447,6 +447,108 @@ static void test_playerdb(void) {
                 if(!strcmp(admins[i]->guid,"cccccccccccccccccccccccccccccccc")&&admins[i]->level==5)found2=1;
             CHECK(found2);
         }
+    }
+    /* --- ban evidence: the ban-evasion question ------------------------ */
+    /* Scenario: A is banned. B connects from A's address with a different
+     * GUID, or with the same machine. The module must not auto-ban B (a
+     * household shares both) but must make the link visible. */
+    {
+        void (*snapshot)(const char *,const char *)=sym("G_DB_BanIdentity");
+        void (*evidence)(const char *,const char *)=sym("G_DB_BanEvidence");
+        void (*begin3)(int)=sym("G_DB_Begin"),(*end3)(int)=sym("G_DB_End");
+        qboolean (*saved)(void)=sym("G_DB_Save");
+        qboolean (*banchk)(const char *,const char *,const char *)=sym("G_shrubbot_ban_check");
+        const char *ga="12121212121212121212121212121212";
+        const char *gb="34343434343434343434343434343434";
+        char h1[65];
+        for(int i=0;i<64;++i)h1[i]="0123456789abcdef"[i%16];
+        h1[64]=0;
+        CHECK(db_number(db,"SELECT count(*) FROM ban_evidence")==0);
+
+        /* A joins from 198.51.100.1 with machine h1, then is banned. */
+        snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"%s",ga);
+        snprintf(clients[0].pers.client_ip,sizeof(clients[0].pers.client_ip),"198.51.100.1");
+        lev->time=200000;begin3(0);
+        {
+            void (*mac)(int,const char *,const char *)=sym("G_DB_Mac");
+            mac(0,h1,"eth0");
+        }
+        snapshot(ga,"198.51.100.1");
+        CHECK(db_number(db,"SELECT count(*) FROM ban_evidence")==1);
+        CHECK(db_number(db,"SELECT count(*) FROM ban_evidence WHERE ip='198.51.100.1'")==1);
+        {
+            char want2[600]="";
+            snprintf(want2,sizeof(want2),"SELECT count(*) FROM ban_evidence WHERE identity LIKE '%%%s%%'",h1);
+            CHECK(db_number(db,want2)==1);
+        }
+
+        /* A ban row also makes A an active sanction for the query. */
+        {
+            g_shrubbot_ban_t *b=(g_shrubbot_ban_t *)calloc(1,sizeof(*b));
+            snprintf(b->guid,sizeof(b->guid),"%s",ga);
+            snprintf(b->name,sizeof(b->name),"%s","BannedA");
+            snprintf(b->ip,sizeof(b->ip),"%s","198.51.100.1");
+            snprintf(b->reason,sizeof(b->reason),"%s","cheating");
+            snprintf(b->made,sizeof(b->made),"%s","12/12/26 00:00:00");
+            b->expires=0;
+            bans[0]=b;
+        }
+        CHECK(saved());
+
+        /* B connects from the same address with a different GUID: the query
+         * must name A and must not ban anyone. */
+        reset_messages();
+        evidence("198.51.100.1",gb);
+        CHECK(strstr(console_output,"address 198.51.100.1")!=NULL);
+        CHECK(strstr(console_output,ga)!=NULL);  /* names the banned GUID */
+        CHECK(strstr(console_output,"is also the history of")!=NULL);
+        /* The IP half of evasion is already handled: a plain `ban` records
+         * the address and G_shrubbot_ban_check matches on it, so B coming
+         * back from A's address is refused today. */
+        CHECK(banchk("198.51.100.1",ga,NULL));   /* A's GUID: banned */
+        CHECK(banchk("198.51.100.1",gb,NULL));   /* B, same address: banned too */
+        CHECK(!banchk("203.0.113.42",gb,NULL));  /* B, new address: NOT caught */
+
+        /* B on A's machine, from a different address. A disconnects first:
+         * a slot tracks one session at a time. */
+        end3(0);
+        snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"%s",gb);
+        snprintf(clients[0].pers.client_ip,sizeof(clients[0].pers.client_ip),"203.0.113.42");
+        lev->time=201000;begin3(0);   /* creates B's profile row */
+        {
+            void (*mac)(int,const char *,const char *)=sym("G_DB_Mac");
+            mac(0,h1,"eth0");   /* same adapter, different account */
+        }
+        CHECK(db_number(db,"SELECT count(*) FROM macs WHERE guid LIKE '3434%'")==1);
+        reset_messages();
+        evidence("203.0.113.42",gb);
+        CHECK(strstr(console_output,"machine ")==strstr(console_output,"machine ")&&
+              (strstr(console_output,h1)!=NULL||strstr(console_output,"belongs to both")!=NULL));
+
+        /* The console command is the documented entry point, so drive it too:
+         * console-only, and it resolves a name to the live address. */
+        {
+            qboolean (*cmd2)(gentity_t *)=sym("G_shrubbot_cmd_check");
+            reset_messages();
+            setargs(2,"ozban","Viewer");
+            /* A player is refused at the permission gate, before the
+             * console-only branch is even reached: quiet refusal, no data. */
+            CHECK(!cmd2(&ents[1]));
+            CHECK(strstr(console_output,"ban evidence")==NULL);
+            reset_messages();
+            setargs(1,"ozban");
+            CHECK(cmd2(NULL));                      /* console can, bare */
+            CHECK(strstr(console_output,"ban evidence")!=NULL);
+            /* ...and a player is told nothing about the database contents. */
+            CHECK(!message_contains(1,"PlayerDB:"));
+        }
+        /* A connection with nothing in common is reported as unlinked. */
+        reset_messages();
+        evidence("192.0.2.200","56565656565656565656565656565656");
+        CHECK(strstr(console_output,"nothing links this connection")!=NULL);
+        end3(0);
+        for(int k=0;k<MAX_SHRUBBOT_BANS&&bans[k];++k)free(bans[k]);
+        memset(bans,0,sizeof(void *)*(MAX_SHRUBBOT_BANS+1));
     }
     close_db();cleanup();player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
