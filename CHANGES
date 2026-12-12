@@ -9,6 +9,19 @@
 NewMod change log
 =================
 
+2026-12-12 (0.5) — Arena.ai Agent Mode
+------------------------------------
+* Main menu, credits screens and background art rebuilt. The background was
+  a collage that deleted the middle of the designer's picture and repeated
+  the bottom strip; it now ships the master at 4:3 with nothing cropped.
+* The wordmark is drawn once. The art carries the lockup and the menu no
+  longer keys a second copy over it at a different size.
+* The 640x480 black window panel is gone; the navigation column gets its
+  contrast from a gradient baked into the background instead.
+* Credits rebuilt on one grid, with the closing logo centred at its own
+  aspect instead of a stale hand-tuned offset.
+* Overmars, Trigger Happy and BlackRacoon credited as contributors.
+
 2026-12-12 (ban evidence) — Arena.ai Agent Mode
 ----------------------------------------------
 * New console command `ozban [name|slot#|GUID] (ip)`: correlating a connecting
