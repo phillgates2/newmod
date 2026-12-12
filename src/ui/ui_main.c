@@ -1941,20 +1941,16 @@ ask for real device pixels:
     device_w = w * xscale * (4/3)/aspect
     device_h = h * yscale
 
-The picture is drawn at its own aspect ratio (3:2), as large as will fit
-inside the screen without cropping any of it, and centred. Whatever is left
-over is filled with the same dark green the menus already use, so the bars
-read as part of the frame instead of as letterboxing. Nothing is stretched and
-nothing is cut off, on any shape of screen.
+The picture is stretched to the full width and height of the screen, so the
+menu always fills the display whatever its resolution or shape. This does
+distort the art away from 3:2 on anything that is not 3:2 itself; that is
+deliberate, and it is what keeps the whole menu covered.
 
 Because it is an owner draw, the value of rect in the menu is irrelevant; only
 the shader named by "background" is used.
 =================
 */
 #define OVERZEALOUS_BG_ASPECT   (1536.0f / 1024.0f)   /* the master art */
-/* The dark green the menus sit on, used for whatever the picture cannot
- * cover. Same value as the "colour" item in global.menu. */
-static const vec4_t overzealousBgGreen = { 0.02f, 0.10f, 0.04f, 1.0f };
 /* Deep green rather than black, so the shade belongs to the picture. */
 static const vec4_t overzealousBgScrim = { 0.01f, 0.07f, 0.03f, 0.93f };
 
@@ -1969,7 +1965,9 @@ static const vec4_t overzealousBgScrim = { 0.01f, 0.07f, 0.03f, 0.93f };
 
 static void UI_DrawOverzealousBackground( qhandle_t shader ) {
 	float xscale, yscale, aspect, xcorr;
-	float dev_w, dev_h, pic_w, pic_h, pic_x, pic_y;
+	float dev_w, dev_h;
+	const int steps = 24;
+	int   i;
 
 	if ( !shader ) {
 		return;
@@ -1980,63 +1978,46 @@ static void UI_DrawOverzealousBackground( qhandle_t shader ) {
 	aspect = (float)uiInfo.uiDC.glconfig.vidWidth  / (float)uiInfo.uiDC.glconfig.vidHeight;
 	xcorr  = ( aspect == RATIO43 ) ? 1.0f : ( ( 4.0f / 3.0f ) / aspect );
 
-	/* device pixels produced per unit of the 640x480 space UI_AdjustFrom640
-	   expects (see the note above) */
+	/* Device pixels UI_AdjustFrom640 will produce per unit of 640x480 space
+	   (see the note above this function). */
 	dev_w = xscale * xcorr;
 	dev_h = yscale;
 
-	/* Largest 3:2 rectangle that fits on this screen, centred. */
-	pic_w = (float)uiInfo.uiDC.glconfig.vidWidth;
-	pic_h = pic_w / OVERZEALOUS_BG_ASPECT;
-	if ( pic_h > (float)uiInfo.uiDC.glconfig.vidHeight ) {
-		pic_h = (float)uiInfo.uiDC.glconfig.vidHeight;
-		pic_w = pic_h * OVERZEALOUS_BG_ASPECT;
-	}
-	pic_x = ( (float)uiInfo.uiDC.glconfig.vidWidth  - pic_w ) * 0.5f;
-	pic_y = ( (float)uiInfo.uiDC.glconfig.vidHeight - pic_h ) * 0.5f;
+	/* Stretch to the whole screen. UI_AdjustFrom640 multiplies the width by
+	   dev_w and the height by dev_h, so asking for vidWidth/dev_w by
+	   vidHeight/dev_h cancels that and lands exactly on the edges of the
+	   display, at whatever resolution it is running. */
+	UI_DrawHandlePic( 0.0f, 0.0f,
+	                  (float)uiInfo.uiDC.glconfig.vidWidth  / dev_w,
+	                  (float)uiInfo.uiDC.glconfig.vidHeight / dev_h,
+	                  shader );
 
-	/* Paint the whole screen green first, then the picture over it. The
-	   bars then belong to the frame instead of being empty black. */
-	UI_FillRect( 0, 0, 640, 480, overzealousBgGreen );
-
-	UI_DrawHandlePic( pic_x / dev_w, pic_y / dev_h,
-	                  pic_w / dev_w, pic_h / dev_h, shader );
-
-	/* Now the navigation-column shade, over the picture. It is drawn rather
+	/* Then the navigation-column shade, over the picture. It is drawn rather
 	   than baked into the texture because the picture's position depends on
 	   the screen while the buttons' position does not; a shade baked into the
 	   art drifts away from the column on any screen it was not built for.
-	   Everything here is in device pixels, so it lands under the buttons at
-	   any resolution. */
-	{
-		float sx0 = ( OVERZEALOUS_SCRIM_TO / 640.0f ) * (float)uiInfo.uiDC.glconfig.vidWidth;
-		float sx1 = sx0 + ( OVERZEALOUS_SCRIM_FADE / 640.0f ) * (float)uiInfo.uiDC.glconfig.vidWidth;
-		const int steps = 24;
-		int   i;
 
-		/* Solid under the button column itself, as far as the art reaches. */
-		if ( sx0 > pic_x ) {
-			UI_FillRect( 0, 0, sx0 / dev_w, 480, overzealousBgScrim );
-		}
+	   These coordinates are 640x480 space, the same space the buttons are
+	   placed in, so the shade follows the column on every screen instead of
+	   having to be re-derived here. */
+	UI_FillRect( 0.0f, 0.0f, OVERZEALOUS_SCRIM_TO, 480.0f, overzealousBgScrim );
 
-		/* Then ease it out, so it does not end on a hard vertical edge over
-		   the key art. Additive steps would band; overlapping strips with a
-		   falling alpha read as a gradient at this size. */
-		for ( i = 0; i < steps; ++i ) {
-			float t0 = (float)i / (float)steps;
-			float t1 = (float)( i + 1 ) / (float)steps;
-			float x0 = sx0 + ( sx1 - sx0 ) * t0;
-			float x1 = sx0 + ( sx1 - sx0 ) * t1;
-			float a  = ( 1.0f - t0 );
-			vec4_t c;
+	/* Ease it out, so it does not end on a hard vertical edge over the key
+	   art. Overlapping strips with a falling alpha read as a gradient. */
+	for ( i = 0; i < steps; ++i ) {
+		float t0 = (float)i / (float)steps;
+		float t1 = (float)( i + 1 ) / (float)steps;
+		float x0 = OVERZEALOUS_SCRIM_TO + OVERZEALOUS_SCRIM_FADE * t0;
+		float x1 = OVERZEALOUS_SCRIM_TO + OVERZEALOUS_SCRIM_FADE * t1;
+		float a  = 1.0f - t0;
+		vec4_t c;
 
-			c[0] = overzealousBgScrim[0];
-			c[1] = overzealousBgScrim[1];
-			c[2] = overzealousBgScrim[2];
-			c[3] = overzealousBgScrim[3] * a * a;   /* squared: eased falloff */
+		c[0] = overzealousBgScrim[0];
+		c[1] = overzealousBgScrim[1];
+		c[2] = overzealousBgScrim[2];
+		c[3] = overzealousBgScrim[3] * a * a;   /* squared: eased falloff */
 
-			UI_FillRect( x0 / dev_w, 0, ( x1 - x0 ) / dev_w, 480, c );
-		}
+		UI_FillRect( x0, 0.0f, x1 - x0, 480.0f, c );
 	}
 }
 

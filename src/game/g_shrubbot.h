@@ -133,6 +133,9 @@ qboolean G_shrubbot_cancelvote(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_passvote(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_spec999(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_shuffle(gentity_t *ent, int skiparg);
+/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !botson / !botsoff */
+qboolean G_shrubbot_botson(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_rename(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_gib(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_slap(gentity_t *ent, int skiparg);

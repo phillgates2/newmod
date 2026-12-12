@@ -5690,6 +5690,13 @@ int Bot_Interface_Init()
 	return false;
 }
 
+/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): C-callable wrapper so the
+ * shrubbot commands can tell whether the bot library is loaded. */
+extern "C" qboolean Bot_Interface_Loaded()
+{
+	return IsOmnibotLoaded() ? qtrue : qfalse;
+}
+
 int Bot_Interface_Shutdown()
 {
 	if(IsOmnibotLoaded())
