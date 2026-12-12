@@ -3,13 +3,36 @@
 Added 2026-11-28. Experimental: tested with native fake-engine harnesses and
 cross-compilation, **not a security audit or a live multiplayer certification**.
 
+| Section | Covers |
+| --- | --- |
+| [What this protects](#what-this-protects) | the threat model and the three `g_requireAdminAuth` modes |
+| [Provision an admin with a login key](#provision-an-admin-with-a-login-key-mode-2) | the key ceremony, mode 2 only |
+| [Optional device correlation](#optional-device-correlation--explicit-consent-every-mapconnection) | MAC hashing, with consent |
+| [Hack-detection baseline](#hack-detection-baseline-observe-only-command-timing) | the observe-only timing detector |
+| [Validation](#validation) | what was actually tested |
+| [Unified player store](#unified-player-store) | where credentials live |
+
 ## What this protects
 
 A name, ET GUID, MAC address, disk serial, or client-reported hardware ID is
-**not proof of identity**. Modified clients can copy them. The new default
-`g_requireAdminAuth 1` prevents a copied GUID alone from unlocking that GUID's
-shrubbot admin flags or level. A client must also prove possession of a random,
-privately provisioned 256-bit credential using HMAC-SHA-256.
+**not proof of identity**. Modified clients can copy them.
+
+There are three modes, and they are not equally strong:
+
+| `g_requireAdminAuth` | What an admin needs | Strength |
+| --- | --- | --- |
+| `0` | Nothing. Legacy GUID-only. | Anyone can claim a GUID. Emergency migration only. |
+| `1` (default) | A grant in the database, made by the owner in the console (`ozgrant` or `useredit`). No key, no `/ozauth`. | Stops the accidental and the lazy. Anyone who **learns** a granted GUID can claim it. |
+| `2` | Possession of a random, privately provisioned 256-bit credential, proved with HMAC-SHA-256 via `/ozauth`. | A copied GUID is not enough. This is the mode for a public server with real admins. |
+
+The default is deliberately the middle one. A server owner who runs one
+`ozgrant` line and never thinks about keys again is the normal case, and a
+scheme that demands a key ceremony before the first ban gets configured wrongly
+or not at all. Mode 2 is opt-in for owners who need the stronger guarantee; the
+provisioning procedure below is that mode.
+
+Whatever the mode, the player database must be usable: a broken store refuses
+every admin rather than silently promoting people.
 
 This protects shrubbot authorization, its effective-level API, actor hierarchy,
 per-record permission checks, admin displays, and custom console-command
@@ -26,7 +49,10 @@ strong, and audit server configuration and Lua scripts. Setting
 `g_requireAdminAuth 0` deliberately restores legacy, GUID-only authorization;
 use only as an emergency owner-console migration option, not as a secure mode.
 
-## Provision an admin (required before their first privileged login)
+## Provision an admin with a login key (mode 2)
+
+Required only when `g_requireAdminAuth 2`. On the default mode 1, `ozgrant` in
+the server console is the whole procedure and none of this applies.
 
 1. Back up the deployment. Install matching new **qagame and cgame** modules.
    Start the server, and use its trusted console: `oz_security`. Record the

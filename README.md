@@ -14,7 +14,17 @@ also credited in [PROVENANCE.md](PROVENANCE.md). See [CHANGES](CHANGES) for
 dated changes and [LEGAL](LEGAL) before any deployment or distribution.
 Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
 
-## What is and is not implemented
+## Contents
+
+| Part | Covers |
+| --- | --- |
+| [What this is, and what it is not](#what-this-is-and-what-it-is-not) | Scope, what is implemented, what is not |
+| [Part 1 — Build and test](#part-1--build-and-test) | Toolchain, `make` targets, cross-platform builds |
+| [Part 2 — Install and deploy](#part-2--install-and-deploy) | PK3 and tarball install, prerequisites, bundles |
+| [Part 3 — What the mod adds](#part-3--what-the-mod-adds) | Gameplay, admin, identity, commands |
+| [Part 4 — Reference](#part-4--reference) | Manual, tests, release checklist |
+
+## What this is, and what it is not
 
 * The No Quarter game/client/UI code is the base. A selection of commands
   listed below is adapted to its existing state and permission system.
@@ -65,7 +75,7 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   that is not a complete ABI or security audit. Do not use this development
   build on an Internet-facing production server without further review.
 
-## Build and test
+## Part 1 — Build and test
 
 See the [2026-11-28 bug-sweep and repack report](docs/bug-sweep-2026-11-28.md)
 for that pass's fixes, build/test results, artifact verification, runtime
@@ -92,7 +102,7 @@ The outputs for a default Linux x86-64 build are
 and `build/overzealous/ui.mp.x86_64.so`. `build/` is generated and ignored.
 `make clean` removes it.
 
-### Multi-architecture and cross-platform builds
+### Architecture and platform coverage
 
 ET: Legacy resolves native module filenames by platform and CPU architecture
 (`Sys_GetDLLName`):
@@ -181,7 +191,7 @@ custom-command reload, warnings and restart. No real clients join either
 test. Their empty map and placeholder assets are **not playable** or release
 media. Use `--show-log` to inspect output and `--port` to select a port.
 
-## Single all-OS deployment bundle
+### One bundle for every OS
 
 Run `make -j8 all-dist` to compile all supported platforms and create
 `build/overzealous-all-os.zip`. It contains `ozmod/overzealous-all.pk3` with
@@ -190,9 +200,10 @@ plus five loose server modules (Linux 32/64-bit, Windows 32/64-bit, and
 universal macOS Intel/Apple Silicon), installation instructions,
 security setup, license/provenance notices, and per-file SHA-256 checksums.
 Engine executables and complete game/map media are not included. Read
-`INSTALL.txt` and provision admin credentials before deployment.
+`INSTALL.txt` before deployment; on a fresh server set `g_ownerGUID` and the
+owner is granted automatically on first start.
 
-## Deployment prerequisites
+## Part 2 — Install and deploy
 
 For dedicated-server deployment (including LinuxGSM `etserver`, which runs the
 32-bit `linux-i386` `etlded` binary by default, as well as 64-bit `etlded`),
@@ -211,7 +222,7 @@ note two ET / ET: Legacy engine rules:
    (Intel/Apple Silicon) extract their matching `cgame`/`ui` modules from
    `overzealous-all.pk3`.
 
-### Installing directly from the PK3
+### From the PK3
 
 Copy `overzealous-all.pk3` into your `ozmod` directory. With the server stopped,
 extract **only the matching server module** from the archive into that same
@@ -229,7 +240,7 @@ for the full platform table, checksum verification and required admin setup.
 All 15 modules are also inside the PK3 when using the deployment bundles; the
 bundles simply save server operators this manual extraction step.
 
-### Installing the Linux server tarball
+### From the Linux server tarball
 
 Example deployment into a mod folder (such as `overzealous` or `ozmod`;
 `etmain` is rejected):
@@ -252,7 +263,9 @@ consent. The upstream package checks still issue NQ media warnings; they are
 not proof that all required or authorized assets are installed. Verify the
 server logs, because an engine process can exit successfully after an error.
 
-## Experimental teammate adrenaline
+## Part 3 — What the mod adds
+
+### Teammate adrenaline (experimental)
 
 Both features are disabled by the inherited `g_medics` default of `65`. Bits
 are combined with the server's existing settings; these numbers intentionally
@@ -279,7 +292,7 @@ are combined with the server's existing settings; these numbers intentionally
   it is unavailable while spectating, following or in limbo. It is not Oz's
   full throwing-knife implementation.
 
-## Medic adrenaline and /kill rules
+### Medic adrenaline and /kill rules
 
 * `g_medics` bit `32768` (`MEDIC_NOADRENALINE`) removes adrenaline from medics
   even when `g_adrenaline` has the medic bit `256`: no needle at spawn or at
@@ -298,7 +311,7 @@ are combined with the server's existing settings; these numbers intentionally
   Teammate, self and world damage do not count. The older bit `64` only
   blocks `/kill` for 3 seconds after *taking* damage.
 
-## Engineer laser tripmines and landmine types
+### Engineer tripmines and landmine types
 
 * Engineers carry a **laser tripmine** while `g_tripmines` is above 0
   (default `2` = mines each engineer may have placed at once; `0` turns
@@ -326,7 +339,7 @@ are combined with the server's existing settings; these numbers intentionally
 * The mod uses ET:Legacy's 64-weapon limit again. The M97 is merged into the
   shotgun (it was the same gun).
 
-## Switching weapons on and off
+### Switching weapons on and off
 
 Two bit-field cvars switch every weapon from ET, No Quarter and Jaymod on or
 off. A set bit takes that weapon out of the game: it is greyed out in the
@@ -365,13 +378,23 @@ one-line meaning. It is generated from the module cvar tables by
 from the code; add a meaning in `tools/manual_cvars.py` if one is missing
 (the test suite fails if any cvar lacks one).
 
-## Identity, admin authentication, and detection
+### Identity, admin authentication and detection
 
-**New default:** `g_requireAdminAuth 1`. A copied ET GUID no longer unlocks
-its shrubbot admin level/flags without a privately provisioned credential.
-Owners must enroll existing admins before deployment; otherwise they retain
-only public level-zero access. See the complete
-[setup, privacy notice and threat model](docs/security-identity.md).
+`g_requireAdminAuth` selects how an admin proves who they are, and the
+default (`1`) is the low-friction one:
+
+| Value | An admin needs | Trade |
+| --- | --- | --- |
+| `0` | nothing; legacy GUID-only | spoofable by design, migration only |
+| `1` (default) | an `ozgrant` in the owner's console | no keys or typing; a **learned** GUID can be claimed |
+| `2` | a privately provisioned key, proved with `/ozauth` | a copied GUID is not enough |
+
+Mode 1 exists so that a server owner can grant the first admin with one console
+line instead of a key ceremony. Mode 2 is the opt-in choice for a public server
+with real admins; it needs the enrollment procedure in
+[the identity document](docs/security-identity.md), which also has the privacy
+notice and threat model. A covered GUID in mode 1 is trusted from its next
+connect, so grant before an admin needs the flag rather than after.
 
 * **One player database.** Everything the server keeps about a player is in
   `ozmod/players.sqlite3` (mode 600, read with native OS calls only, never
@@ -381,9 +404,10 @@ only public level-zero access. See the complete
   files (also from `~/.overzealous-private`) and legacy XP save files are
   moved in automatically on first start. Only the copy of a login key an
   admin takes to their PC is ever written as a file.
-* Owner console: `oz_security`, `oz_enroll <GUID>`, `oz_exportkey <GUID>`,
-  `oz_revoke <GUID>`, `dbreports`.
-* Client: `/ozauth <verified-server-scope>` after secure key provisioning.
+* Owner console: `ozgrant <level> <name>`, `oz_security`, `oz_enroll <GUID>`,
+  `oz_exportkey <GUID>`, `oz_revoke <GUID>`, `dbreports`.
+* Client: nothing on the default mode. In mode 2, `/ozauth
+  <verified-server-scope>` after the key is provisioned.
 * Optional: `/ozfingerprint <verified-server-scope>` explicitly consents to
   reading a network MAC and sending/logging **only a server-scoped keyed hash**.
   No automatic collection; declining does not prevent play. `/ozfingerprint off`
@@ -396,7 +420,7 @@ challenge/response resists GUID-only impersonation and passive proof replay,
 not active relay/MITM or key theft. This is not complete aimbot/wallhack
 detection or a production-audited security product.
 
-## Admin system
+### The admin system
 
 The shrubbot admin system has been extended with **fine-grained permission
 flags** so individual privileges can be granted or denied independently of
@@ -431,7 +455,7 @@ Two new console commands manage the engine IP-ban list:
 third argument sets a duration in seconds (clamped to 3600) for flaming
 god mode; `noclip` (or no third argument) retains the legacy toggle.
 
-## Bot callvote commands
+### Bot callvotes
 
 Two bot-related commands are available in the normal `!vote` list when
 Omni-Bot support is compiled in (`WITH_OMNIBOT=1`):
@@ -446,7 +470,7 @@ Both are gated by permission cvars: `vote_allow_bots` and
 use these commands regardless of the cvar. Bot difficulty applies to
 `client->sess.skill[SK_*]` levels used by the Omni-Bot interface.
 
-## Selected commands
+### Selected commands
 
 These use the existing NQ shrubbot dispatcher, level hierarchy and flags.
 `g_shrubbot` defaults to `shrubbot.cfg` and must not be empty; a missing file
@@ -520,7 +544,7 @@ client command in engine debug logs or server-side demos *before* the game
 module receives it, and other plugins or proxies may also retain it. This is
 not end-to-end private messaging; protect those logs and recordings as well.
 
-## Shrubbot configuration compatibility and security
+### Shrubbot configuration compatibility
 
 Treat the shrubbot file as **privileged server configuration**. Custom
 `[command]` templates execute through the server console; their configured
@@ -573,7 +597,7 @@ files before testing or migrating; the inherited binary save format is
 platform-dependent. With `g_playerDB 1`, saved XP lives in the player database
 and existing XP files in `g_XPSaveDirectory` are imported once at startup.
 
-## First-boot settings guide
+### The generated settings guide
 
 A fresh server writes `overzealous-server.cfg` into the mod folder the first
 time it starts, and never touches it again. The top of the file explains the
@@ -602,7 +626,9 @@ something to paste. `server_motd0` sits in the identity section: its default is
 `^dNo Quarter`, and `^d` is read as a colour escape, so the text would be drawn
 in an unexpected colour.
 
-## Manual (PDF)
+## Part 4 — Reference
+
+### The manual (PDF)
 
 [docs/Overzealous-Manual.pdf](docs/Overzealous-Manual.pdf) collects everything
 in one document: an operator guide (docs/manual/operator-guide.md), this README,
@@ -612,7 +638,7 @@ every bit-flag setting, vote, client/console command, Lua function, weapon and c
 changes with `python3 tools/make_manual.py` (needs `pip install reportlab`); the
 layout and colour scheme are defined there, so the styling survives a rebuild.
 
-## Tests and release checklist
+### Test and release checklist
 
 The suite exercises selected syscall marshalling and layouts, 64-player team
 packet limits, parser boundaries in all three modules, full-capacity shrubbot

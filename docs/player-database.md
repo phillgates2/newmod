@@ -8,6 +8,14 @@ bundled `jaymod-2.2.0/` contains media/client files and an empty `.dat`, not
 server/database source. Command behavior was consulted in the acknowledged
 Jaymod source; implementation here uses NQ gameplay and permissions.
 
+| Section | Covers |
+| --- | --- |
+| [Enable and initialize](#enable-and-initialize-server-owner) | the `g_playerDB` switch and first boot |
+| [One database for everything](#one-database-for-everything-about-a-player) | what a player row holds |
+| [Private location and backups](#private-location-and-backups) | where the file lives, how to back it up |
+| [Command structure](#command-structure) | the console and chat command families |
+| [Stored information, limits and privacy](#stored-information-limits-and-privacy) | retention, bounds and what is not kept |
+
 ## Enable and initialize (server owner)
 
 `g_playerDB` defaults to **1**, latched; restart the game/server after changing
