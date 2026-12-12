@@ -126,17 +126,17 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+16), $evalfloat(NAME_R), 10, "^8jetPilot", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+16), $evalfloat(ROLE_W), 10, "Project lead, programming, design, HUD, UI", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+16, NAME_R, 10, "^8jetPilot", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+16, ROLE_W, 10, "Project lead, programming, design, HUD, UI", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+28), $evalfloat(NAME_R), 10, "^8Overmars", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+28), $evalfloat(ROLE_W), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+28, NAME_R, 10, "^8Overmars", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+28, ROLE_W, 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+40), $evalfloat(NAME_R), 10, "^8Trigger Happy", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+40), $evalfloat(ROLE_W), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+40, NAME_R, 10, "^8Trigger Happy", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+40, ROLE_W, 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+52), $evalfloat(NAME_R), 10, "^8BlackRacoon", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+52), $evalfloat(ROLE_W), 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+52, NAME_R, 10, "^8BlackRacoon", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+52, ROLE_W, 10, "Contributor", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Inherited No Quarter team.
 //
@@ -160,14 +160,14 @@ menuDef {
 		decoration
 	}
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+88), $evalfloat(NAME_R), 10, "^8Meyerinchains", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+88), $evalfloat(ROLE_W), 10, "Models, skins, animations, UI, 2D art", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+88, NAME_R, 10, "^8Meyerinchains", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+88, ROLE_W, 10, "Models, skins, animations, UI, 2D art", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+100), $evalfloat(NAME_R), 10, "^8Jaqubo^1SS", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+100), $evalfloat(ROLE_W), 10, "Programming, design, concept", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+100, NAME_R, 10, "^8Jaqubo^1SS", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+100, ROLE_W, 10, "Programming, design, concept", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-	LABELWHITE( 0, $evalfloat(HDR_Y+112), $evalfloat(NAME_R), 10, "^8Jay^4Bird", .2, ITEM_ALIGN_RIGHT, 0, 8 )
-	LABELWHITE( $evalfloat(ROLE_L), $evalfloat(HDR_Y+112), $evalfloat(ROLE_W), 10, "Debugging, optimisation, Linux, Mac", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( 0, HDR_Y+112, NAME_R, 10, "^8Jay^4Bird", .2, ITEM_ALIGN_RIGHT, 0, 8 )
+	LABELWHITE( ROLE_L, HDR_Y+112, ROLE_W, 10, "Debugging, optimisation, Linux, Mac", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Testers //
 
@@ -193,39 +193,39 @@ menuDef {
 // by a fraction of the window, which is why the columns drifted out of line.
 #define COL_W	((WINDOW_WIDTH-PAD*2)/4)
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+150), $evalfloat(COL_W), 10, "Baron Von Grinch", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+150), $evalfloat(COL_W), 10, "Hot Rocks", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+150), $evalfloat(COL_W), 10, "CrazyMex", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+150), $evalfloat(COL_W), 10, "Wilson", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+150, COL_W, 10, "Baron Von Grinch", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+150, COL_W, 10, "Hot Rocks", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+150, COL_W, 10, "CrazyMex", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+150, COL_W, 10, "Wilson", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+160), $evalfloat(COL_W), 10, "Kurai*Samurai", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+160), $evalfloat(COL_W), 10, "Warlord", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+160), $evalfloat(COL_W), 10, "Empulse", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+160), $evalfloat(COL_W), 10, "Shalashaska", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+160, COL_W, 10, "Kurai*Samurai", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+160, COL_W, 10, "Warlord", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+160, COL_W, 10, "Empulse", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+160, COL_W, 10, "Shalashaska", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+170), $evalfloat(COL_W), 10, "Stryker", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+170), $evalfloat(COL_W), 10, "AtRocitY", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+170), $evalfloat(COL_W), 10, "Doug The Unforgiven", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+170), $evalfloat(COL_W), 10, "Mayhem", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+170, COL_W, 10, "Stryker", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+170, COL_W, 10, "AtRocitY", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+170, COL_W, 10, "Doug The Unforgiven", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+170, COL_W, 10, "Mayhem", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+180), $evalfloat(COL_W), 10, "Kamikaze", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+180), $evalfloat(COL_W), 10, "Tool", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+180), $evalfloat(COL_W), 10, "WhoopsAzz", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+180), $evalfloat(COL_W), 10, "Easykill", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+180, COL_W, 10, "Kamikaze", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+180, COL_W, 10, "Tool", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+180, COL_W, 10, "WhoopsAzz", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+180, COL_W, 10, "Easykill", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+190), $evalfloat(COL_W), 10, "Latron", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+190), $evalfloat(COL_W), 10, "BoZo", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+190), $evalfloat(COL_W), 10, "Druid", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+190), $evalfloat(COL_W), 10, "Serpentor", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+190, COL_W, 10, "Latron", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+190, COL_W, 10, "BoZo", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+190, COL_W, 10, "Druid", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+190, COL_W, 10, "Serpentor", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+200), $evalfloat(COL_W), 10, "MadMan", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+200), $evalfloat(COL_W), 10, "The_Shadow", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+200), $evalfloat(COL_W), 10, "Meatshield", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*3), $evalfloat(HDR_Y+200), $evalfloat(COL_W), 10, "GilrodTheSlayer", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+200, COL_W, 10, "MadMan", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+200, COL_W, 10, "The_Shadow", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+200, COL_W, 10, "Meatshield", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*3, HDR_Y+200, COL_W, 10, "GilrodTheSlayer", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
-	LABELWHITE( $evalfloat(PAD), $evalfloat(HDR_Y+210), $evalfloat(COL_W), 10, "Catcher", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W), $evalfloat(HDR_Y+210), $evalfloat(COL_W), 10, "Meyerinchains", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
-	LABELWHITE( $evalfloat(PAD+COL_W*2), $evalfloat(HDR_Y+210), $evalfloat(COL_W), 10, "jetPilot", .2, ITEM_ALIGN_CENTER, (COL_W/2), 8 )
+	LABELWHITE( PAD, HDR_Y+210, COL_W, 10, "Catcher", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W, HDR_Y+210, COL_W, 10, "Meyerinchains", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+	LABELWHITE( PAD+COL_W*2, HDR_Y+210, COL_W, 10, "jetPilot", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
 
 // Special Thanks //
 
@@ -248,11 +248,11 @@ menuDef {
 // These are paragraphs, not a grid, so they start at the page margin and run
 // the full width. Centring each line separately (the old approach) left every
 // row starting at a different x.
-	LABELWHITE( $evalfloat(PAD+120), $evalfloat(HDR_Y+246), $evalfloat(WINDOW_WIDTH-PAD*2-120), 10, "^7The ^9ShitStorm^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( $evalfloat(PAD+120), $evalfloat(HDR_Y+260), $evalfloat(WINDOW_WIDTH-PAD*2-120), 10, "^7The ^8SplashDamage^7 community for answering our noob questions", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( $evalfloat(PAD+120), $evalfloat(HDR_Y+274), $evalfloat(WINDOW_WIDTH-PAD*2-120), 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( $evalfloat(PAD+120), $evalfloat(HDR_Y+288), $evalfloat(WINDOW_WIDTH-PAD*2-120), 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( $evalfloat(PAD+120), $evalfloat(HDR_Y+302), $evalfloat(WINDOW_WIDTH-PAD*2-120), 10, "^7Every player who reported a bug and kept coming back", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+246, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^9ShitStorm^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+260, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^8SplashDamage^7 community for answering our noob questions", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+274, WINDOW_WIDTH-PAD*2-120, 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+288, WINDOW_WIDTH-PAD*2-120, 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+302, WINDOW_WIDTH-PAD*2-120, 10, "^7Every player who reported a bug and kept coming back", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Buttons //
 

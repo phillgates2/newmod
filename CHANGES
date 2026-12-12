@@ -9,8 +9,26 @@
 NewMod change log
 =================
 
-2026-12-12 (0.7 - help paging, end awards) — Arena.ai Agent Mode
-----------------------------------------------------------------
+2026-12-12 (0.7 - help paging, end awards, credits and background) — Arena.ai Agent Mode
+-----------------------------------------------------------------------------------------
+* CREDITS and EXIT GAME opened nothing: two `.menu` files were being rejected
+  by the engine, silently, because neither fault is a build error.
+  `credits_quit.menu` used `$evalfloat(LOGOBAR_WIDTH)` after its `#define` went
+  missing ("couldn't parse menu item keyword rect"), and
+  `credits_no_quarter.menu` passed `$evalfloat(...)` into 46 `LABELWHITE`
+  calls, which wrap their arguments in `$evalfloat` already, producing
+  `$evalfloat($evalfloat(...))` ("can't evaluate evalfloat"). Restored the
+  define and unwrapped the arguments. Two tests read the menus the way the
+  engine does, so a repeat fails the build instead of shipping.
+* The menu background no longer distorts. The art is 3:2, the menu is a fixed
+  4:3 space, and the engine scales that space to the screen with a widescreen
+  correction on top - so on 16:9 the picture was stretched into the left three
+  quarters with a grey band beside it. It is now drawn by
+  `UI_DrawOverzealousBackground` (new `UI_OVERZEALOUS_BG` owner draw), which
+  fits it to the real screen at its own aspect and centres it, filling the
+  remainder with the menu green. The button-column shade moved out of the
+  texture and into the same code, because a baked shade drifts off the column
+  once the art starts moving.
 * Version 0.7. `mod_version` and `GAME_VERSION` are now `0.7`; a 0.7 client
   and server only talk to each other, as with every earlier release. Both
   features below are server-side, so 0.7 does not require a client update to

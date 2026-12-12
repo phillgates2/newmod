@@ -7,9 +7,47 @@ vote, cvar, weapon and Lua function, extracted from the source code.
 
 ## What's new in 0.7
 
-0.7 is a server-side release: nothing in it changes what a player sees unless
-an admin asks for it. It fixes `!help` and adds control over the end-of-map
-awards.
+0.7 fixes `!help`, adds control over the end-of-map awards, and repairs two
+menu bugs that stopped players seeing the credits and the artwork.
+
+### Credits
+
+The CREDITS screen and EXIT GAME both opened nothing at all. Two independent
+faults, both silent:
+
+* `credits_quit.menu` drew its logo strip with `$evalfloat(LOGOBAR_WIDTH)` but
+  the `#define` for it had gone missing. The engine answered "couldn't parse
+  menu item keyword rect", refused the whole file, and the quit screen had no
+  menu to show.
+* `credits_no_quarter.menu` - the screen the CREDITS button opens - passed
+  `$evalfloat(...)` into 46 `LABELWHITE` calls, whose macro wraps its
+  arguments in `$evalfloat` itself. Every one of those became
+  `$evalfloat($evalfloat(...))`, which the menu compiler rejects. Same result:
+  "can't evaluate evalfloat", file refused, button dead.
+
+Neither showed up as a build error, because `.menu` files are read at run time.
+Both now have a test that reads the menus the way the engine does.
+
+### The menu background
+
+The key art is 3:2. The menu is drawn in a fixed 4:3 space, and the engine
+scales that space to the screen and then applies a widescreen correction, so
+on a 16:9 monitor the picture was stretched into the left three quarters with
+an empty grey band down the right side.
+
+It is now an owner draw: the UI code measures the actual screen, fits the
+picture to it at its own aspect, and centres it. Nothing is stretched and
+nothing is cropped, on any screen from 4:3 to ultrawide. Whatever space the
+picture cannot fill is painted in the mod's own dark green, so it reads as a
+frame rather than as letterboxing.
+
+The shading behind the menu buttons used to be baked into the texture. It
+could not stay there once the art started moving to suit the screen: a shade
+baked at 28% of the art's width covered half the wordmark on a wide monitor.
+It is drawn from the button column's own coordinates now, so it stays under
+the buttons at any resolution.
+
+### `!help` and the end-of-map awards
 
 `!help` used to assemble every command an admin could use into a single
 message. A full admin can use 77 of them, which overran the engine's
@@ -28,8 +66,9 @@ unchanged; see *Everyday operation* for how to drop the stunt awards.
 `GAME_VERSION` moves to `Overzealous 0.7`. Because the mod's name is part of
 the client/server handshake, 0.6 clients cannot join a 0.7 server and the
 reverse is also true: everyone has to update together. The reason for taking
-that cost is that the two builds now differ in what an admin can do, and
-telling them apart is worth more than avoiding one round of downloads.
+that cost is that the two builds now differ in what an admin can do and in
+what a player sees, and telling them apart is worth more than avoiding one
+round of downloads.
 
 Gameplay is unchanged from 0.6.
 

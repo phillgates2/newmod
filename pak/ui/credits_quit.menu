@@ -41,6 +41,12 @@ menuDef {
 	
 // Logo //
 
+// LOGOBAR_WIDTH is the width of the five-logo strip further down this screen.
+// It is used to centre that strip and has to stay in step with the rects that
+// draw it; dropping it here left "$evalfloat(LOGOBAR_WIDTH)" undefined and the
+// whole menu failed to parse, so the credits screen never appeared.
+#define LOGOBAR_WIDTH 96+16+96+16+64+16+64
+
 // Centred on the window at the texture's own aspect (492x54 -> 246x27).
 // The old rects carried a hand-tuned +57 x offset left over from a logo bar
 // that no longer exists, which pushed the wordmark past the right margin.
