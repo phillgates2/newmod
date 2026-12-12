@@ -59,53 +59,23 @@ def save(img, name):
     return out
 
 
-def _fit(src, out_w, out_h):
-    """Scale the master to the full width and extend its edges to fill.
+def _fit(src, out_w):
+    """The master art at the texture size, with its own aspect kept.
 
-    What went wrong before: the old version kept a thin band of game panels,
-    deleted everything between 0.265 and 0.745 of the height, and repeated the
-    bottom strip. That is where the flat green slab and the floating Discord
-    bar came from - the background was a collage of two fragments, not the
-    designer's picture.
+    There used to be a 4:3 target here, because the menu was a fixed 4:3 space
+    and the background was a plain full-screen shader item. That forced a
+    choice between cropping the art (which slices the World of Tanks logo) and
+    refilling the extra rows by stretching its own edge pixels (which is not
+    the picture the designer drew). Neither was right, and on a 16:9 window
+    the engine then squashed the result into three quarters of the width
+    anyway.
 
-    Cropping to the menu's aspect is the obvious fix, but the master is 3:2
-    and the menu 4:3, so a centre crop throws away about 12% of the width and
-    slices the ET: Legacy and World of Tanks logos in half. Instead the art is
-    scaled to the full width and the leftover rows are filled by extending the
-    master's own edge rows. The top of the master is the dark crown of the
-    game panels and the bottom is the deep green behind the Discord strip, so
-    the extension reads as part of the picture and nothing is cut off.
+    The background is now placed by UI_DrawOverzealousBackground, which sizes
+    it to the player's actual screen at this same aspect, so the texture can
+    simply be the artwork. Only the width is given; the height follows.
     """
     w, h = src.size
-    scaled = src.resize((out_w, max(1, round(out_w * h / w))), Image.LANCZOS)
-    if scaled.size[1] >= out_h:
-        # taller than needed: trim equally from the top and bottom
-        extra = scaled.size[1] - out_h
-        top = extra // 2
-        return scaled.crop((0, top, out_w, top + out_h))
-
-    canvas = Image.new("RGB", (out_w, out_h))
-    canvas.paste(scaled, (0, 0))
-    pad = out_h - scaled.size[1]
-    top_pad = pad // 2
-    # The scaled art moves down by top_pad; fill above with row 0 and below
-    # with the last row, each eased slightly darker so the seam is invisible.
-    canvas = Image.new("RGB", (out_w, out_h))
-    canvas.paste(scaled, (0, top_pad))
-    px = scaled.load()
-    out = canvas.load()
-    for y in range(top_pad):
-        k = 0.82 + 0.18 * (y / max(1, top_pad))   # darken toward the outer edge
-        for x in range(out_w):
-            r, g, b = px[x, 0]
-            out[x, y] = (int(r * k), int(g * k), int(b * k))
-    bottom_start = top_pad + scaled.size[1]
-    for y in range(bottom_start, out_h):
-        k = 0.94 - 0.12 * ((y - bottom_start) / max(1, out_h - bottom_start))
-        for x in range(out_w):
-            r, g, b = px[x, scaled.size[1] - 1]
-            out[x, y] = (int(r * k), int(g * k), int(b * k))
-    return canvas
+    return src.resize((out_w, max(1, round(out_w * h / w))), Image.LANCZOS)
 
 
 # Width of the navigation scrim, as a fraction of the menu. main.menu puts its
@@ -145,8 +115,19 @@ def _scrim(img):
 
 
 def crop_background(src):
-    """4:3 menu background: the master's composition, shaded for the menu."""
-    return _scrim(_fit(src, 1024, 768))
+    """Menu background: the master's own composition, untouched.
+
+    1024 wide keeps the art's 3:2 aspect, so it is 683 tall. The UI scales it
+    to fit whatever screen is in use; nothing is cropped here.
+
+    The navigation-column shading used to be baked in here. It cannot be any
+    more: the art is now placed against the player's real screen, so how much
+    of its width sits behind the button column changes with the aspect ratio.
+    A shade baked once covered 28% of the art and swallowed the left half of
+    the lockup on a wide screen. UI_DrawOverzealousBackground draws it instead,
+    from the button column's own coordinates.
+    """
+    return _fit(src, 1024)
 
 
 def _key_letters(img, keep):

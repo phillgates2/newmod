@@ -12,6 +12,8 @@ import pathlib
 import re
 import unittest
 
+from PIL import Image
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 UI = ROOT / "pak" / "ui"
 
@@ -124,43 +126,55 @@ class RebrandTest(unittest.TestCase):
                       "the background must fill the 640x480 menu")
 
     def test_background_texture_keeps_the_master_aspect(self):
-        """A stretched background distorts the logos; check the fit maths.
+        """The menu background must BE the designer's art, not a rebuilt one.
 
-        The master is 3:2 and the menu 4:3. The generator scales to full width
-        and extends the master's own edge rows, so the texture is 4:3 and no
-        logo is cropped off the sides.
+        The texture is no longer forced to 4:3. It used to be, either by
+        cropping the sides (which cuts the World of Tanks logo in half) or by
+        extending the master's edge rows (which invents picture that was never
+        drawn). On a 16:9 window the engine then squashed even that into three
+        quarters of the width. The texture now keeps 3:2 and
+        UI_DrawOverzealousBackground fits it to the real screen.
         """
         tex_w, tex_h = _tga_size(UI / "assets" / "overzealous_bg.tga")
-        self.assertAlmostEqual(tex_w / tex_h, 4 / 3, delta=0.02,
-                               msg="menu background %dx%d is not 4:3"
+        self.assertAlmostEqual(tex_w / tex_h, 3 / 2, delta=0.02,
+                               msg="menu background %dx%d is not the 3:2 master"
                                    % (tex_w, tex_h))
 
-    def test_background_is_shaded_behind_the_navigation_column(self):
-        """The left edge of the art is darkened for the menu buttons.
+    def test_background_is_shaded_at_draw_time_not_baked_in(self):
+        """The button column is shaded, and the shading follows the buttons.
 
-        main.menu cannot provide that contrast itself: a translucent panel in
-        the UI sits over the letters at full strength and its hard edge cuts
-        across the game panels. The gradient is baked into the texture instead,
-        so this checks the shading exists and fades out before the lockup.
+        It used to be painted into the texture at a fixed fraction of its
+        width. That only works while the texture is always placed the same
+        way, which stopped being true when the art started being fitted to the
+        player's screen: a shade baked at 28% of the art covered the left half
+        of the lockup on a wide screen. So the texture must now be the art and
+        nothing else, and the shading has to be drawn from the button column's
+        own coordinates.
         """
-        w, h, rows = _tga_pixels(UI / "assets" / "overzealous_bg.tga")
+        # The shipped texture must be a plain resize of the master: compare
+        # several columns, which a baked gradient would throw off.
+        src = Image.open(ROOT / "tools" / "ui_assets" / "overzealous_bg.png").convert("RGB")
+        tex = Image.open(UI / "assets" / "overzealous_bg.tga").convert("RGB")
 
-        def mean_lum(row, fx0, fx1):
-            seg = row[int(w * fx0):int(w * fx1)]
-            return sum(r * 299 + g * 587 + b * 114 for r, g, b in seg) / (1000 * len(seg))
+        def col_lum(im, fx):
+            small = im.resize((100, 50))
+            px = small.load()
+            c = min(99, int(100 * fx))
+            return sum(0.299 * px[c, y][0] + 0.587 * px[c, y][1] +
+                       0.114 * px[c, y][2] for y in range(50)) / 50
 
-        # Sample several rows: the shade is a vertical band, so one row could
-        # land in a dark patch of the art and pass by accident.
-        samples = [rows[int(h * f)] for f in (0.18, 0.35, 0.50, 0.65, 0.80)]
-        col = sum(mean_lum(r, 0.02, 0.16) for r in samples) / len(samples)
-        far = sum(mean_lum(r, 0.62, 0.94) for r in samples) / len(samples)
+        for fx in (0.02, 0.10, 0.30, 0.62, 0.90):
+            self.assertAlmostEqual(
+                col_lum(tex, fx), col_lum(src, fx), delta=4,
+                msg="overzealous_bg.tga differs from the master at x=%.2f: "
+                    "the shade is baked in again" % fx)
 
-        # The far side of the art must stay bright (the lockup and the game
-        # panels), and the column must be materially darker than it - without
-        # the shade the two differ by well under 2x.
-        self.assertGreater(far, 45, "the art is shaded too far across (lum %.0f)" % far)
-        self.assertLess(col, far * 0.55,
-                        "navigation column is not shaded (%.0f vs %.0f)" % (col, far))
+        # and the UI must draw the shade instead, from the button column's
+        # position in the same 640x480 space main.menu uses
+        code = read(ROOT / "src" / "ui" / "ui_main.c")
+        self.assertIn("UI_DrawOverzealousBackground", code)
+        self.assertIn("OVERZEALOUS_SCRIM_TO", code)
+        self.assertIn("overzealousBgScrim", code)
 
     def test_no_orphan_background_textures(self):
         """Nothing ships a texture no menu loads.
@@ -295,19 +309,81 @@ class RebrandTest(unittest.TestCase):
 
         The layout constants are plain arithmetic for this reason, and the
         labels wrap them exactly once.
+
+        Checking for the literal "$evalfloat($evalfloat" is not enough, and
+        that gap shipped a broken build: credits_no_quarter.menu called
+        LABELWHITE( 0, $evalfloat(HDR_Y+16), ... ) 46 times. That text contains
+        no nesting - the macro's own $evalfloat(LABELWHITE_Y) wraps it, and only
+        then does it become $evalfloat($evalfloat(...)). The engine rejected it
+        with "couldn't parse menu item keyword rect", the menu never loaded, so
+        CREDITS and EXIT GAME both opened nothing at all. Any macro argument is
+        wrapped before use, so it must never arrive pre-wrapped.
         """
-        for screen in ("credits_no_quarter.menu", "credits_quit.menu",
-                       "credits_additional.menu"):
-            text = read(UI / screen)
+        macros = read(UI / "menumacros.h")
+        # which macros wrap their arguments in $evalfloat themselves?
+        wrapping = set()
+        for name, _args, body in re.findall(
+                r"^#define\s+(\w+)\(([^)]*)\)\s*(.*?)(?=^#define|\Z)",
+                macros, re.M | re.S):
+            if "$evalfloat" in body:
+                wrapping.add(name)
+        self.assertIn("LABELWHITE", wrapping, "LABELWHITE no longer wraps its arguments")
+
+        for menu in sorted(UI.glob("*.menu")):
             # Comments describe the hazard and name the pattern; only real
             # directives matter here.
-            code = "\n".join(line.split("//")[0] for line in text.splitlines())
-            self.assertNotIn("$evalfloat($evalfloat", code, screen)
+            code = "\n".join(line.split("//")[0] for line in read(menu).splitlines())
+            self.assertNotIn("$evalfloat($evalfloat", code, menu.name)
             # a define must not carry its own $evalfloat, or every use nests
-            for name, value in __import__("re").findall(
-                    r"^#define\s+(\w+)\s+(.+)$", code, __import__("re").M):
+            for name, value in re.findall(r"^#define\s+(\w+)\s+(.+)$", code, re.M):
                 self.assertNotIn("$evalfloat", value,
-                                 "%s: #define %s already wraps $evalfloat" % (screen, name))
+                                 "%s: #define %s already wraps $evalfloat" % (menu.name, name))
+            # and no call may hand a wrapping macro an argument already wrapped
+            for macro in wrapping:
+                for call in re.findall(r"\b%s\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)" % macro,
+                                       code):
+                    for arg in call.split(","):
+                        self.assertNotIn(
+                            "$evalfloat", arg,
+                            "%s: %s(...) is given $evalfloat(%s); the macro wraps it "
+                            "already, so this nests and the menu will not parse"
+                            % (menu.name, macro, arg.strip()))
+
+    def test_menus_define_every_constant_they_use(self):
+        """A menu that uses a name it never defines does not parse at all.
+
+        credits_quit.menu drew its logo strip with $evalfloat(LOGOBAR_WIDTH)
+        but the #define was dropped when the logo block was rewritten. The
+        engine's answer was "couldn't parse menu item keyword rect" twice, the
+        menu refused to load, and both CREDITS and EXIT GAME opened nothing -
+        with no build error, because .menu files are not compiled here.
+        """
+        # constants the shared headers provide
+        provided = set()
+        for header in (UI / "menudef.h", UI / "menumacros.h"):
+            provided |= set(re.findall(r"^[ \t]*#define\s+(\w+)",
+                                       read(header), re.M))
+
+        for menu in sorted(UI.glob("*.menu")):
+            code = "\n".join(line.split("//")[0] for line in read(menu).splitlines())
+            defined = set(re.findall(r"^[ \t]*#define\s+(\w+)", code, re.M))
+            included = set(re.findall(r'#include\s+"ui/([\w.]+)"', code))
+            avail = provided if included else set()
+            for name in set(re.findall(r"\$evalfloat\s*\(\s*([A-Za-z_]\w*)", code)):
+                self.assertTrue(
+                    name in defined or name in avail,
+                    "%s uses $evalfloat(%s) but never defines it - the menu "
+                    "will not parse" % (menu.name, name))
+
+            # Named layout constants are worth naming: a menu that references
+            # a WINDOW_*/CREDITS_*/LOGO* style macro must define it, even
+            # though such a name would also parse as a bare identifier.
+            for name in set(re.findall(r"\b((?:[A-Z][A-Z0-9_]*_)?"
+                                      r"(?:WIDTH|HEIGHT|_Y|_Z|PAD|_L|_R|_W))\b", code)):
+                self.assertTrue(
+                    name in defined or name in avail,
+                    "%s references the layout constant %s but never defines it "
+                    "- the menu will not parse" % (menu.name, name))
 
     def test_menus_txt_loads_no_phantom_files(self):
         """Every menu menus.txt loads must exist somewhere, at least upstream.

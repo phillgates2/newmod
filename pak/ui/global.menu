@@ -59,14 +59,22 @@ menuDef {
 		decoration
 	}
 
-	// The overzealous-gamers key art, full width, at the menu's own aspect.
-	// The master already carries the wordmark, the game panels and the Discord
-	// strip, so the menu draws none of those on top: repeating them is what put
-	// a second lockup over the first.
+	// The overzealous-gamers key art. The master already carries the wordmark,
+	// the game panels and the Discord strip, so the menu draws none of those on
+	// top: repeating them is what put a second lockup over the first.
+	//
+	// This is an owner draw rather than a plain shader item. The menu is a fixed
+	// 4:3 space and UI_AdjustFrom640 squashes a full-screen item to (4/3)/aspect
+	// of the window's width, so on a 16:9 screen the art was stretched into the
+	// left three quarters with a dead band beside it. UI_OVERZEALOUS_BG asks the
+	// UI code to size and place it for the screen the player actually has, at
+	// the art's own 3:2 aspect. rect is ignored; the shader is not.
 	itemDef {
 		name		"overzealous_bg"
 		rect		0 0 640 480
 		style		WINDOW_STYLE_SHADER
+		type		ITEM_TYPE_OWNERDRAW
+		ownerdraw	UI_OVERZEALOUS_BG
 		background	"ui/assets/overzealous_bg"
 		visible		1
 		decoration

@@ -325,6 +325,9 @@
 #define UI_MB_MAP					300
 #define UI_MB_TITLE					301
 #define UI_MB_OBJECTIVES			302
+// Overzealous, Arena.ai, 2026-12-12: the menu background, drawn so that the
+// designer's 3:2 art is never stretched, whatever shape the player's screen is.
+#define UI_OVERZEALOUS_BG			303
 
 #define VOICECHAT_GETFLAG			"getflag"				// command someone to get the flag
 #define VOICECHAT_OFFENSE			"offense"				// command someone to go on offense
