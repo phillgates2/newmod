@@ -141,6 +141,7 @@ DESCRIPTIONS = {
     "omnibot_enable": "1 = load Omni-Bot (separate library required).",
     "omnibot_path": "Folder containing the Omni-Bot library.",
     "omnibot_flags": "Omni-Bot options bit field; see Bit-flag settings.",
+    "omnibot_maxbots": "How many bots !botson asks the bot library to field (0 = no count given).",
     "g_allowBotSwap": "1 = allow bots to be swapped for joining humans.",
     "lua_modules": "Space-separated Lua scripts to load.",
     "lua_allowedModules": "SHA-1 allow list of Lua scripts (empty = any).",

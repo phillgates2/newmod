@@ -56,7 +56,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"passvote",	G_shrubbot_passvote,	'V', 0,				"passes the vote currently taking place", ""},
 	{"spec999",		G_shrubbot_spec999,		'P', 0,				"moves 500-999 pingers to the spectator team", ""},
 	{"shuffle",		G_shrubbot_shuffle,		'S', 0,				"shuffle the teams to try and even them", ""},
-	{"botson",		G_shrubbot_botson,		'B', SCMDF_TYRANNY, "switches Omni-bot on: loads the bot library and allows bots to join from now on", ""},
+	{"botson",		G_shrubbot_botson,		'B', SCMDF_TYRANNY, "switches Omni-bot on and, with a number, tells it how many bots to field", "(^hnumber^9)"},
 	{"botsoff",	G_shrubbot_botsoff,		'B', SCMDF_TYRANNY, "switches Omni-bot off: removes bots from the game and stops new ones joining", ""},
 	{"rename",		G_shrubbot_rename,		'N', SCMDF_TYRANNY, "renames a player", "[^3name|slot#^9] [^3new name^9]"},
 	{"gib",			G_shrubbot_gib,			'g', SCMDF_TYRANNY, "insantly gibs a player", "(^3name|slot#^9) (^hreason^9)"},
@@ -3525,7 +3525,16 @@ usage:
  * the library through its own "load"/"unload" console command, which is what
  * actually takes effect now. !botsoff also drops the bots that are in the game
  * at the time; "off" that leaves three bots playing would be a surprise.
+ *
+ * !botson takes an optional count: "!botson 6" turns bots on and brings the
+ * server up to six bots. Without a number it turns bots on and leaves the
+ * count alone, as before.
  */
+
+/* The most bots !botson will add in one go. A typo like "!botson 600" should
+ * not try to fill 600 slots; the server caps out anyway, but each attempt
+ * walks ClientConnect and prints a failure. */
+#define NM_MAXBOT_LIMIT 64
 
 static int NM_CountBots(void) {
     int i, count = 0;
@@ -3552,7 +3561,23 @@ static void NM_ReportBots(gentity_t *ent, const char *what) {
 }
 
 qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
-    if (g_OmniBotEnable.integer && Bot_Interface_Loaded()) {
+    int want = -1;      /* -1: no count given, leave the bots alone */
+
+    /* Optional count. Anything that is not a plain number is ignored rather
+     * than rejected, so "!botson" and "!botson now" both just switch on. */
+    if (Q_SayArgc() > 1 + skiparg) {
+        char arg[16];
+
+        Q_SayArgv(1 + skiparg, arg, sizeof(arg));
+        if (arg[0] >= '0' && arg[0] <= '9') {
+            want = atoi(arg);
+            if (want > NM_MAXBOT_LIMIT) {
+                want = NM_MAXBOT_LIMIT;
+            }
+        }
+    }
+
+    if (g_OmniBotEnable.integer && Bot_Interface_Loaded() && want < 0) {
         NM_ReportBots(ent, "already on");
         return qtrue;
     }
@@ -3567,7 +3592,35 @@ qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
     }
 
     _shrubbot_log(ent, "botson", skiparg);
-    NM_ReportBots(ent, "now on");
+
+    if (want < 0) {
+        NM_ReportBots(ent, "now on");
+        return qtrue;
+    }
+
+    /* Bring the server up to `want` bots.
+     *
+     * The game module cannot add a bot by itself. Adding one means calling
+     * ClientConnect and then letting the engine call ClientBegin. ClientConnect
+     * leaves the client at CON_CONNECTING, and CON_CONNECTED is set in exactly
+     * one place - inside ClientBegin - which the game reaches only through the
+     * GAME_CLIENT_BEGIN callback the engine makes. There is no syscall to ask
+     * for it, so a bot connected from here would sit at CON_CONNECTING and
+     * never enter the world.
+     *
+     * What the game can do is state the desired count and let the bot library
+     * fill it, because the library adds bots through its own engine handle.
+     */
+    trap_Cvar_Set("omnibot_maxbots", va("%d", want));
+    trap_Cvar_Update(&g_OmniBotMaxBots);
+    trap_SendConsoleCommand(EXEC_APPEND, va("bot maxbots %d\n", want));
+
+    if (ent) {
+        SBP(va("^dbots: ^9on^7 - asked for ^3%d^7 bot(s), ^3%d^7 already playing^7. "
+               "The bot library adds them over the next few seconds.", want, NM_CountBots()));
+    }
+    G_Printf("^dbots: ^9on^7 - omnibot_maxbots set to %d; %d bot(s) playing now. "
+             "The bot library fills to the count.\n", want, NM_CountBots());
     return qtrue;
 }
 
@@ -3593,6 +3646,11 @@ qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
 
         trap_DropClient(i, "bots switched off", 0);
     }
+
+    /* Clear the count as well, so bots do not come back the next time the
+     * library is loaded. */
+    trap_Cvar_Set("omnibot_maxbots", "0");
+    trap_Cvar_Update(&g_OmniBotMaxBots);
 
     if (Bot_Interface_Loaded()) {
         trap_SendConsoleCommand(EXEC_APPEND, "bot unload\n");

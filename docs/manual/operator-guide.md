@@ -5,7 +5,26 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.7.2
+## What's new in 0.7.3
+
+0.7.3 lets `!botson` take a bot count, so an admin can say how many bots to
+field instead of only switching them on.
+
+### !botson <number>
+
+`!botson 6` turns bots on and tells the bot library to field six of them. The
+number is remembered in `omnibot_maxbots`, so it survives a map change, and
+`!botsoff` clears it back to 0.
+
+The count is carried out by the bot library, not by the game. Adding a bot
+means `ClientConnect` and then `ClientBegin`, and only the engine can call
+`ClientBegin`; a bot connected from the game module would never leave the
+connecting state. The library adds bots through its own handle, so it is told
+the count and does the adding.
+
+Bots arrive over the next few seconds rather than instantly.
+
+## What 0.7.2 changed
 
 0.7.2 makes the main menu artwork fill the whole screen and adds `!botson` and
 `!botsoff`.
@@ -29,15 +48,22 @@ the trade for having the menu cover the display, and it was asked for.
 `!botson` and `!botsoff` switch Omni-bot during play. Both are tyranny
 commands, so they need `g_tyranny 1` and a `B` flag.
 
-* `!botson` sets `omnibot_enable 1` and loads the bot library. Bots can then
-  join as usual.
-* `!botsoff` sets `omnibot_enable 0`, removes the bots that are in the game,
-  and unloads the library.
+* `!botson` sets `omnibot_enable 1` and loads the bot library. Add a number to
+  say how many bots you want: `!botson 6` asks for six. The count is handed to
+  the bot library, which brings bots in over the next few seconds.
+* `!botsoff` sets `omnibot_enable 0` and `omnibot_maxbots 0`, removes the bots
+  that are in the game, and unloads the library.
 
 Setting the cvar alone would not be enough. `omnibot_enable` is only read once,
 when the game module starts, so the commands also drive the library's own
 `bot load` and `bot unload` console commands. The cvar change is what makes the
 choice stick on the next map.
+
+One thing the game module cannot do is add a bot by itself. A bot joins through
+`ClientConnect` followed by `ClientBegin`, and only the engine can call
+`ClientBegin`, so a bot the game module connected for itself would never leave
+the connecting state. `!botson <number>` therefore asks the library for the
+count and lets the library do the adding.
 
 ### What 0.7 changed
 
@@ -97,8 +123,8 @@ page is 536 bytes, so the limit is out of reach.
 are handed out. It defaults to all of them, so an unmodified server is
 unchanged; see *Everyday operation* for how to drop the stunt awards.
 
-`GAME_VERSION` moves to `Overzealous 0.7.2`. Because the mod's name is part of
-the client/server handshake, a 0.7.2 client and a 0.7 server will not talk to
+`GAME_VERSION` moves to `Overzealous 0.7.3`. Because the mod's name is part of
+the client/server handshake, a 0.7.3 client and a 0.7 server will not talk to
 each other, and the same goes for 0.6: everyone has to update together. The reason for taking
 that cost is that the two builds now differ in what an admin can do and in
 what a player sees, and telling them apart is worth more than avoiding one
