@@ -70,6 +70,9 @@ extern "C" {
 #define	GIANT_HEIGHT			48
 
 #define	NUM_CROSSHAIRS			16
+// How many crosshair textures actually ship. NUM_CROSSHAIRS is a menu
+// range, not an asset list: retail ET has a..i and nothing beyond.
+#define	SHIPPED_CROSSHAIRS		9	/* a..i */
 
 // Ridah, trails
 #define	STYPE_STRETCH			0

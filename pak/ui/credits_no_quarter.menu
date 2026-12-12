@@ -175,7 +175,7 @@ menuDef {
 		name		"headerBetaTester"
 		group		GROUP_NAME
 		rect		$evalfloat(PAD) $evalfloat(HDR_Y+132) $evalfloat(WINDOW_WIDTH-PAD*2) 12
-		text		"^2SHIT STORM CLAN - TESTING AND SUPPORT"
+		text		"^2OVERZEALOUS COMMUNITY - TESTING AND SUPPORT"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.25
@@ -248,7 +248,7 @@ menuDef {
 // These are paragraphs, not a grid, so they start at the page margin and run
 // the full width. Centring each line separately (the old approach) left every
 // row starting at a different x.
-	LABELWHITE( PAD+120, HDR_Y+246, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^9ShitStorm^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+246, WINDOW_WIDTH-PAD*2-120, 10, "^7Our playtesters and the ^9Overzealous^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( PAD+120, HDR_Y+260, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^8SplashDamage^7 community for answering our noob questions", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( PAD+120, HDR_Y+274, WINDOW_WIDTH-PAD*2-120, 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( PAD+120, HDR_Y+288, WINDOW_WIDTH-PAD*2-120, 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
@@ -256,10 +256,9 @@ menuDef {
 
 // Buttons //
 
-// The closing ShitStorm logo that used to float at y=355 with a hand-tuned
-// offset is gone from here: at the window's real size it landed on top of the
-// last thanks lines. The clan is credited by name in the testers heading
-// above, which is what the logo was standing in for.
+// The closing logo that used to float at y=355 with a hand-tuned offset is
+// gone from here: at the window's real size it landed on top of the last
+// thanks lines. The people it stood for are credited by name above.
 
 	BUTTON( 6, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-24), 18, "BACK", .3, 14, close credits_no_quarter ; open main )
 	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-24, .34*(WINDOW_WIDTH-24), 18, "SPLASHDAMAGE", .3, 14, close credits_no_quarter ; open credits_splashdamage )

@@ -174,7 +174,9 @@ void AssetCache() {
 	uiInfo.uiDC.Assets.checkboxCheckNot = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NOT );
 	uiInfo.uiDC.Assets.checkboxCheckNo = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NO );
 
-	for( n = 0; n < NUM_CROSSHAIRS; n++ ) {
+	// Only 'a'..'i' ship; asking for the rest logs a warning on every menu
+	// build. See the note in cg_main.c.
+	for( n = 0; n < NUM_CROSSHAIRS && n < SHIPPED_CROSSHAIRS; n++ ) {
 		uiInfo.uiDC.Assets.crosshairShader[n] = trap_R_RegisterShaderNoMip( va("gfx/2d/crosshair%c", 'a' + n ) );
 		uiInfo.uiDC.Assets.crosshairAltShader[n] = trap_R_RegisterShaderNoMip( va("gfx/2d/crosshair%c_alt", 'a' + n ) );
 	}

@@ -1529,7 +1529,12 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.compassShader =				trap_R_RegisterShaderNoMip( "gfx/2d/compass.tga" );
 	cgs.media.buddyShader =					trap_R_RegisterShaderNoMip( "sprites/buddy.tga" );
 
-	for ( i = 0 ; i < NUM_CROSSHAIRS ; ++i ) {
+	// Only 'a'..'i' are shipped by the retail assets. NUM_CROSSHAIRS is 16, so
+	// the old loop also asked for j..p, which have never existed anywhere:
+	// fourteen "shader not found" warnings on every map load, for crosshairs
+	// no player could select. The rest stay at handle 0, which the draw path
+	// already treats as "no crosshair".
+	for ( i = 0 ; i < NUM_CROSSHAIRS && i < SHIPPED_CROSSHAIRS ; ++i ) {
 		cgs.media.crosshairShader[i] = trap_R_RegisterShader( va("gfx/2d/crosshair%c", 'a'+i) );
 		cg.crosshairShaderAlt[i] = trap_R_RegisterShader( va("gfx/2d/crosshair%c_alt", 'a'+i) );
 	}

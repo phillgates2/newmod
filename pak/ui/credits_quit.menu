@@ -94,24 +94,6 @@ menuDef {
 
 #define CREDITS_Y	32+4
 	
-// OSP //
-/*
-	itemDef {
-		name		"headerSSC"
-		group		GROUP_NAME
-		rect		6 $evalfloat(CREDITS_Y-4) $evalfloat(WINDOW_WIDTH-12) 12
-		text		"Developed by the ShitStorm Community"
-		textfont	UI_FONT_ARIBLK_16
-		textstyle	ITEM_TEXTSTYLE_SHADOWED
-		textscale	.25
-		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
-		textaligny	0
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-*/	
 	LABELWHITE( 6, CREDITS_Y+2, .5*(WINDOW_WIDTH-36), 10, "^>S.S.jetPilot", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-200), 8 )
 	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+2, .5*(WINDOW_WIDTH-36), 10, "Project Leader, Programming, Design,", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+14, .5*(WINDOW_WIDTH-36), 10, "Concept, Research, HUD, UI", .2, ITEM_ALIGN_LEFT, 0, 8 )
@@ -135,7 +117,7 @@ menuDef {
 		name		"headerBetaTester"
 		group		GROUP_NAME
 		rect		6 $evalfloat(CREDITS_Y+95+14+16) $evalfloat(WINDOW_WIDTH-12) 12
-		text		"Thanks to the Shit Storm clan for all their support"
+		text		"Thanks to the Overzealous community for all their support"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.25
@@ -204,34 +186,14 @@ menuDef {
 		decoration
 	}
 	
-	LABELWHITE( 6, CREDITS_Z+180, WINDOW_WIDTH-12, 8, "-The ^>ShitStorm^7 community for support and feedback during development.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
+	LABELWHITE( 6, CREDITS_Z+180, WINDOW_WIDTH-12, 8, "-Our playtesters and the ^>Overzealous^7 community for support and feedback during development.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 	LABELWHITE( 6, CREDITS_Z+192, WINDOW_WIDTH-12, 8, "-The ^8SplashDamage^7 community for answering our noob questions.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 	LABELWHITE( 6, CREDITS_Z+204, WINDOW_WIDTH-12, 8, "-^BMr^P.^GMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 	LABELWHITE( 6, CREDITS_Z+216, WINDOW_WIDTH-12, 8, "^7-ETPub for their source as the base of this mod", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 
 
 
-	itemDef {
-		name		"logoSSShadow"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+110+16+1+6) $evalfloat(14+345+1) 108 54
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_ss"
-		forecolor	0 0 0 1
-		visible		1
-		decoration
-	}
-
-	itemDef {
-		name		"logoSS"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+110+16-1+6) $evalfloat(14+345-1) 108 54
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_ss"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-	
-	LABELWHITE( 6, CREDITS_Z+296, WINDOW_WIDTH-12, 8, "Visit www.shitstorm.org for more info", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-24)), 8 )
+	LABELWHITE( 6, CREDITS_Z+296, WINDOW_WIDTH-12, 8, "Visit www.overzealousgamers.com for more info", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-24)), 8 )
 
 // Buttons //
 
