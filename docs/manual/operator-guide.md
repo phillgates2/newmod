@@ -5,10 +5,29 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in this build
+## What's new in 0.5
 
-Changes since the last released build (PR #14 and PR #15). Defaults leave the
-existing game the same, except that engineers now carry a tripmine.
+0.5 is a presentation release: the menu, credits screens and background art
+were rebuilt. Gameplay is unchanged from 0.4. Defaults leave an existing game
+the same, except that engineers still carry a tripmine.
+
+| Change | What you see |
+| --- | --- |
+| Main menu rebuilt | The background art is now the whole picture the designer drew, at 4:3 with nothing cropped. It used to be a collage that deleted the middle and repeated the bottom strip, which is why the lower half of the screen was a flat green slab. |
+| One wordmark | The art carries the lockup, so the menu no longer keys a second copy over it at a different size. That double-draw was the smeared "OV ERZEALOUS" text. |
+| No black panel | The 640x480 window panel that painted 80% black over the screen is gone. The navigation column gets its contrast from a gradient baked into the background, so the art stays visible behind the buttons. |
+| Credits rebuilt | One grid: names right-align to a column, roles left-align from another, so the blocks and the tester list share the same edges. The closing logo is centred at its own aspect instead of a hand-tuned offset. |
+| New credits | Overmars, Trigger Happy and BlackRacoon are listed as contributors. Upstream No Quarter credits are unchanged. |
+
+Since 0.4 the ban-evasion tooling also landed, described under *Stopping ban
+evasion*: `!ban` records the target's address, so a new GUID from the same
+address is already refused, and the console-only `ozban` correlates a live
+connection with existing sanctions without banning anyone.
+
+### Earlier feature releases
+
+The following arrived before 0.5 and are still described throughout this
+guide.
 
 | Feature | How to use it | Default |
 | --- | --- | --- |

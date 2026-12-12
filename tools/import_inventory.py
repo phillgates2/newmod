@@ -150,7 +150,20 @@ def weapons(path):
 
 
 def fmt_set(names):
-    return ", ".join(f"`{name}`" for name in sorted(names)) or "None found in scanned surface."
+    """Render a name set for inline prose.
+
+    Short sets stay as a comma run, which reads fine in a sentence. A set of
+    twenty or more names does not: it becomes an unreadable band of text that
+    wraps unpredictably and is impossible to scan for one name. Those are
+    emitted as an indented bullet list instead, which also stops the line
+    length blowing out past the manual's column width.
+    """
+    ordered = sorted(names)
+    if not ordered:
+        return "None found in scanned surface."
+    if len(ordered) <= 8:
+        return ", ".join(f"`{name}`" for name in ordered)
+    return "\n" + "\n".join(f"    * `{name}`" for name in ordered)
 
 
 def main():

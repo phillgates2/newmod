@@ -55,11 +55,17 @@ INSTALL FROM THE PK3
 4. Launch a compatible engine with +set fs_game ozmod (plus your existing
    map, network and server settings). Inspect the startup log and test with a
    matching client. Existing NQ/Jaymod/Oz client binaries are not substitutes.
-5. IMPORTANT: g_requireAdminAuth defaults to 1. Independently verify admins
-   and provision their private credentials before relying on in-game access.
-   Read docs/security-identity.md inside the PK3 or source repository. The
-   server keeps every login key inside ozmod/players.sqlite3; never put a
-   .key file or the database in a PK3, Git or a game download folder.
+5. ADMINS: g_requireAdminAuth defaults to 1, so an admin needs no key. With
+   the player connected, run this in the SERVER console:
+
+       ozgrant <level> <name|slot#>
+
+   and that GUID is trusted from its next connect. Mode 2
+   (g_requireAdminAuth 2) restores the private-key /ozauth challenge; only
+   then are credentials provisioned, as described in
+   docs/security-identity.md inside the PK3 or source repository. The server
+   keeps any login key inside ozmod/players.sqlite3; never put a .key file or
+   the database in a PK3, Git or a game download folder.
 6. Runtime data (all in ozmod/players.sqlite3, mode 600): every player's
    profile, XP, level, bans, mutes, and identity history - every IP address
    they connect from and a per-server device hash of their adapter's MAC.
@@ -72,7 +78,7 @@ INSTALL FROM THE PK3
    and that GUID is trusted from its next connect. g_requireAdminAuth 2
    restores the private-key /ozauth challenge. Timing detection is
    observe-only and never automatically kicks/bans players.
-6. Verify extracted files against the PK3's SHA256SUMS. For example, extract
+7. Verify extracted files against the PK3's SHA256SUMS. For example, extract
    the PK3 to an empty temporary folder and run sha256sum -c SHA256SUMS there
    (or use an equivalent SHA-256 verification tool). Never extract all assets
    over a live server just to verify them. Retain credentials outside the
@@ -124,10 +130,13 @@ FRESH SERVER (only ET: Legacy installed)
      ozmod/default_comp.cfg           empty template for the comp vote
      ozmod/mapvoteinfo.txt            map-vote history (g_gametype 6)
    The log prints each file it creates and the path of the key copy.
-4. Copy admin-<scope>-<GUID>.key privately (SFTP/SCP) into your game's ozmod
-   folder (Linux ~/.etlegacy/ozmod, Windows Documents\ETLegacy\ozmod) - the
-   name is already right - then delete it from the server and type
-   /ozauth <scope> in game. Lost it? Run oz_exportkey <GUID> on the server.
+4. That is it for a normal server: g_ownerGUID made you Owner on first start,
+   and ozgrant makes anyone else an admin, with no key and nothing to type.
+   The key copy exists for g_requireAdminAuth 2 only. For that mode, copy
+   admin-<scope>-<GUID>.key privately (SFTP/SCP) into your game's ozmod folder
+   (Linux ~/.etlegacy/ozmod, Windows Documents\ETLegacy\ozmod) - the name is
+   already right - then delete it from the server and type /ozauth <scope> in
+   game. Lost it? Run oz_exportkey <GUID> on the server.
 Not created (third-party data): GeoIP.dat for g_countryflags 1.
 
 UNIFIED PLAYER/ADMIN DATABASE (enabled by default)

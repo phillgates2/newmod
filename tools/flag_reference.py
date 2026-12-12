@@ -522,11 +522,24 @@ def markdown():
            "| Turn the Jaymod molotov on | `set g_weaponsOff2 0` (default 4096 = molotov off) |",
            "",
            "## Server settings", ""]
-    toc = ", ".join("[%s](#%s)" % (c, c.lower()) for c, *_ in server)
-    out += [toc, ""]
+    # A single comma-run of 36 links is unreadable and impossible to scan.
+    # One link per line in a table gives every cvar its own row with its
+    # current default, which is what someone looking up a bit field wants.
+    out += ["| Cvar | Default | Summary |", "| --- | ---: | --- |"]
+    for cvar, default, _scope, summary, _rows in server:
+        out.append("| [%s](#%s) | %s | %s |"
+                   % (cvar, cvar.lower(), default, summary.replace("|", "\\|")))
+    out.append("")
     for section, tables in (("server", server), ("client", client)):
         if section == "client":
-            out += ["## Client (player) settings", "", "Players set these in their own config.", ""]
+            out += ["## Client (player) settings", "",
+                    "Players set these in their own config. A client bit field is "
+                    "read by the cgame, so the server cannot change it for them.", ""]
+            out += ["| Cvar | Default | Summary |", "| --- | ---: | --- |"]
+            for cvar, default, _scope, summary, _rows in tables:
+                out.append("| [%s](#%s) | %s | %s |"
+                           % (cvar, cvar.lower(), default, summary.replace("|", "\\|")))
+            out.append("")
         for cvar, default, scope, summary, rows in tables:
             out += ["### %s" % cvar, "", "%s Default **%s**; %s." % (summary, default, scope), "",
                     "| Value | Name | Effect |", "|---:|---|---|"]

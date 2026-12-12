@@ -36,6 +36,23 @@ the same name appears once per module with that module's own flags.
 Set these in the server config or on the console. The default is the
 value the module registers when the cvar is not set anywhere.
 
+| Section | Cvars |
+| --- | ---: |
+| [Map voting and campaigns](#map-voting-and-campaigns) | 12 |
+| [Voting](#voting) | 29 |
+| [Admin, bans and chat](#admin-bans-and-chat) | 24 |
+| [Security and the player database](#security-and-the-player-database) | 6 |
+| [XP and skills](#xp-and-skills) | 16 |
+| [Match and teams](#match-and-teams) | 37 |
+| [Logging, reports and messages](#logging-reports-and-messages) | 17 |
+| [Bots and Lua](#bots-and-lua) | 8 |
+| [Debugging](#debugging) | 12 |
+| [Gameplay and other](#gameplay-and-other) | 120 |
+| [Client cvars](#client-cvars-cg_) | 191 |
+| [UI cvars](#ui-cvars-ui_) | 186 |
+| [Bit-flag cvars](#bit-flag-cvars) | — |
+| [Cvars without a one-line description](#cvars-without-a-one-line-description) | — |
+
 ### Map voting and campaigns
 
 | Cvar | Default | Flags | Meaning |

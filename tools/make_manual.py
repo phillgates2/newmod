@@ -146,13 +146,24 @@ def c_unescape(s):
 
 
 # ---------------------------------------------------------------- inline markup
-def inline(text):
-    """Markdown inline markup -> reportlab paragraph markup."""
+def inline(text, dark_bg=False):
+    """Markdown inline markup -> reportlab paragraph markup.
+
+    `dark_bg` is set for cells on the dark table header. The code colour is a
+    dark red chosen to read on white; on the dark green header a colour tag
+    wins over the paragraph's own white, so the same markup renders nearly
+    black on near-black. On a dark background the span keeps the header's
+    colour and only changes the typeface.
+    """
     parts = re.split(r"(`[^`]+`)", text)
     out = []
     for p in parts:
         if p.startswith("`") and p.endswith("`") and len(p) > 1:
-            out.append('<font name="DVM" size="-0.6" color="#5a1515">%s</font>' % escape(p[1:-1]))
+            if dark_bg:
+                out.append('<font name="DVM" size="-0.6">%s</font>' % escape(p[1:-1]))
+            else:
+                out.append('<font name="DVM" size="-0.6" color="#5a1515">%s</font>'
+                           % escape(p[1:-1]))
             continue
         p = escape(p)
         p = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", p)          # links -> text
@@ -174,7 +185,7 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
         cells = []
         for c, val in enumerate(row):
             if header and r == 0:
-                cells.append(Paragraph(inline(val), S["cellh"]))
+                cells.append(Paragraph(inline(val, dark_bg=True), S["cellh"]))
             else:
                 st = S["cellm"] if c in mono_cols else S["cell"]
                 cells.append(Paragraph(inline(val) if c not in mono_cols else escape(val), st))
@@ -274,6 +285,24 @@ def H(text, level):
     return Heading('<a name="%s"/>%s' % (key, text), level, key)
 
 
+def column_width(rows, c):
+    """Proportional width for one markdown-table column.
+
+    Measured in characters, but not just the longest line: a column's fair
+    share depends on how much text it actually carries. Taking the maximum
+    row length gives a "Default" column holding "off" the same weight as a
+    column holding a paragraph, so the short column sprawls and the long one
+    wraps to a ribbon. The mean length, with the longest cell as a floor,
+    keeps a column of short values narrow and gives the prose columns the
+    space they need.
+    """
+    cells = [len(r[c]) for r in rows]
+    longest, mean = max(cells), sum(cells) / len(cells)
+    # Weight mostly by the mean, but never squeeze below what the longest
+    # single value needs to stay on one or two lines.
+    return min(max(mean * 1.35, longest * 0.55, 9), 70)
+
+
 def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
     """Convert the markdown subset used in this repository to flowables.
 
@@ -337,8 +366,7 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
                 i += 1
             ncol = max(len(r) for r in rows)
             rows = [r + [""] * (ncol - len(r)) for r in rows]
-            lens = [max(len(r[c]) for r in rows) for c in range(ncol)]
-            widths = [min(max(l, 10), 70) for l in lens]
+            widths = [column_width(rows, c) for c in range(ncol)]
             flow.append(table(rows, widths))
             flow.append(Spacer(1, 5))
             continue

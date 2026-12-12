@@ -17,7 +17,43 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 
 ## Server settings
 
-[g_medics](#g_medics), [g_adrenaline](#g_adrenaline), [g_slashKill](#g_slashkill), [g_friendlyFire](#g_friendlyfire), [g_weapons](#g_weapons), [g_weaponsOff](#g_weaponsoff), [g_weaponsOff2](#g_weaponsoff2), [g_weaponItems](#g_weaponitems), [g_unlockWeapons](#g_unlockweapons), [g_skills](#g_skills), [g_classChange](#g_classchange), [g_asblock](#g_asblock), [g_goombaFlags](#g_goombaflags), [g_realism](#g_realism), [g_realHead](#g_realhead), [g_XPSave](#g_xpsave), [g_XPDecay](#g_xpdecay), [g_announcer](#g_announcer), [g_censorPenalty](#g_censorpenalty), [g_disableComplaints](#g_disablecomplaints), [g_voting](#g_voting), [g_mapVoteFlags](#g_mapvoteflags), [g_logOptions](#g_logoptions), [jp_insanity](#jp_insanity), [nq_War](#nq_war), [nq_security](#nq_security), [nq_noq](#nq_noq), [nq_playerspawning](#nq_playerspawning), [omnibot_flags](#omnibot_flags), [g_antiwarp](#g_antiwarp), [g_debugBullets](#g_debugbullets), [g_debugPlayerHitboxes](#g_debugplayerhitboxes), [g_serverInfo](#g_serverinfo), [nq_scriptMode](#nq_scriptmode), [nq_test](#nq_test)
+| Cvar | Default | Summary |
+| --- | ---: | --- |
+| [g_medics](#g_medics) | 65 | Medic behaviour (65 = 1 + 64). |
+| [g_adrenaline](#g_adrenaline) | 0 | Who gets adrenaline and what it does. A class only gets the needle when its bit is set. |
+| [g_slashKill](#g_slashkill) | 0 | Rules for the /kill (suicide) command. Combine at most one charge rule (1, 2 or 4) with any restrictions; without a charge rule you respawn with a full bar. |
+| [g_friendlyFire](#g_friendlyfire) | 1 | Team damage. |
+| [g_weapons](#g_weapons) | 0 | Weapon tweaks. |
+| [g_weaponsOff](#g_weaponsoff) | 0 | Guns to switch off: a set bit takes that weapon out of the game (limbo menu, spawn, pickups, /give, live). Scoped, deployed and silenced modes follow their base weapon. If every primary of a class is off, it spawns with its pistol. |
+| [g_weaponsOff2](#g_weaponsoff2) | 4096 | Grenades, explosives, tools and moves to switch off, same rules as g_weaponsOff. The default 4096 keeps the Jaymod molotov off; set 0 (or remove 4096) to turn it on. |
+| [g_weaponItems](#g_weaponitems) | 1 | Dropped weapons. |
+| [g_unlockWeapons](#g_unlockweapons) | 0 | Let a class pick up any weapon. |
+| [g_skills](#g_skills) | 0 | Keep skill rewards when you change class (jp_keepAwards). |
+| [g_classChange](#g_classchange) | 0 | Take the class of a dead teammate's body. |
+| [g_asblock](#g_asblock) | 0 | Air strike blocking. |
+| [g_goombaFlags](#g_goombaflags) | 25 | Jumping on heads (goomba); 25 = 1 + 8 + 16. |
+| [g_realism](#g_realism) | 96 | Realism options (96 = 32 + 64). |
+| [g_realHead](#g_realhead) | 1 | Hit boxes. |
+| [g_XPSave](#g_xpsave) | 0 | Keep XP across disconnects and maps. |
+| [g_XPDecay](#g_xpdecay) | 0 | XP decay over time. |
+| [g_announcer](#g_announcer) | 127 | Server announcements (127 = 1 to 64). |
+| [g_censorPenalty](#g_censorpenalty) | 1 | What happens to players who use censored words (g_censor). |
+| [g_disableComplaints](#g_disablecomplaints) | 0 | No team-kill complaints for kills by: |
+| [g_voting](#g_voting) | 0 | Vote counting. |
+| [g_mapVoteFlags](#g_mapvoteflags) | 0 | Map voting (g_gametype 6). |
+| [g_logOptions](#g_logoptions) | 0 | Extra log output. |
+| [jp_insanity](#jp_insanity) | 0 | Fun modes. |
+| [nq_War](#nq_war) | 0 | War mode: everyone spawns with only the enabled weapons and lots of ammo. |
+| [nq_security](#nq_security) | 0 | Connection security. |
+| [nq_noq](#nq_noq) | 0 | NOQ (Lua/SQL admin system) integration. |
+| [nq_playerspawning](#nq_playerspawning) | 0 | Spawn points. |
+| [omnibot_flags](#omnibot_flags) | 0 | Omni-bot options (needs a WITH_OMNIBOT build). |
+| [g_antiwarp](#g_antiwarp) | 1 | Warp handling for lagging clients. |
+| [g_debugBullets](#g_debugbullets) | 0 | Bullet debugging. Bit 1 is a flag; values 2, 3 and 4 are thresholds (2 = weapon traces, 3 = plus head boxes, 4 = plus full traces). |
+| [g_debugPlayerHitboxes](#g_debugplayerhitboxes) | 0 | Draw player hitboxes for debugging. |
+| [g_serverInfo](#g_serverinfo) | 1 | Which optional entries are advertised in serverinfo. |
+| [nq_scriptMode](#nq_scriptmode) | 0 | No Quarter map-script compatibility switches. |
+| [nq_test](#nq_test) | 0 | Development test switches; leave at 0. |
 
 ### g_medics
 
@@ -521,7 +557,20 @@ Development test switches; leave at 0. Default **0**; server (debug).
 
 ## Client (player) settings
 
-Players set these in their own config.
+Players set these in their own config. A client bit field is read by the cgame, so the server cannot change it for them.
+
+| Cvar | Default | Summary |
+| --- | ---: | --- |
+| [cg_announcer](#cg_announcer) | 1 | Announcer. |
+| [cg_autoAction](#cg_autoaction) | 0 | Automatic actions per map. |
+| [cg_drawCrosshairNames](#cg_drawcrosshairnames) | 1 | Names under the crosshair. |
+| [cg_drawKillSpree](#cg_drawkillspree) | 2 | Spree display. |
+| [cg_goatSound](#cg_goatsound) | 3 | Goat sound for knife kills. |
+| [cg_hitSounds](#cg_hitsounds) | 1 | Hit sounds. |
+| [cg_locations](#cg_locations) | 3 | Location names. |
+| [cg_popupMessageFilter](#cg_popupmessagefilter) | 0 | Hide popup messages. |
+| [cg_smallFont](#cg_smallfont) | 8 | Use the small font for: |
+| [cg_spectator](#cg_spectator) | 3 | Spectator view. |
 
 ### cg_announcer
 

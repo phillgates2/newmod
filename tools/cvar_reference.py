@@ -275,6 +275,25 @@ def markdown():
             continue
         grouped[group_of(name)].append((name, default, flags))
 
+    # 658 cvars in one file needs a way in that is not the scrollbar. The
+    # index lists every section with its size, so a reader can tell at a
+    # glance which block holds the setting they are after.
+    out += ["| Section | Cvars |", "| --- | ---: |"]
+    for heading in headings:
+        if grouped[heading]:
+            out.append("| [%s](#%s) | %d |"
+                       % (heading, heading.lower().replace(" ", "-").replace("_", "-")
+                          .replace("`", "").replace("(", "").replace(")", "")
+                          .replace(",", "").replace(".", ""),
+                          len(grouped[heading])))
+    out += ["| [Client cvars](#client-cvars-cg_) | %d |"
+            % len([1 for m, *_ in rows if m == "client"]),
+            "| [UI cvars](#ui-cvars-ui_) | %d |"
+            % len([1 for m, *_ in rows if m == "UI"]),
+            "| [Bit-flag cvars](#bit-flag-cvars) | — |",
+            "| [Cvars without a one-line description](#cvars-without-a-one-line-description) | — |",
+            ""]
+
     for heading in headings:
         items = grouped[heading]
         if not items:
