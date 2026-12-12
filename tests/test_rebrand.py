@@ -462,6 +462,77 @@ class RebrandTest(unittest.TestCase):
                          "shipping johnson.tga shadows the retail texture with "
                          "whatever we put here")
 
+    def test_player_skins_resolve_to_files_we_ship(self):
+        """A .skin entry naming a texture that does not exist is invisible.
+
+        The engine does not warn usefully: the surface renders with whatever
+        fallback shader is current, so a body comes out black-and-orange while
+        the helmet beside it looks fine. That is what happened here. Our skins
+        had drifted from the textures we ship:
+
+            skin said                                  texture we ship
+            models/players/hud/axis_09                 models/players/hud/axis_soldier2.tga
+            .../axis/cvops/b_cvops.jpg                 .../axis/cvops/body_cvops.jpg
+            .../axis/glove.jpg                         .../axis/body01.jpg
+            .../axis/legs.jpg                          .../axis/legs01.tga
+
+        Ten head/teeth/eye skins and twenty-two body skins were affected. This
+        test requires every reference to resolve to an exact file we ship, a
+        shader we define, or a name on the known retail list below. Retail
+        fallback across image extensions is deliberately not credited: the
+        names are written exactly so a missing file is caught here.
+        """
+        import re
+        pak = ROOT / "pak"
+
+        shaders = set()
+        for shader in pak.rglob("*.shader"):
+            text = re.sub(r"//[^\n]*", "", shader.read_text(errors="replace"))
+            for match in re.finditer(r"^\s*([^\s{][^\s{]*)\s*$", text, re.M):
+                shaders.add(match.group(1).lower())
+
+        # Named identically by No Quarter's own skins, which fail to resolve
+        # them too. Only the retail paks provide these. INSTALL.txt says so.
+        retail = {
+            "gfx/misc/head_open",
+            "models/players/hud/adrenEye", "models/players/hud/adrenFace",
+            "models/players/hud/eye01", "models/players/hud/eye03",
+            "models/players/hud/teeth01",
+            "models/players/temperate/allied/cvops/body.tga",
+            "models/players/temperate/allied/engineer/body.tga",
+            "models/players/temperate/allied/fieldops/body.tga",
+            "models/players/temperate/allied/medic/body.tga",
+            "models/players/temperate/allied/soldier/body.tga",
+            "models/players/temperate/allied/inside",
+            "models/players/temperate/allied/leg01.tga",
+            "models/players/temperate/axis/inside",
+            "models/players/temperate/axis/legs01.tga",
+            "models/players/temperate/common/rank_cap.md3",
+            "models/players/temperate/common/rank_helmet.md3",
+        }
+
+        unresolved = {}
+        for skin in (pak / "models" / "players").rglob("*.skin"):
+            for line in skin.read_text(errors="replace").splitlines():
+                line = line.strip()
+                if not line or line.startswith("//"):
+                    continue
+                match = re.match(r'^[^,]+,\s*"([^"]+)"', line)
+                if not match:
+                    continue
+                target = match.group(1)
+                if target.lower() in shaders or target in retail:
+                    continue
+                if (pak / target).exists():
+                    continue
+                unresolved.setdefault(target, set()).add(skin.name)
+
+        detail = "; ".join("%s (%s)" % (t, ", ".join(sorted(v)))
+                           for t, v in sorted(unresolved.items()))
+        self.assertEqual(unresolved, {},
+                         "skin entries naming textures we neither ship nor "
+                         "receive from the retail paks: " + detail)
+
     def test_no_orphan_background_textures(self):
         """Nothing ships a texture no menu loads.
 

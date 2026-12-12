@@ -1,4 +1,4 @@
-head,	"allied_10"
-teeth,	"models/players/hud/teeth01"
-eye1,	"models/players/hud/eye01"
-eye2,	"models/players/hud/eye01"
+head, "models/players/hud/allied_medic2.tga"
+teeth, "models/players/hud/teeth01"
+eye1, "models/players/hud/eye01"
+eye2, "models/players/hud/eye01"
