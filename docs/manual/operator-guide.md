@@ -5,6 +5,56 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.5
+
+0.7.5 fixes the run of `LoadTGA: header too short` and `shader not found`
+errors that appeared on every map load. They had a single cause: two textures
+in the mod's PK3 were zero bytes.
+
+### Why an empty file is worse than a missing one
+
+The mod's PK3 is searched before the retail `pak0.pk3`. That is how a mod
+overrides a stock texture, and it is also what made this bug so loud. An empty
+`johnson.tga` did not simply fail and fall through to the retail copy. It won
+the lookup, could not be read, and the model was left with no texture at all.
+Deleting a file is therefore always better than shipping a placeholder.
+
+### The two files
+
+`models/weapons2/johnson/johnson.tga` was committed empty and had never existed
+in any other state. It covered four of the Johnson LMG's five surfaces —
+`lauf`, `kimme_korn`, `holz` and `metall` — each of which maps across nearly
+the whole atlas, so no single replacement image could have served them. The
+file is deleted and the retail texture now loads normally.
+
+`models/weapons2/mp34/mp34.tga` was empty as well. It is a real texture that
+ships with Enemy Territory, and a usable copy was already in this repository in
+the No Quarter media tree, so it is restored from there unchanged (1,048,620
+bytes, 512×512 RGBA). The MP34 draws its proper texture again.
+
+### The packager now refuses to build
+
+`tools/package_pk3.py` checks every image it is about to pack and stops with
+the offending path if one is empty, truncated or not actually an image. A
+future empty file fails the build on the machine that makes the release rather
+than producing a wave of warnings on every player's console.
+
+### What is still reported, and why
+
+Some `shader not found` lines remain for first-person hands, arms and player
+skins: `models/weapons2/arms/arm_allied.tga`, `arm_axis.tga`,
+`models/weapons2/mp40/hand16.tga` and the `models/players/*` skin set. These are
+retail Enemy Territory assets. They are not in this repository, they are not in
+its history, and they are not in No Quarter; they arrive with the retail
+`pak0.pk3` and cannot be recreated or substituted. If those lines still appear
+after installing 0.7.5, the retail paks are missing from `etmain` or are not
+being mounted; INSTALL.txt covers the exclusion. This entry exists so nobody
+goes looking for a bug that is not there.
+
+`GAME_VERSION` moves to `Overzealous 0.7.5`, so as with every version bump the
+clients and the server have to be updated together. Gameplay is unchanged from
+0.7.4; this release is a content and build fix only.
+
 ## What's new in 0.7.4
 
 0.7.4 removes the last of the inherited ShitStorm branding from the exit and
@@ -165,7 +215,7 @@ page is 536 bytes, so the limit is out of reach.
 are handed out. It defaults to all of them, so an unmodified server is
 unchanged; see *Everyday operation* for how to drop the stunt awards.
 
-`GAME_VERSION` moves to `Overzealous 0.7.4`. Because the mod's name is part of
+`GAME_VERSION` moved to `Overzealous 0.7.4`. Because the mod's name is part of
 the client/server handshake, a 0.7.4 client and a 0.7 server will not talk to
 each other, and the same goes for 0.6: everyone has to update together. The reason for taking
 that cost is that the two builds now differ in what an admin can do and in

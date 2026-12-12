@@ -23,6 +23,33 @@ DOCUMENTS = (
 )
 
 
+IMAGE_SUFFIXES = {".tga", ".jpg", ".jpeg", ".png", ".pcx"}
+
+# TGA header is 18 bytes; nothing smaller can be a real texture.
+_TGA_HEADER = 18
+_JPG_SOI = b"\xff\xd8\xff"
+_PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
+
+def _image_problem(path):
+    """Return a short reason string if the image is unusable, else None."""
+    try:
+        size = path.stat().st_size
+        head = path.open("rb").read(8)
+    except OSError as error:
+        return str(error)
+    if size == 0:
+        return "empty"
+    suffix = path.suffix.lower()
+    if suffix == ".tga" and size < _TGA_HEADER:
+        return f"truncated ({size} bytes)"
+    if suffix in (".jpg", ".jpeg") and not head.startswith(_JPG_SOI):
+        return "not a JPEG"
+    if suffix == ".png" and not head.startswith(_PNG_SIG):
+        return "not a PNG"
+    return None
+
+
 def package(output, assets, modules, repository=None):
     output, assets = Path(output), Path(assets)
     modules = [Path(module) for module in modules]
@@ -50,6 +77,19 @@ def package(output, assets, modules, repository=None):
         raise ValueError("credential files must not be packaged")
     if any(not path.is_file() for _, path in sources):
         raise ValueError("all release documents must exist before packaging")
+
+    # NewMod, Arena.ai, 2026-12-12 (see CHANGES): refuse to package an empty or
+    # truncated image. A zero-byte .tga in this PK3 is worse than a missing one:
+    # the mod loads before the retail paks, so the empty file shadows the real
+    # texture in pak0.pk3, the loader logs "header too short" and the model falls
+    # back to the default shader. johnson.tga shipped at 0 bytes that way for
+    # several releases, and mp34.tga overwrote a texture the retail game does
+    # have. Catching it here stops that from recurring.
+    broken = [name for name, path in sources[:asset_count]
+              if path.suffix.lower() in IMAGE_SUFFIXES and _image_problem(path)]
+    if broken:
+        detail = ", ".join(f"{name} ({_image_problem(assets / name)})" for name in broken[:8])
+        raise ValueError(f"empty or unreadable image assets: {detail}")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="pk3-", dir=output.parent) as directory:
         stage = Path(directory)

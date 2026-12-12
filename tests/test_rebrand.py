@@ -408,6 +408,60 @@ class RebrandTest(unittest.TestCase):
                 bad.append(path.name)
         self.assertEqual(bad, [], "CRLF in .weap files breaks the parser: %s" % bad)
 
+    def test_no_empty_or_truncated_images_are_shipped(self):
+        """An empty texture in our PK3 is worse than a missing one.
+
+        The mod loads before the retail paks, so a zero-byte file shadows the
+        real texture in pak0.pk3. The loader logs "header too short", the model
+        falls back to the default shader, and the asset looks broken even on a
+        correct installation. johnson.tga shipped at 0 bytes that way, and
+        mp34.tga overrode a texture the retail game supplies.
+
+        The packager now refuses to build with one, so the runtime symptom is
+        the packaging test and not a wall of warnings.
+        """
+        exts = {".tga", ".jpg", ".jpeg", ".png", ".pcx"}
+        bad = []
+        for path in (ROOT / "pak").rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in exts:
+                continue
+            size = path.stat().st_size
+            rel = path.relative_to(ROOT / "pak").as_posix()
+            if size == 0:
+                bad.append(f"{rel} (empty)")
+            elif path.suffix.lower() == ".tga" and size < 18:
+                bad.append(f"{rel} ({size} bytes, shorter than a TGA header)")
+        self.assertEqual(bad, [], "empty/truncated images would shadow retail "
+                                  "textures: %s" % bad)
+
+    def test_packager_rejects_broken_images(self):
+        """The packaging step must fail, not warn, on an unusable image."""
+        tool = read(ROOT / "tools" / "package_pk3.py")
+        self.assertIn("_image_problem", tool)
+        self.assertIn("empty or unreadable image assets", tool)
+        self.assertIn("IMAGE_SUFFIXES", tool)
+
+    def test_textures_we_override_exist_in_retail_or_are_ours(self):
+        """Files we ship over retail names must actually be usable.
+
+        mp34.tga is a retail texture that our PK3 was overriding with an empty
+        file. Either ship the real thing, as we now do, or ship nothing and let
+        the retail pak provide it. Never a stub.
+        """
+        mp34 = ROOT / "pak" / "models" / "weapons2" / "mp34" / "mp34.tga"
+        if mp34.exists():
+            self.assertGreater(mp34.stat().st_size, 1024,
+                               "mp34.tga overrides a retail texture; a stub "
+                               "here blanks it out")
+            self.assertEqual(mp34.read_bytes()[2], 2,
+                             "mp34.tga is not an uncompressed TGA")
+
+        # johnson.tga exists only in the retail game, so we must not ship one.
+        johnson = ROOT / "pak" / "models" / "weapons2" / "johnson" / "johnson.tga"
+        self.assertFalse(johnson.exists(),
+                         "shipping johnson.tga shadows the retail texture with "
+                         "whatever we put here")
+
     def test_no_orphan_background_textures(self):
         """Nothing ships a texture no menu loads.
 
