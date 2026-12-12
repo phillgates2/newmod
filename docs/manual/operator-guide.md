@@ -5,6 +5,62 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.6
+
+0.7.6 fixes player bodies that rendered black with an orange border. The
+helmet on the same soldier was correct, which was the clue: the problem was
+not a missing texture, it was a skin naming one that does not exist.
+
+### Skin files name textures, and ours named the wrong ones
+
+A `.skin` file maps a model's surfaces to images by name. If the name does not
+resolve, the surface is not left blank — it renders with whatever shader is
+current, so the mesh appears as hard black and orange. That is exactly what a
+dead skin reference looks like, and it is why the result is so recognisable.
+
+Thirty-two of our skin files had been rewritten to shorter names that exist
+nowhere:
+
+| Skin said | Texture we actually ship |
+| --- | --- |
+| `models/players/hud/axis_09` | `models/players/hud/axis_soldier2.tga` |
+| `models/players/temperate/axis/cvops/b_cvops.jpg` | `models/players/temperate/axis/cvops/body_cvops.tga` |
+| `models/players/temperate/axis/glove.jpg` | `models/players/temperate/axis/body01.tga` |
+| `models/players/temperate/axis/legs.jpg` | `models/players/temperate/axis/legs01.tga` |
+
+Ten head/teeth/eye skins were affected and twenty-two body skins across both
+teams and every class. The textures themselves were always present and are
+unchanged; only the names pointing at them were wrong. All thirty-two are
+restored from the No Quarter 1.0.2 media tree this repository carries.
+
+A second batch of fifty-two references named `.tga` where the file we ship is
+`.jpg`, or gave no extension at all. The engine falls back across extensions,
+so not all of these were visibly broken, but they are now written exactly. The
+result is that every skin reference resolves to a specific file that is in the
+PK3.
+
+Nine idle `helmet_*.skin` files that nothing loads today had the same fault and
+were corrected too, so they cannot fail if anything ever does load them.
+
+### A test so it cannot come back
+
+Every skin reference is now resolved the way the engine resolves it: as a
+shader name first, then as an exact path, then with each supported image
+extension. A reference that resolves to none of those fails the build unless
+it is on the known retail list below.
+
+### What is genuinely retail now
+
+The remaining unresolved skin references are the same ones No Quarter's own
+skins use and cannot resolve either: `eye01`, `eye03`, `teeth01`, the
+`bare_legs` atlases, the `acc/backpack.md3` meshes and the rank badges
+`rank_cap.md3` / `rank_helmet.md3`. They ship in the retail paks. If you see
+those after installing 0.7.6, the retail data is missing from `etmain`, not
+broken here.
+
+`GAME_VERSION` moves to `Overzealous 0.7.6`; update clients and server
+together. Gameplay is unchanged.
+
 ## What's new in 0.7.5
 
 0.7.5 fixes the run of `LoadTGA: header too short` and `shader not found`

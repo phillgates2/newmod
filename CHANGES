@@ -9,6 +9,39 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.6 - player skins point at textures that exist) — Arena.ai Agent Mode
+-----------------------------------------------------------------------------------
+* Fixed black-and-orange player bodies. Thirty-two `.skin` files had been
+  rewritten to name textures that do not exist, while the textures we ship
+  have the correct names. The two sets had drifted apart, so every affected
+  surface fell back to the stock shader and an axis soldier came out as a
+  black plane with an orange border while its helmet, which still resolved,
+  looked correct.
+  - Head, teeth and eye skins named `axis_09`, `allied_01` and friends. Those
+    names exist nowhere. The stock names, `models/players/hud/axis_soldier2`
+    and the other nine, were already in the PK3.
+  - Body skins named `b_cvops.jpg`, `glove.jpg`, `legs.jpg` and similar. The
+    textures shipped are `cvops/body_cvops.tga`, `axis/body01.tga` and
+    `axis/legs01.tga`.
+  Restored all 32 from the No Quarter 1.0.2 tree this repository carries, so
+  they name what we actually ship. Our textures were never wrong and are
+  unchanged.
+* A second class of the same fault: fifty-two references named `.tga` where
+  the file we ship is `.jpg`, for example `axis/cvops/body_cvops.tga` when the
+  texture is `body_cvops.jpg`, and `hud/axis_soldier2` with no extension at
+  all. Those now name the shipped file exactly. The engine does fall back
+  across extensions, so not all of these were visibly broken, but leaving them
+  is how the drift started in the first place.
+* The nine orphan `helmet_*.skin` and `officercap_*.skin` files, which nothing
+  loads today but which would have failed the same way, now point at the
+  helmet atlases we ship.
+* A test resolves every skin reference the way the engine does, as a shader
+  name, an exact path, or any supported image extension, and fails on any
+  entry that names something we neither ship nor receive from retail.
+* The skin references that remain unresolved are retail Enemy Territory media
+  named identically by No Quarter's own skins: eyes, teeth, bare-leg atlases,
+  backpack meshes and rank badges. They arrive with the retail paks.
+
 2026-12-11 (0.7.5 - empty textures no longer break models) — Arena.ai Agent Mode
 -----------------------------------------------------------------------------------
 * Fixed the wall of "LoadTGA: header too short" / "shader not found" errors.
