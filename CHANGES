@@ -9,8 +9,8 @@
 NewMod change log
 =================
 
-2026-12-12 (0.7 - help paging, end awards, credits and background) — Arena.ai Agent Mode
------------------------------------------------------------------------------------------
+2026-12-12 (0.7.1 - help paging, end awards, credits and background) — Arena.ai Agent Mode
+-------------------------------------------------------------------------------------------
 * CREDITS and EXIT GAME opened nothing: two `.menu` files were being rejected
   by the engine, silently, because neither fault is a build error.
   `credits_quit.menu` used `$evalfloat(LOGOBAR_WIDTH)` after its `#define` went
@@ -29,8 +29,11 @@ NewMod change log
   remainder with the menu green. The button-column shade moved out of the
   texture and into the same code, because a baked shade drifts off the column
   once the art starts moving.
-* Version 0.7. `mod_version` and `GAME_VERSION` are now `0.7`; a 0.7 client
-  and server only talk to each other, as with every earlier release. Both
+* Version 0.7.1. `mod_version` and `GAME_VERSION` are now `0.7.1`; a 0.7.1
+  client and server only talk to each other, as with every earlier release.
+  0.7 was tagged with the credits screens broken, so its artefacts are left
+  as they were rather than being replaced with different builds under the
+  same names. Both
   features below are server-side, so 0.7 does not require a client update to
   work - but the handshake means 0.6 clients cannot join a 0.7 server, so
   players do have to update to keep playing.

@@ -5,7 +5,7 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.7
+## What's new in 0.7.1
 
 0.7 fixes `!help`, adds control over the end-of-map awards, and repairs two
 menu bugs that stopped players seeing the credits and the artwork.
@@ -63,9 +63,9 @@ page is 536 bytes, so the limit is out of reach.
 are handed out. It defaults to all of them, so an unmodified server is
 unchanged; see *Everyday operation* for how to drop the stunt awards.
 
-`GAME_VERSION` moves to `Overzealous 0.7`. Because the mod's name is part of
-the client/server handshake, 0.6 clients cannot join a 0.7 server and the
-reverse is also true: everyone has to update together. The reason for taking
+`GAME_VERSION` moves to `Overzealous 0.7.1`. Because the mod's name is part of
+the client/server handshake, a 0.7.1 client and a 0.7 server will not talk to
+each other, and the same goes for 0.6: everyone has to update together. The reason for taking
 that cost is that the two builds now differ in what an admin can do and in
 what a player sees, and telling them apart is worth more than avoiding one
 round of downloads.
