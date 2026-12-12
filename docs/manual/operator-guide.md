@@ -5,7 +5,41 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.7.1
+## What's new in 0.7.2
+
+0.7.2 makes the main menu artwork fill the whole screen and adds `!botson` and
+`!botsoff`.
+
+### The menu background
+
+The key art was being drawn twice. The item that carries it was both an owner
+draw and a normally-styled shader item with a `background`, and the engine
+paints a shader item's background before it hands over to the owner draw. So
+the art went down once at the right size and then again at a slight offset,
+which is the strip that showed along the right-hand edge of the menu.
+
+The item no longer asks the engine to paint its background, and the one
+remaining draw now stretches to the full width and height of the screen at
+whatever resolution the player runs, rather than being fitted to 3:2 with green
+bars each side. The art therefore distorts on a screen that is not 3:2; that is
+the trade for having the menu cover the display, and it was asked for.
+
+### Bots on and off
+
+`!botson` and `!botsoff` switch Omni-bot during play. Both are tyranny
+commands, so they need `g_tyranny 1` and a `B` flag.
+
+* `!botson` sets `omnibot_enable 1` and loads the bot library. Bots can then
+  join as usual.
+* `!botsoff` sets `omnibot_enable 0`, removes the bots that are in the game,
+  and unloads the library.
+
+Setting the cvar alone would not be enough. `omnibot_enable` is only read once,
+when the game module starts, so the commands also drive the library's own
+`bot load` and `bot unload` console commands. The cvar change is what makes the
+choice stick on the next map.
+
+### What 0.7 changed
 
 0.7 fixes `!help`, adds control over the end-of-map awards, and repairs two
 menu bugs that stopped players seeing the credits and the artwork.
@@ -63,8 +97,8 @@ page is 536 bytes, so the limit is out of reach.
 are handed out. It defaults to all of them, so an unmodified server is
 unchanged; see *Everyday operation* for how to drop the stunt awards.
 
-`GAME_VERSION` moves to `Overzealous 0.7.1`. Because the mod's name is part of
-the client/server handshake, a 0.7.1 client and a 0.7 server will not talk to
+`GAME_VERSION` moves to `Overzealous 0.7.2`. Because the mod's name is part of
+the client/server handshake, a 0.7.2 client and a 0.7 server will not talk to
 each other, and the same goes for 0.6: everyone has to update together. The reason for taking
 that cost is that the two builds now differ in what an admin can do and in
 what a player sees, and telling them apart is worth more than avoiding one
@@ -355,7 +389,10 @@ restrict anything.
   syntax.
 * **Bots.** Set `omnibot_enable 1` and `omnibot_path`, then use the `bots` and
   `difficulty` votes or `g_botDifficulty`. You need the separate Omni-Bot
-  library.
+  library. In game, an admin can type `!botson` to load the library and
+  `!botsoff` to unload it and remove any bots playing. Both also set
+  `omnibot_enable`, so the choice survives onto the next map. They are
+  tyranny commands and need `g_tyranny 1` like the rest.
 * **Tyranny commands** (gib, slap, fling and others) also need `g_tyranny 1`.
   Cheat commands also need cheats enabled. Immutable (`!`) and higher-level
   players cannot be targeted.

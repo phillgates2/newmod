@@ -45,6 +45,11 @@ void Bot_Interface_Update();
 
 void Bot_Interface_ConsoleCommand();
 
+/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): the "is the Omni-bot library
+ * loaded" test is C++-only, so the shrubbot commands had no way to ask. This
+ * sits inside the header's existing extern "C" block. */
+qboolean Bot_Interface_Loaded();
+
 qboolean Bot_Util_AllowPush(int weaponId);
 qboolean Bot_Util_CheckForSuicide(gentity_t *ent);
 const char *_GetEntityName(gentity_t *_ent);

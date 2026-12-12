@@ -19,6 +19,7 @@
  *
  */
 #include "g_local.h"
+#include "g_etbot_interface.h"
 #include "../../etmain/ui/menudef.h"
 #include <errno.h>
 
@@ -55,6 +56,8 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"passvote",	G_shrubbot_passvote,	'V', 0,				"passes the vote currently taking place", ""},
 	{"spec999",		G_shrubbot_spec999,		'P', 0,				"moves 500-999 pingers to the spectator team", ""},
 	{"shuffle",		G_shrubbot_shuffle,		'S', 0,				"shuffle the teams to try and even them", ""},
+	{"botson",		G_shrubbot_botson,		'B', SCMDF_TYRANNY, "switches Omni-bot on: loads the bot library and allows bots to join from now on", ""},
+	{"botsoff",	G_shrubbot_botsoff,		'B', SCMDF_TYRANNY, "switches Omni-bot off: removes bots from the game and stops new ones joining", ""},
 	{"rename",		G_shrubbot_rename,		'N', SCMDF_TYRANNY, "renames a player", "[^3name|slot#^9] [^3new name^9]"},
 	{"gib",			G_shrubbot_gib,			'g', SCMDF_TYRANNY, "insantly gibs a player", "(^3name|slot#^9) (^hreason^9)"},
 	{"slap",		G_shrubbot_slap,		'A', SCMDF_TYRANNY, "give a player a specified amount of damage for a specified reason", "[^3name|slot#^9] (^hdamage^9) (^hreason^9)"},
@@ -3510,6 +3513,94 @@ qboolean G_shrubbot_showbans(gentity_t *ent, int skiparg) {
 usage:
 	SPC("^dusage: ^2!showbans ^9[start|next|prev|find <match> [start|next|prev]|banner <match> [start|next|prev]|reason <match> [start|next|prev]]\n");
 	return qfalse;
+}
+
+/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !botson and !botsoff.
+ *
+ * Omni-bot has no in-game on/off switch. omnibot_enable is only read once, by
+ * Bot_Interface_Init when the game module starts, so changing it mid-map does
+ * not load or unload anything by itself - and while it is 0, the "bot" console
+ * command refuses to load the library at all. Each command therefore sets the
+ * cvar, which decides whether bots come back on the next map, and then drives
+ * the library through its own "load"/"unload" console command, which is what
+ * actually takes effect now. !botsoff also drops the bots that are in the game
+ * at the time; "off" that leaves three bots playing would be a surprise.
+ */
+
+static int NM_CountBots(void) {
+    int i, count = 0;
+
+    for (i = 0; i < level.maxclients; ++i) {
+        if (!g_entities[i].client) continue;
+        if (!(g_entities[i].r.svFlags & SVF_BOT)) continue;
+        ++count;
+    }
+    return count;
+}
+
+static void NM_ReportBots(gentity_t *ent, const char *what) {
+    char *msg = va("^dbots: ^9%s^7 - omnibot_enable is ^2%d^7, library %s, "
+                   "^3%d^7 bot(s) connected",
+                   what, g_OmniBotEnable.integer,
+                   Bot_Interface_Loaded() ? "loaded" : "not loaded",
+                   NM_CountBots());
+
+    if (ent) {
+        SBP(msg);
+    }
+    G_Printf("%s\n", msg);
+}
+
+qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
+    if (g_OmniBotEnable.integer && Bot_Interface_Loaded()) {
+        NM_ReportBots(ent, "already on");
+        return qtrue;
+    }
+
+    /* Set the cvar first: while it is 0 the "bot" console command will not
+     * try to load the library. CVAR_ARCHIVE keeps it set across restarts. */
+    trap_Cvar_Set("omnibot_enable", "1");
+    trap_Cvar_Update(&g_OmniBotEnable);
+
+    if (!Bot_Interface_Loaded()) {
+        trap_SendConsoleCommand(EXEC_APPEND, "bot load\n");
+    }
+
+    _shrubbot_log(ent, "botson", skiparg);
+    NM_ReportBots(ent, "now on");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
+    int i;
+
+    if (!g_OmniBotEnable.integer && !Bot_Interface_Loaded()) {
+        NM_ReportBots(ent, "already off");
+        return qtrue;
+    }
+
+    trap_Cvar_Set("omnibot_enable", "0");
+    trap_Cvar_Update(&g_OmniBotEnable);
+
+    /* Remove the bots that are playing right now, before unloading the
+     * library - after the unload they would be ordinary clients. */
+    for (i = 0; i < level.maxclients; ++i) {
+        gentity_t *vic = &g_entities[i];
+
+        if (!vic->client) continue;
+        if (!(vic->r.svFlags & SVF_BOT)) continue;
+        if (vic->client->pers.connected == CON_DISCONNECTED) continue;
+
+        trap_DropClient(i, "bots switched off", 0);
+    }
+
+    if (Bot_Interface_Loaded()) {
+        trap_SendConsoleCommand(EXEC_APPEND, "bot unload\n");
+    }
+
+    _shrubbot_log(ent, "botsoff", skiparg);
+    NM_ReportBots(ent, "now off");
+    return qtrue;
 }
 
 /* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !help used to build one string

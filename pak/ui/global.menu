@@ -66,13 +66,20 @@ menuDef {
 	// This is an owner draw rather than a plain shader item. The menu is a fixed
 	// 4:3 space and UI_AdjustFrom640 squashes a full-screen item to (4/3)/aspect
 	// of the window's width, so on a 16:9 screen the art was stretched into the
-	// left three quarters with a dead band beside it. UI_OVERZEALOUS_BG asks the
-	// UI code to size and place it for the screen the player actually has, at
-	// the art's own 3:2 aspect. rect is ignored; the shader is not.
+	// left three quarters with a dead band beside it. UI_OVERZEALOUS_BG draws it
+	// stretched to the player's actual screen instead.
+	//
+	// The style must be EMPTY, not SHADER. Item_Paint calls Window_Paint first,
+	// and WINDOW_STYLE_SHADER makes Window_Paint draw the item's own background
+	// before Item_Paint dispatches to the owner draw - so the art was drawn
+	// twice, the second copy offset down and to the right by the engine's
+	// texture-coordinate scaling. That second copy is the strip that appeared
+	// along the right edge of the menu. With WINDOW_STYLE_EMPTY, Window_Paint
+	// returns immediately and only the owner draw paints.
 	itemDef {
 		name		"overzealous_bg"
 		rect		0 0 640 480
-		style		WINDOW_STYLE_SHADER
+		style		WINDOW_STYLE_EMPTY
 		type		ITEM_TYPE_OWNERDRAW
 		ownerdraw	UI_OVERZEALOUS_BG
 		background	"ui/assets/overzealous_bg"

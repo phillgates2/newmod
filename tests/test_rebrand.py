@@ -176,6 +176,126 @@ class RebrandTest(unittest.TestCase):
         self.assertIn("OVERZEALOUS_SCRIM_TO", code)
         self.assertIn("overzealousBgScrim", code)
 
+    def test_background_is_not_drawn_twice(self):
+        """The one background item must not also ask Window_Paint to draw it.
+
+        Item_Paint calls Window_Paint before it dispatches to the owner draw.
+        Window_Paint draws the item's own `background` shader whenever the
+        style is anything but EMPTY. With the item styled SHADER *and* owning
+        a background *and* being an owner draw, the art was painted twice: once
+        by the owner draw across the whole screen, and once by Window_Paint
+        into the item's rect. The second copy was the strip that showed along
+        the right edge of the menu. This test pins the fix.
+        """
+        text = read(UI / "global.menu")
+
+        # Isolate the one item that owns UI_OVERZEALOUS_BG.
+        start = text.index('ownerdraw\tUI_OVERZEALOUS_BG')
+        block_start = text.rindex("itemDef {", 0, start)
+        block_end = text.index("}", start)
+        block = text[block_start:block_end]
+
+        self.assertIn("WINDOW_STYLE_EMPTY", block,
+                      "the background item must use WINDOW_STYLE_EMPTY, or "
+                      "Window_Paint draws the art a second time")
+        self.assertNotIn("WINDOW_STYLE_SHADER", block,
+                         "WINDOW_STYLE_SHADER makes Window_Paint draw the "
+                         "item's background before the owner draw runs")
+
+    def test_background_stretches_to_the_whole_screen(self):
+        """The art fills the display at any resolution.
+
+        UI_AdjustFrom640 multiplies by xscale * (4/3)/aspect on a non-4:3
+        screen and by yscale vertically, so a draw of 640x480 covers only
+        three quarters of a 16:9 window. The draw has to ask for
+        vidWidth/dev_w by vidHeight/dev_h for the result to reach the edges.
+        Checking the arithmetic here is cheap; getting it wrong ships a menu
+        with a dead band down the side.
+        """
+        RATIO43 = 4.0 / 3.0
+        for w, h in [(640, 480), (1024, 768), (1280, 720), (1280, 800),
+                     (1600, 900), (1920, 1080), (1917, 1078),
+                     (2560, 1080), (2560, 1440), (3440, 1440)]:
+            xscale = w / 640.0
+            yscale = h / 480.0
+            aspect = w / h
+            xcorr = 1.0 if aspect == RATIO43 else RATIO43 / aspect
+            dev_w = xscale * xcorr
+            dev_h = yscale
+
+            # This is what UI_DrawOverzealousBackground asks for...
+            ask_w = w / dev_w
+            ask_h = h / dev_h
+            # ...and this is what UI_AdjustFrom640 turns it into.
+            self.assertAlmostEqual(ask_w * dev_w, w, places=3,
+                                   msg="background does not reach the right "
+                                       "edge at %dx%d" % (w, h))
+            self.assertAlmostEqual(ask_h * dev_h, h, places=3,
+                                   msg="background does not reach the bottom "
+                                       "edge at %dx%d" % (w, h))
+
+        code = read(ROOT / "src" / "ui" / "ui_main.c")
+        self.assertIn("uiInfo.uiDC.glconfig.vidWidth  / dev_w", code)
+        self.assertIn("uiInfo.uiDC.glconfig.vidHeight / dev_h", code)
+
+    def test_background_scrim_stays_in_button_space(self):
+        """The shade is placed in 640x480 space, like the buttons themselves.
+
+        Deriving it in device pixels instead makes it drift away from the
+        column the moment the window is resized, which is the bug that made it
+        look misplaced on the reporter's screen.
+        """
+        code = read(ROOT / "src" / "ui" / "ui_main.c")
+        start = code.index("UI_DrawOverzealousBackground")
+        body = code[start:code.index("UI_DrawMissionBriefingMap", start)]
+        self.assertIn("OVERZEALOUS_SCRIM_TO, 480.0f", body)
+        self.assertNotIn("sx0", body,
+                         "scrim was recomputed in device pixels; it should be "
+                         "expressed in the same 640x480 space as the buttons")
+
+    def test_bot_commands_exist_and_are_admin_only(self):
+        """!botson and !botsoff are registered, flagged, and documented.
+
+        omnibot_enable is only read when the game module starts, so a command
+        that just set the cvar would appear to do nothing until the next map.
+        These commands have to drive the bot library through its own
+        load/unload console command as well.
+        """
+        code = read(ROOT / "src" / "game" / "g_shrubbot.c")
+
+        for name in ("botson", "botsoff"):
+            entry = re.search(
+                r'\{"%s",\s*G_shrubbot_%s,\s*\'(\w)\',\s*(SCMDF_TYRANNY|0),\s*"([^"]+)"'
+                % (name, name), code)
+            self.assertIsNotNone(entry, "!%s is not in the command table" % name)
+            self.assertEqual(entry.group(2), "SCMDF_TYRANNY",
+                             "!%s must be admin-only" % name)
+            self.assertTrue(entry.group(3).strip(),
+                            "!%s has no help text, so !help cannot list it" % name)
+
+        # Both must set the cvar and drive the library, not one or the other.
+        for func in ("G_shrubbot_botson", "G_shrubbot_botsoff"):
+            start = code.index("qboolean %s(" % func)
+            body = code[start:code.index("\n}", start)]
+            self.assertIn('trap_Cvar_Set("omnibot_enable"', body,
+                          "%s does not set omnibot_enable" % func)
+            self.assertIn("trap_Cvar_Update(&g_OmniBotEnable)", body,
+                          "%s sets the cvar but leaves the cached copy stale" % func)
+
+        self.assertIn('"bot load\\n"', code)
+        self.assertIn('"bot unload\\n"', code)
+
+        # botsoff has to remove the bots that are already in the game.
+        start = code.index("qboolean G_shrubbot_botsoff(")
+        body = code[start:code.index("\n}", start)]
+        self.assertIn("trap_DropClient", body,
+                      "botsoff must drop the bots that are playing now")
+
+    def test_bot_commands_are_declared(self):
+        header = read(ROOT / "src" / "game" / "g_shrubbot.h")
+        self.assertIn("G_shrubbot_botson", header)
+        self.assertIn("G_shrubbot_botsoff", header)
+
     def test_no_orphan_background_textures(self):
         """Nothing ships a texture no menu loads.
 

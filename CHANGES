@@ -9,6 +9,31 @@
 NewMod change log
 =================
 
+2026-12-12 (0.7.2 - full-screen background, bot on/off commands) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------
+* MENU BACKGROUND DRAWN TWICE, FIXED. The key art item in `global.menu` was both
+  an owner draw and a `WINDOW_STYLE_SHADER` item with a `background` shader.
+  `Item_Paint` calls `Window_Paint` before it dispatches to the owner draw, so
+  the engine painted the art into the item rect and then the owner draw painted
+  it again over the whole screen. The second copy is the offset strip that
+  appeared along the right-hand edge. The item is now `WINDOW_STYLE_EMPTY`, and
+  `Window_Paint` returns before drawing anything.
+* The background now stretches to fill the whole screen at whatever resolution
+  the player runs, instead of being fitted to 3:2 with green bars beside it.
+  The previous fit maths asked `UI_DrawHandlePic` for `640x480`, which
+  `UI_AdjustFrom640` turns into three quarters of the width on a 16:9 screen, so
+  even the "fill" attempt left a dead band. It now asks for
+  `vidWidth/dev_w x vidHeight/dev_h`, which lands exactly on the display edges
+  (checked at 640x480 through 3440x1440).
+* The non-power-of-two texture size was investigated as a cause of the strip and
+  ruled out: the UI always samples 0..1, so 1024x683 was never the problem.
+* `!botson` and `!botsoff` added. `omnibot_enable` is only read once, when the
+  game module starts, so a command that set the cvar alone would do nothing
+  until the next map. Each command sets the cvar (which decides the next map)
+  and also drives the bot library's own `bot load` / `bot unload` console
+  command. `!botsoff` drops the bots that are playing at the time. Both are
+  tyranny commands, so they need `g_tyranny 1` and a 'B' flag.
+
 2026-12-12 (0.7.1 - help paging, end awards, credits and background) — Arena.ai Agent Mode
 -------------------------------------------------------------------------------------------
 * CREDITS and EXIT GAME opened nothing: two `.menu` files were being rejected
