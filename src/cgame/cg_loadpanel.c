@@ -1,3 +1,4 @@
+/* NewMod, Arena.ai, 2026-12-12: changes in this file; see CHANGES. */
 /*
  * name:	cg_loadpanel.c
  *
@@ -300,7 +301,17 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 
 		x = 540.0f + cgs.wideXoffset;
 		y = 322;
-		CG_Text_Paint_Centred_Ext( x, y, 0.22f, 0.22f, clr3, va("^2OVERZEALOUS^7 GAMERS ^8v%s^7", NQ_VERSION), 0, 0, 0, &bg_loadscreenfont1 );
+		/* This printed NQ_VERSION, which is the No Quarter release the code
+		 * targets for Omni-Bot compatibility ("1.3.0b"), so the loading screen
+		 * advertised a version this mod has never had. mod_version is what the
+		 * server actually publishes, so joining an older server shows that
+		 * server's version - the useful number at that moment. The compiled-in
+		 * value covers servers that predate mod_version. */
+		str = Info_ValueForKey( buffer, "mod_version" );
+		CG_Text_Paint_Centred_Ext( x, y, 0.22f, 0.22f, clr3,
+			va( "^2OVERZEALOUS^7 GAMERS ^8v%s^7",
+				( str && *str ) ? str : OVERZEALOUS_VERSION ),
+			0, 0, 0, &bg_loadscreenfont1 );
 
 		y = 340;
 		str = Info_ValueForKey( buffer, "sv_hostname" );
