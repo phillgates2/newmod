@@ -23,8 +23,8 @@ const char *SpreeMsg[] = {
 	"Havoc",
 	"God of War",
 	"Prophet of Doom",
-	"Shitstorm",
-	"Shitstorm"
+	"Overzealous",
+	"Overzealous"
 };
 
 // see g_main.c multiKillName

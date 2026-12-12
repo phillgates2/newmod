@@ -106,6 +106,11 @@ The inherited `ui/assets/logo_nq.tga` and `sunset.tga` are still shipped
 because base-game menus loaded from the retail pk3 reference them; nothing in
 this mod's own menus uses them any more.
 
+`ui/assets/logo_ss.tga`, the ShitStorm wordmark, was removed in 0.7.4. Nothing
+shipped referenced it: the last users were two items in `credits_quit.menu`,
+which are gone, and the `logo_ss_dark` shader, which is also gone. It was the
+last piece of that brand in the mod.
+
 ### Menus supplied by the media pk3
 
 `ui/menus.txt` loads 65 menus but this repository ships 28 of them; the rest

@@ -5,7 +5,49 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.7.3
+## What's new in 0.7.4
+
+0.7.4 removes the last of the inherited ShitStorm branding from the exit and
+credits screens, and fixes a weapon that would not load.
+
+### The exit screen
+
+The exit screen carried two copies of the ShitStorm wordmark (a white one and a
+black drop shadow), a footer advertising shitstorm.org, and a thank-you line
+naming the clan. All four are gone. The same brand also appeared in a
+commented-out block that had not parsed for years, in the credits screen's
+testers heading, and in the kill-streak announcements at nine and ten kills;
+those are gone too. The `logo_ss` texture and its shader are deleted, so the
+PK3 no longer contains the wordmark at all.
+
+The people are still credited. The thank-you lines now name the Overzealous
+community rather than the old clan, because they did the testing and dropping
+the credit would be wrong.
+
+### m97 shotgun failed to load
+
+`pak/weapons/m97.weap` was the only one of sixty weapon files with Windows
+line endings. The weapon parser reported `unknown token scaleFirstPerson` and
+skipped the file, so the m97 had no weapon definition and its models fell back
+to default shaders. Converted to the same Unix line endings as every other
+`.weap`, and a test now fails if any of them gains a CRLF.
+
+### Fewer log warnings
+
+The crosshair loops in both the client and the UI module asked for sixteen
+crosshairs, but only `a` to `i` have ever shipped. The other seven, and their
+alternate variants, logged "shader not found" on every map load. The loops now
+stop at the nine that exist.
+
+### About the other missing models and shaders
+
+The rest of the missing-shader warnings are retail ET media: player skins and
+hand models under `models/players/` and `models/weapons2/arms/`, which a full
+ET installation supplies from its own pak files. They are not part of this mod
+and are not included, by design — see INSTALL.txt. If you are seeing them, the
+installation is missing or not mounting a retail `.pk3`, not this mod.
+
+## What 0.7.3 changed
 
 0.7.3 lets `!botson` take a bot count, so an admin can say how many bots to
 field instead of only switching them on.
@@ -24,7 +66,7 @@ the count and does the adding.
 
 Bots arrive over the next few seconds rather than instantly.
 
-## What 0.7.2 changed
+## What 0.7.3 changed
 
 0.7.2 makes the main menu artwork fill the whole screen and adds `!botson` and
 `!botsoff`.
@@ -123,8 +165,8 @@ page is 536 bytes, so the limit is out of reach.
 are handed out. It defaults to all of them, so an unmodified server is
 unchanged; see *Everyday operation* for how to drop the stunt awards.
 
-`GAME_VERSION` moves to `Overzealous 0.7.3`. Because the mod's name is part of
-the client/server handshake, a 0.7.3 client and a 0.7 server will not talk to
+`GAME_VERSION` moves to `Overzealous 0.7.4`. Because the mod's name is part of
+the client/server handshake, a 0.7.4 client and a 0.7 server will not talk to
 each other, and the same goes for 0.6: everyone has to update together. The reason for taking
 that cost is that the two builds now differ in what an admin can do and in
 what a player sees, and telling them apart is worth more than avoiding one

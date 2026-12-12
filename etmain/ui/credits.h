@@ -173,27 +173,8 @@
 
 #define CREDITS_Y3	1305
 
-	LABEL( 6, CREDITS_Y3-6, WINDOW_WIDTH-12, 12, "Thanks to the Shit Storm clan for all their support", .23, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 10 )
+	LABEL( 6, CREDITS_Y3-6, WINDOW_WIDTH-12, 12, "Thanks to the Overzealous community for all their support", .23, ITEM_ALIGN_CENTER, .5*(WINDOW_WIDTH-12), 10 )
 
-	itemDef {
-		name		"logoSSShadow"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+110+16+1+6) $evalfloat(CREDITS_Y3+104+1) 108 54
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_ss"
-		forecolor	0 0 0 1
-		visible		1
-		decoration
-	}
-
-	itemDef {
-		name		"logoSS"
-		rect		$evalfloat(.5*(WINDOW_WIDTH-(LOGOBAR_WIDTH))+110+16-1+6) $evalfloat(CREDITS_Y3+104-1) 108 54
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_ss"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
 
 // Special Thanks //
 	LABELWHITE( 0, CREDITS_Y3+51, .5*(WINDOW_WIDTH), 10, "^>S.S.Druid", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )

@@ -55,6 +55,10 @@ TITLES = [
 SUBS = [
     ("ui/assets/logo_nq_dark", "ui/assets/overzealous_logo"),
     ("ui/assets/logo_nq", "ui/assets/overzealous_logo"),
+    # The ShitStorm wordmark was still referenced by the inherited menus long
+    # after the rest of the rebrand; it is the same class of asset as logo_nq.
+    ("ui/assets/logo_ss_dark", "ui/assets/overzealous_logo"),
+    ("ui/assets/logo_ss", "ui/assets/overzealous_logo"),
 ]
 
 

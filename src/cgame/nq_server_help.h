@@ -150,7 +150,7 @@ helpText_t helpTexts[] =
 										"Version of the modification the server is running.",
 										"","","","","","","","","","","","","","","","","",""}},
 
-{"mod_url",								"http://shitstorm.org",
+{"mod_url",								"https://overzealousgamers.com",
 										HELP_CAT_NONE,
 										{"Type: Read-Only String",
 										"Website URL of the modification the server is running.",

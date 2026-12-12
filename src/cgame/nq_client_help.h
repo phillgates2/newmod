@@ -65,7 +65,7 @@ helpCategory_t clientHelpCategories[] =
 // Check all integer types - some are bitmasks
 // Cheat vars are only shown in debug mode
 
-// Next one is cg_skillViewOptions (bottom-up) http://shitstorm.org/noquarter/wiki/index.php?title=Client_CVARs
+// Next one is cg_skillViewOptions (bottom-up)
 
 
 // This page might help us too:

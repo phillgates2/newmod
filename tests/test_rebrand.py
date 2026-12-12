@@ -348,6 +348,66 @@ class RebrandTest(unittest.TestCase):
         self.assertIn("G_shrubbot_botson", header)
         self.assertIn("G_shrubbot_botsoff", header)
 
+    def test_no_shitstorm_branding_in_shipped_menus(self):
+        """The inherited ShitStorm brand must not appear anywhere a player sees.
+
+        It survived several rebrand passes because most of it was the
+        wordmark texture rather than text: two logo_ss items in the exit
+        screen, a shader for a dark variant, a thank-you line inside a
+        commented-out block, and a live footer pointing at shitstorm.org.
+        Text greps that only look for "ShitStorm" miss "Shit Storm", so both
+        spellings are checked, along with the asset and the domain.
+        """
+        offenders = []
+        for path in list((ROOT / "pak" / "ui").glob("*.menu")) + \
+                    list((ROOT / "etmain" / "ui").glob("*.h")) + \
+                    [ROOT / "src" / "cgame" / "cg_event.c"]:
+            text = read(path).lower()
+            for needle in ("shitstorm", "shit storm", "shitstorm.org"):
+                if needle in text:
+                    offenders.append(f"{path.name}: {needle}")
+        self.assertEqual(offenders, [], "ShitStorm branding is back: %s" % offenders)
+
+        self.assertFalse((ROOT / "pak" / "ui" / "assets" / "logo_ss.tga").exists(),
+                         "the ShitStorm wordmark texture is shipping again")
+
+        # The kill-streak ladder announced the clan name at 9 and 10 kills.
+        spree = read(ROOT / "src" / "cgame" / "cg_event.c")
+        self.assertNotIn("Shitstorm", spree)
+
+    def test_crosshairs_only_register_shipped_assets(self):
+        """Registering crosshair j..p costs 14 warnings a map and can't be used.
+
+        NUM_CROSSHAIRS is 16 because the menu offers 16 slots, but retail ET
+        ships a..i. The registration loop ran to NUM_CROSSHAIRS, so every map
+        load logged "shader not found" for seven crosshairs and their alt
+        variants that no build has ever contained.
+        """
+        for rel in ("src/cgame/cg_main.c", "src/ui/ui_main.c"):
+            code = read(ROOT / rel)
+            self.assertIn("SHIPPED_CROSSHAIRS", code,
+                          "%s still registers every NUM_CROSSHAIRS slot" % rel)
+
+        for rel in ("src/cgame/cg_local.h", "src/ui/ui_shared.h"):
+            header = read(ROOT / rel)
+            m = re.search(r"#define\s+SHIPPED_CROSSHAIRS\s+(\d+)", header)
+            self.assertIsNotNone(m, "%s has no SHIPPED_CROSSHAIRS" % rel)
+            self.assertEqual(int(m.group(1)), 9, "a..i is nine crosshairs")
+
+    def test_weapon_defs_use_lf_line_endings(self):
+        """A CRLF .weap breaks the parser with "unknown token".
+
+        m97.weap was the only one of sixty files with Windows line endings,
+        and the loader reported `unknown token scaleFirstPerson` for it: the
+        carriage return rides along on the token. The weapon then fails to
+        load and its models render with default shaders.
+        """
+        bad = []
+        for path in sorted((ROOT / "pak" / "weapons").glob("*.weap")):
+            if b"\r\n" in path.read_bytes():
+                bad.append(path.name)
+        self.assertEqual(bad, [], "CRLF in .weap files breaks the parser: %s" % bad)
+
     def test_no_orphan_background_textures(self):
         """Nothing ships a texture no menu loads.
 

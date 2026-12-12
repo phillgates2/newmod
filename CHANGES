@@ -9,6 +9,37 @@
 NewMod change log
 =================
 
+2026-12-12 (0.7.4 - ShitStorm removal, m97 fix, quieter logs) — Arena.ai Agent Mode
+-----------------------------------------------------------------------------------
+* The exit screen's ShitStorm branding is gone: the two `logo_ss` wordmark
+  items (white plus black drop shadow), the shitstorm.org footer, and the
+  "Thanks to the Shit Storm clan" line. A commented-out ShitStorm header block
+  that had silently failed to parse for years went with them.
+* `ui/assets/logo_ss.tga` and the `logo_ss_dark` shader are deleted. Nothing
+  referenced them any more, so the PK3 no longer carries the wordmark. The
+  rebrand helper now maps logo_ss as well, so a future inherited-menu pass
+  cannot reintroduce it.
+* `ui/assets/logo_nq.tga` is deliberately KEPT: retail menus mounted from the
+  base game still reference it, as MEDIA-PROVENANCE.md already recorded. Only
+  the ShitStorm asset was safe to delete.
+* The brand also ran through the credits testers heading, the kill-streak
+  announcement ladder (9 and 10 kills), and `mod_url` in the client help, all
+  rebranded. The credits still name the community; only the old brand is gone.
+* `pak/weapons/m97.weap` had CRLF line endings - it was the only one of sixty
+  .weap files that did. The parser reported "unknown token scaleFirstPerson"
+  and dropped the weapon, leaving its models on default shaders. Converted to
+  LF; a test now fails if any .weap gains a CRLF.
+* Crosshair registration stopped asking for crosshairs that do not exist.
+  NUM_CROSSHAIRS is 16 (a menu range) but retail ET ships a..i, so both the
+  cgame and UI loops logged a "shader not found" warning per missing texture on
+  every load - fourteen warnings per map. Both now stop at SHIPPED_CROSSHAIRS.
+* The remaining missing-model and missing-shader warnings are retail ET media
+  (models/players, models/weapons2/arms, models/multiplayer) that this mod
+  never contained and does not distribute; INSTALL.txt already says complete
+  ET media is not included. 87 distinct skin-target paths are absent, 74 of
+  them retail and 13 belonging to weapons inherited with No Quarter - none of
+  them ever existed in this repository's history.
+
 2026-12-12 (0.7.3 - bot count for !botson) — Arena.ai Agent Mode
 ------------------------------------------------------------------
 * `!botson` takes an optional count: `!botson 6` turns bots on and tells the bot

@@ -106,6 +106,9 @@ extern "C" {
 #define SLIDER_THUMB_WIDTH	12.0
 #define SLIDER_THUMB_HEIGHT	12.0	// 20.0
 #define	NUM_CROSSHAIRS		16
+// How many crosshair textures actually ship; NUM_CROSSHAIRS is a menu
+// range, not an asset list. See the note in cg_main.c.
+#define	SHIPPED_CROSSHAIRS		9	/* a..i */
 
 typedef struct scriptDef_s {
 	const char *command;
