@@ -20,6 +20,8 @@ qboolean G_DB_Console(const char *cmd);
 qboolean G_DB_Command(gentity_t *ent,int skiparg);
 qboolean G_DB_Reserved(const char *cmd);
 void G_DB_Fingerprint(int slot,const char *value);
+void G_DB_IdleAddress(const char *ip);
+void G_DB_Mac(int slot,const char *hash,const char *device);
 qboolean G_DB_ReadXP(gentity_t *ent, time_t *saved, float *xp);
 qboolean G_DB_WriteXP(gentity_t *ent);
 void G_DB_ResetXP(void);

@@ -119,7 +119,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
 #ifdef GAMEDLL
     case G_CVAR_VARIABLE_INTEGER_VALUE:
         CHECK(n == 1);
-        CHECK(!strcmp((char *)a[0], "g_requireAdminAuth") || !strcmp((char *)a[0], "g_ozObserve"));
+        CHECK(!strcmp((char *)a[0], "g_requireAdminAuth") || !strcmp((char *)a[0], "g_ozObserve") ||
+              !strcmp((char *)a[0], "g_ozDeviceRecord"));
         return 0; /* legacy permission fixture; security has its own tests */
     case G_ARGC: CHECK(n == 0); return command_argc;
     case G_ARGV:

@@ -9,6 +9,51 @@
 NewMod change log
 =================
 
+2026-12-12 (simple admin grants, full identity history) — Arena.ai Agent Mode
+------------------------------------------------------------------------------
+* Admin auth is no longer a key-file ritual by default. Set
+  g_requireAdminAuth 1 (now the default) and the owner grants admin from the
+  server console with one command while the player is online:
+
+      ozgrant <level> <name|slot#>
+
+  The granted GUID is trusted from its next connect; no key, no /ozauth, no
+  copy to move. The command is console-only so neither the player nor another
+  admin can promote anyone through chat. g_requireAdminAuth 2 keeps the old
+  login-key challenge for owners who want a secret a copied GUID cannot
+  forge; the key code is unchanged. 0 still disables the integrity check
+  entirely and remains discouraged: it trusts a claimed GUID with no grant
+  at all.
+* Trade-off, stated plainly: a grant is bound to a client-supplied ET GUID,
+  so anyone who learns a granted GUID can claim that admin's rights. That is
+  the cost of dropping the key; mode 2 is the answer where it matters.
+* Every player is now recorded, not only those who opt in:
+  - every IP address, as history (first/last seen, count) in a new addresses
+    table, instead of one overwritten column. g_playerDBStoreIP now defaults
+    to 1; set 0 to store no addresses.
+  - a device hash per machine in a new macs table, recorded automatically on
+    connect (new cvar g_ozDeviceRecord, default 1). The value is an HMAC of
+    the first non-loopback adapter's MAC, keyed per server and scoped to it,
+    so it is not the raw MAC and cannot be correlated across servers. It
+    identifies a machine, not a person: MAC randomisation and docking defeat
+    it. Offered as ban-evasion evidence, never as proof.
+  - an idle_ips table keeps addresses seen before a GUID was known, so a
+    client that never finishes the handshake still leaves a record.
+  The existing opt-in /ozfingerprint path still works and still logs only a
+  scoped hash; it is simply no longer the only way a device is recorded.
+* New client command oz_device_challenge / oz_device_reply: the server asks
+  once per connection, the client answers with the scoped hash and its
+  interface name, single-use nonce, 30 s TTL. Clients that cannot read an
+  adapter answer "none" and nothing is stored. Bots are never asked.
+* DB schema 4 adds addresses, macs and idle_ips; migrations from 1/2/3 run
+  in one transaction after the usual pre-migration backup.
+* Fixed while wiring this up: G_OZ_AdminTrusted() must not call
+  G_shrubbot_level(), which calls back into it (unbounded recursion);
+  the grant path now scans the admin list directly.
+* Docs: the operator guide's admin chapter now leads with ozgrant and keeps
+  the key flow under "Strict mode"; a new "What is recorded about a player"
+  section documents exactly what is stored, where, and how to turn it off.
+
 2026-12-11 (weapon limits file renamed) — Arena.ai Agent Mode
 -------------------------------------------------------------
 * The weapon-restrictions file is now oz_weapons.cfg (per-map

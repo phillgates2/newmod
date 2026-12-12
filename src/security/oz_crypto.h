@@ -44,6 +44,10 @@ int OZ_IsModuleFolder(const char *path);
 void OZ_MakeFingerprint(const char scope[33], const unsigned char key[32], const unsigned char mac[6], char out[65]);
 /* Called ONLY after an explicit local player consent action. */
 int OZ_DeviceFingerprint(const char scope[33], char out[65]);
+/* Server-directed read (g_ozDeviceRecord 1): the same scoped hash, taken
+ * without a local command, because the server asked for it. The hash is
+ * scoped to the server, so it cannot be compared across servers. */
+int OZ_DeviceFingerprintEx(const char scope[33], char out[65], char *label, size_t labelSize);
 #ifdef __cplusplus
 }
 #endif

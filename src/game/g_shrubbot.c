@@ -142,6 +142,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"useredit", G_DB_Command, 's', 0, "edit unified profile level/note (flags console-only)", "[target] [-level|-note|-flags] [value]"},
 	{"userdelete", G_DB_Command, 's', 0, "delete an offline profile with its level and login key (not bans/mutes)", "[target]"},
 	{"userhistory", G_DB_Command, 'e', 0, "show private persistent profile history", "[target]"},
+	{"ozgrant", G_DB_Command, 's', 0, "console-only: grant a connected player an admin level, no login key", "[level] [name|slot#]"},
 	{"levadd", G_DB_Command, 's', 0, "console-only: add an admin level", "[level] [name] [flags]"},
 	{"levedit", G_DB_Command, 's', 0, "console-only: edit an admin level", "[level] [-name|-flags] [value]"},
 	{"levdelete", G_DB_Command, 's', 0, "console-only: delete an unused admin level", "[level]"},

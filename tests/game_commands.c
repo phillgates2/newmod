@@ -25,7 +25,8 @@
 #define VM_END ((intptr_t)-1337)
 
 static void *module;
-static int require_admin_auth, oz_observe, player_db;
+static int require_admin_auth, oz_observe, player_db, player_db_store_ip = 1,
+               player_db_record_device = 1;
 static int db_auto_init = 1;
 static char owner_guid[64];
 /* Tiny in-memory mod folder for first-start file creation tests. */
@@ -168,7 +169,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         CHECK(n == 1);
         if (!strcmp((char *)args[0], "g_requireAdminAuth")) return require_admin_auth;
         if (!strcmp((char *)args[0], "g_playerDB")) return player_db;
-        if (!strcmp((char *)args[0], "g_playerDBStoreIP")) return 0;
+        if (!strcmp((char *)args[0], "g_playerDBStoreIP")) return player_db_store_ip;
+        if (!strcmp((char *)args[0], "g_ozDeviceRecord")) return player_db_record_device;
         if (!strcmp((char *)args[0], "g_playerDBAutoInit")) return db_auto_init;
         if (!strcmp((char *)args[0], "g_ozObserve")) return oz_observe;
         if (!strcmp((char *)args[0], "nq_War")) return war_mask;

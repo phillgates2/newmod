@@ -50,8 +50,10 @@ Main features:
 * **Player database**: profiles, levels, admins, bans, mutes, custom commands,
   persistent XP and bounded history, kept in a private (mode 600) SQLite file
   in the mod folder, never in a PK3 or a download.
-* **Security**: owners provision admins with private 256-bit keys. A copied
-  ET GUID alone does not unlock admin rights (`g_requireAdminAuth 1`).
+* **Security**: the owner grants admin with one console command
+  (`ozgrant <level> <name>`); the player needs no key and types nothing. The
+  optional strict mode (`g_requireAdminAuth 2`) goes back to private 256-bit
+  login keys for owners who need a secret that a copied GUID cannot forge.
 * **Detection**: an observe-only command-clock anomaly detector
   (`g_ozObserve`). It alerts authenticated admins and never kicks or bans on
   its own.
@@ -104,18 +106,28 @@ there too. The log line `OZ security: login keys, the server scope and all
 player data are in the player database ...` shows the file. If the engine's
 `fs_homepath` points elsewhere, the log says so and how to fix it.
 
-5. Copy `admin-<scope>-<GUID>.key` to your PC privately, using SFTP or SCP,
-   then delete it from the server. Do not rename it. Put it in the `ozmod`
-   folder of your game (where ET: Legacy keeps the mod; join the server once
-   first so the folder exists):
-   * Linux: `~/.etlegacy/ozmod/`
-   * Windows: `Documents\ETLegacy\ozmod\`
-   * macOS: `~/Library/Application Support/etlegacy/ozmod/`
+5. You are the Owner already: `g_ownerGUID` assigned level 5 on first start.
+   Nothing to copy, nothing to type. Join the server and `!admintest` should
+   show level 5 (Owner).
 
-   If `/ozauth` cannot find it, the console prints the exact path it checked.
-   Lost the copy? Run `oz_exportkey <GUID>` in the server console for a new one.
-6. Join the server and type `/ozauth <scope>`. Then `!admintest` should show
-   level 5 (Owner).
+6. To make anyone else an admin, with them connected, run this in the
+   **server** console:
+
+   ```
+   ozgrant 3 SomePlayerName
+   ```
+
+   The level is the number from `levlist` (5 is Owner, 3 is a normal admin
+   level). That player is trusted from their next connect and never needs a
+   key or a `/ozauth` command.
+
+   **What this protects against, and what it does not.** The grant is tied to
+   the ET GUID the player connected with, and ET GUIDs are self-declared by
+   the game client. Anyone who learns a granted GUID and puts it in their own
+   config is treated as that admin. That is a deliberate trade for
+   simplicity. If you need a secret a copied GUID cannot forge, set
+   `g_requireAdminAuth 2` and use login keys (`oz_enroll`, `/ozauth`); the
+   key flow is unchanged and still documented under *Strict mode* below.
 
 None of these files is ever overwritten. `g_ownerGUID` only acts while no
 player holds the top level. It never demotes anyone, never adds a second
@@ -171,13 +183,31 @@ character (listed in Part III).
 | Write another copy of a stored key | Console: `oz_exportkey <GUID>` |
 | Revoke a login key | Console: `oz_revoke <GUID>` |
 | Read player reports | Console: `dbreports` |
-| Give a player a level | `!setlevel <name or slot> <level>`, or console `useredit <target> -level <n>` |
+| Give a player a level | Console: `ozgrant <level> <name or slot>` (no key needed), or `!setlevel <name> <level>` from an admin |
 | List levels / show one level | `!levlist`, `!levinfo <level>` |
 | Add, edit or delete a level | Console only: `levadd`, `levedit`, `levdelete` |
 | Look up profiles | `!userlist`, `!seen <name>`, `!userinfo <target>`, `!userhistory <target>` |
 | Database status and backup | Console: `dbstatus`, `dbbackup` |
 
-Steps to add a new admin:
+Steps to add a new admin (default mode):
+
+1. Have them connect to the server once.
+2. In the **server** console: `ozgrant 3 TheirName`.
+3. Done. They are trusted from their next connect; no key, no `/ozauth`.
+
+`ozgrant` is console-only on purpose: a player must not be able to promote
+themselves or anyone else through chat.
+
+### Strict mode
+
+The default trusts whichever ET GUID holds a granted level. ET GUIDs are
+self-declared by the client, so this is only as secret as the GUID is. Set
+
+```
+set g_requireAdminAuth 2
+```
+
+to require a private login key instead. Then the flow is:
 
 1. Confirm who the person is and what their real GUID is.
 2. Give the GUID a level with `!setlevel` or `useredit`.
@@ -187,7 +217,9 @@ Steps to add a new admin:
 5. They put it, unrenamed, in their game's `ozmod` folder and type
    `/ozauth <scope>` each time they connect.
 
-Admins who have not logged in this way keep only level-0 rights.
+In strict mode an admin who has not proved a key keeps only level-0 rights.
+Do not set `g_requireAdminAuth 0`: it trusts every player's claimed GUID
+without even checking that a grant exists.
 
 **Fine-grained deny flags.** If one of these characters is in a level's flag
 string, that level is denied the action. Leaving the character out does not
@@ -285,7 +317,7 @@ that share files also share one database and one scope.
 | `EOVERFLOW` / `Value too large` on 32-bit Linux | Builds before 2026-12-04 had this bug. Upgrade the qagame module. |
 | Crash at map load mentioning `anim_mt_revive` | The NQ animation tokens were missing in builds before 2026-12-04. Upgrade. |
 | `PlayerDB: ... uninitialized`, players refused | The automatic import failed. Fix `shrubbot.cfg`, or set `g_playerDBAutoInit 0` and run `dbinit`, then restart. |
-| Admin has no rights after joining | They have not run `/ozauth <scope>`, or the key file name is wrong. Check `oz_security`. |
+| Admin has no rights after joining | Default mode: they have no level yet — run `ozgrant <level> <name>` in the console. Strict mode: they have not run `/ozauth <scope>`, or the key file name is wrong. Check `oz_security`. |
 | `PlayerDB: admin-<GUID>.key was left in the mod folder: the database already holds a different ...` | Two different keys for one admin. The database key is used. Delete the file, or `oz_revoke` and re-enroll if the file is the right one. |
 | `admin key copies still in ...` | Copies made for admins are still on the server. Delete them once each admin has theirs. |
 | `/ozauth` is rate-limited | Wait 5 seconds and try again. |
@@ -309,10 +341,39 @@ that share files also share one database and one scope.
   web server mirrors `ozmod/` for fast downloads (`sv_wwwBaseURL`), run it as
   a different user (it then cannot read mode-600 files) or exclude `*.key` and
   `*.sqlite3*`. Never put `.key` files in a PK3, Git or chat.
-* IP storage is off by default (`g_playerDBStoreIP 0`).
-* The device fingerprint is collected only after the player opts in with
-  `/ozfingerprint <scope>`, and then only a server-scoped keyed hash is
-  logged. `/ozfingerprint off` withdraws it.
+### What is recorded about a player
+
+Every player is recorded in the database, not just those who opt in. The
+`events` table keeps a bounded history and the `addresses`/`macs` tables keep
+identity history:
+
+| Data | Where | Default |
+| --- | --- | --- |
+| ET GUID, name and every name they used | `players`, `aliases` | always |
+| First/last seen, visits, play time, kills, deaths, damage | `players` | always |
+| **Every IP address**, with first/last seen and a count | `addresses` | on (`g_playerDBStoreIP 1`) |
+| **A device hash per machine**, with first/last seen and a count | `macs` | on (`g_ozDeviceRecord 1`) |
+| A GUID seen before its handshake completed | `idle_ips` | on |
+
+The device hash is an HMAC of the first non-loopback network adapter's MAC
+address, keyed with a per-server secret and scoped to this server. Two
+consequences you should know before enabling it (it is on by default):
+
+* It is **not the raw MAC**. The same player on the same machine produces a
+  different hash on a different server, so it cannot be used to follow
+  someone around the internet. Two of your own servers will not match either.
+* It identifies a **machine**, not a person. A laptop that docks to Ethernet
+  looks like a second device, and MAC randomisation on Wi-Fi defeats it
+  entirely. Treat it as a hint for spotting ban evasion, never as proof.
+
+Turn the address history off with `set g_playerDBStoreIP 0` and the device
+hash off with `set g_ozDeviceRecord 0`; both take effect on the next restart
+because the columns are latched at startup. `/ozfingerprint off` still clears
+an existing hash for that player.
+
+If your players are in a jurisdiction with data-protection rules, you are the
+controller of this data: it is personal data, it stays in a mode-600 file on
+your server, and it is never uploaded anywhere by the mod.
 
 ## 9. Limitations
 

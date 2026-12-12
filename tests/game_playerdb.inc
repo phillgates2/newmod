@@ -52,7 +52,10 @@ static void test_playerdb_all_in_one(void) {
     const char *g="0123456789abcdef0123456789abcdef",*g2="abababababababababababababababab";
     char path[1200],name[200],scope[65],nonce[128],a[128],b[128],text[256],proof[65],want[80],got[80];
     unsigned char k11[32],k22[32],digest[32];memset(k11,0x11,32);memset(k22,0x22,32);
-    CHECK(setenv("OZ_SECURITY_PROFILE","all-in-one",1)==0);player_db=1;require_admin_auth=1;
+    CHECK(setenv("OZ_SECURITY_PROFILE","all-in-one",1)==0);player_db=1;
+    /* This fixture exercises the login-key challenge, which only runs in
+     * strict mode (2). Mode 1 needs no key and is covered separately. */
+    require_admin_auth=2;
     setup_clients();
     memset(levels,0,sizeof(*levels)*(MAX_SHRUBBOT_LEVELS+1));
     memset(admins,0,sizeof(*admins)*(MAX_SHRUBBOT_ADMINS+1));
@@ -175,7 +178,7 @@ static void test_playerdb(void) {
     snprintf(path,sizeof(path),"%s/players.sqlite3",test_mod_dir);
     struct stat st;CHECK(stat(path,&st)==0&&(st.st_mode&0777)==0600);
     CHECK(dbopen(path,&db)==SQLITE_OK);
-    CHECK(db_number(db,"PRAGMA user_version")==3);
+    CHECK(db_number(db,"PRAGMA user_version")==4);
     CHECK(db_number(db,"SELECT initialized FROM meta")==1);
     setargs(1,"dbimport");CHECK(maintenance("dbimport"));CHECK(db_number(db,"SELECT count(*) FROM levels")==2);
     snprintf(clients[0].pers.cl_guid,sizeof(clients[0].pers.cl_guid),"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
@@ -187,7 +190,63 @@ static void test_playerdb(void) {
     lev->time=32000;frame();
     CHECK(db_number(db,"SELECT kills FROM players ORDER BY id LIMIT 1")==2);
     CHECK(db_number(db,"SELECT play_msec FROM players ORDER BY id LIMIT 1")==31000);
-    CHECK(db_number(db,"SELECT length(last_ip) FROM players ORDER BY id LIMIT 1")==0);
+    /* Overzealous 2026-12-12: addresses are recorded by default now, and as
+     * history rather than one overwritten column. Nothing was stored above
+     * because the fixture had no client_ip set yet; set one and connect. */
+    CHECK(db_number(db,"SELECT count(*) FROM addresses")==0);
+    snprintf(clients[0].pers.client_ip,sizeof(clients[0].pers.client_ip),"203.0.113.7");
+    lev->time=90000;begin(0);end(0);
+    CHECK(db_number(db,"SELECT count(*) FROM addresses")==1);
+    /* --- schema 4: network identity history -------------------------- */
+    {
+        void (*idle)(const char *)=sym("G_DB_IdleAddress");
+        void (*mac)(int,const char *,const char *)=sym("G_DB_Mac");
+        char mac1[65],mac2[65];
+        for(int i=0;i<64;++i){mac1[i]="0123456789abcdef"[i%16];mac2[i]="fedcba9876543210"[i%16];}
+        mac1[64]=0;mac2[64]=0;
+
+        /* A player connecting from a new address adds a row, never replaces. */
+        snprintf(clients[0].pers.client_ip,sizeof(clients[0].pers.client_ip),"203.0.113.7");
+        lev->time=100000;begin(0);end(0);
+        CHECK(db_number(db,"SELECT count(*) FROM addresses WHERE ip='203.0.113.7'")==1);
+        int before=db_number(db,"SELECT count(*) FROM addresses");
+        snprintf(clients[0].pers.client_ip,sizeof(clients[0].pers.client_ip),"198.51.100.9");
+        lev->time=101000;begin(0);end(0);
+        CHECK(db_number(db,"SELECT count(*) FROM addresses")==before+1);
+        CHECK(db_number(db,"SELECT count(*) FROM addresses WHERE ip='203.0.113.7'")==1);
+
+        /* An IP seen before the GUID arrived is kept and then claimed. */
+        idle("192.0.2.55");
+        CHECK(db_number(db,"SELECT count(*) FROM idle_ips WHERE ip='192.0.2.55'")==1);
+        idle("192.0.2.55");
+        CHECK(db_number(db,"SELECT count(*) FROM idle_ips")==1);
+
+        /* Device hashes accumulate: two machines show as two rows. */
+        begin(0);
+        mac(0,mac1,"eth0");
+        CHECK(db_number(db,"SELECT count(*) FROM macs")==1);
+        CHECK(db_number(db,"SELECT count(*) FROM macs WHERE device='eth0'")==1);
+        mac(0,mac1,"eth0");
+        CHECK(db_number(db,"SELECT count(*) FROM macs")==1);         /* same device: one row */
+        CHECK(db_number(db,"SELECT seen FROM macs")==2);             /* ...counted twice */
+        mac(0,mac2,"wlan0");
+        CHECK(db_number(db,"SELECT count(*) FROM macs")==2);         /* second machine: new row */
+        /* A malformed hash is refused rather than stored. */
+        mac(0,"not-a-hash","eth0");CHECK(db_number(db,"SELECT count(*) FROM macs")==2);
+        /* The opt-outs really stop recording, in the module, not just at the
+         * console. An owner who turns these off gets no new rows. */
+        player_db_store_ip=0;player_db_record_device=0;
+        mac(0,mac2,"wlan0");
+        CHECK(db_number(db,"SELECT count(*) FROM macs")==2);
+        {
+            int n=db_number(db,"SELECT count(*) FROM addresses");
+            idle("192.0.2.99");
+            CHECK(db_number(db,"SELECT count(*) FROM idle_ips WHERE ip='192.0.2.99'")==0);
+            CHECK(db_number(db,"SELECT count(*) FROM addresses")==n);
+        }
+        player_db_store_ip=1;player_db_record_device=1;
+        end(0);
+    }
     snprintf(clients[0].pers.netname,sizeof(clients[0].pers.netname),"Renamed");
     clients[0].sess.kills=0;lev->time=64000;frame();
     CHECK(db_number(db,"SELECT kills FROM players ORDER BY id LIMIT 1")==2); /* session counters reset safely */
@@ -211,9 +270,14 @@ static void test_playerdb(void) {
     CHECK(db_number(db,"SELECT level FROM admins")==5);
     setargs(4,"useredit","1","-note","a note with spaces");CHECK(check_command(NULL));
     CHECK(db_number(db,"SELECT count(*) FROM players WHERE note='a note with spaces'")==1);
-    require_admin_auth=1;
+    /* Overzealous 2026-12-12: mode 2 demands a /ozauth proof, so this player is
+     * refused. Mode 1 (the default) trusts the level the console granted, so
+     * the same command succeeds without any key. */
+    require_admin_auth=2;
     setargs(2,"!userinfo","1");reset_messages();CHECK(!check_command(&ents[0]));
     CHECK(!message_contains(0,"a note with spaces"));
+    require_admin_auth=1;
+    setargs(2,"!userinfo","1");reset_messages();CHECK(check_command(&ents[0])&&message_contains(0,"a note with spaces"));
     require_admin_auth=0;
     setargs(2,"!userinfo","1");reset_messages();CHECK(check_command(&ents[0])&&message_contains(0,"a note with spaces"));
     setargs(4,"!useredit","0","-level","0");CHECK(!check_command(&ents[0])); /* self hierarchy */
@@ -255,12 +319,12 @@ static void test_playerdb(void) {
     CHECK(dbclose(copy)==SQLITE_OK);
     /* Verify a version-1 -> version-2 migration with pre-migration backup. */
     close_db();cleanup();
-    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE saved_xp;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
-    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==3);
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE saved_xp;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;ALTER TABLE sanctions DROP COLUMN hwguid;PRAGMA user_version=1",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==4);
     /* ... and version 2 -> 3 (keys, scope and reports join the database). */
     close_db();cleanup();
-    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);
-    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==3);
+    CHECK(dbexec(db,"DROP TABLE reports;DROP TABLE credentials;DROP TABLE server;DROP TABLE addresses;DROP TABLE macs;DROP TABLE idle_ips;PRAGMA user_version=2",NULL,NULL,NULL)==SQLITE_OK);
+    init();CHECK(healthy()&&load());CHECK(db_number(db,"PRAGMA user_version")==4);
     CHECK(db_number(db,"SELECT count(*) FROM players")==1); /* data survives the migration */
     close_db();cleanup();
     CHECK(dbexec(db,"PRAGMA user_version=999",NULL,NULL,NULL)==SQLITE_OK);
@@ -338,6 +402,52 @@ static void test_playerdb(void) {
     owner_guid[0]=0;close_db();cleanup();CHECK(dbclose(odb)==SQLITE_OK);
     }
     test_playerdb_all_in_one();
-    cfg_fixture=0;unsetenv("OZ_SECURITY_PROFILE");player_db=0;init();CHECK(healthy());
+    /* --- ozgrant: the one-command admin grant ------------------------- */
+    /* Kept last: the grant needs a live session, and that adds a player row
+     * that earlier exact-count assertions must not see. */
+    cfg_fixture=1;cfg_missing=1;unsetenv("OZ_SECURITY_PROFILE");player_db=1;
+    /* The downgrade fixtures above leave a database at an older schema, so
+     * start this section from a clean one. */
+    { char p2[1200];snprintf(p2,sizeof(p2),"%s/players.sqlite3",test_mod_dir);
+      unlink(p2);snprintf(p2,sizeof(p2),"%s/players.sqlite3-wal",test_mod_dir);unlink(p2);
+      snprintf(p2,sizeof(p2),"%s/players.sqlite3-shm",test_mod_dir);unlink(p2); }
+    {
+        void (*auto_init)(void)=sym("G_DB_AutoInit");
+        void (*oz_reset2)(int)=sym("G_OZ_Reset");
+        void (*init_scope2)(void)=sym("G_OZ_InitScope");
+        cleanup();init();auto_init();oz_reset2(-1);init_scope2();
+        CHECK(healthy()&&load());
+    }
+    {
+        qboolean (*trusted)(gentity_t *)=sym("G_OZ_AdminTrusted");
+        snprintf(clients[2].pers.cl_guid,sizeof(clients[2].pers.cl_guid),"%s","cccccccccccccccccccccccccccccccc");
+        snprintf(clients[2].pers.netname,sizeof(clients[2].pers.netname),"GrantTarget");
+        lev->maxclients=MAX_CLIENTS;
+        begin(2);
+        /* No level yet: not trusted even in the permissive default mode. */
+        require_admin_auth=1;CHECK(!trusted(&ents[2]));
+        /* Console-only: a player cannot grant, even with a full admin GUID. */
+        setargs(3,"ozgrant","5","GrantTarget");CHECK(!check_command(&ents[2]));
+        /* A level that does not exist is refused. */
+        setargs(3,"ozgrant","3","GrantTarget");CHECK(!check_command(NULL));
+        /* The real grant, from the console, with the player online. */
+        setargs(3,"ozgrant","5","GrantTarget");CHECK(check_command(NULL));
+        CHECK(db_number(db,"SELECT level FROM admins WHERE guid LIKE 'cccc%'")==5);
+        CHECK(trusted(&ents[2]));
+        /* Strict mode ignores the grant until a key is proved. */
+        require_admin_auth=2;CHECK(!trusted(&ents[2]));
+        /* Open mode trusts anyone, which is why it is discouraged. */
+        require_admin_auth=0;CHECK(trusted(&ents[2]));
+        require_admin_auth=1;
+        /* The grant survives a restart. */
+        end(2);close_db();cleanup();init();CHECK(healthy()&&load());
+        {
+            int found2=0;
+            for(int i=0;admins[i];++i)
+                if(!strcmp(admins[i]->guid,"cccccccccccccccccccccccccccccccc")&&admins[i]->level==5)found2=1;
+            CHECK(found2);
+        }
+    }
+    close_db();cleanup();player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
 }
