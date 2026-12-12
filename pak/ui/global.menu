@@ -59,7 +59,10 @@ menuDef {
 		decoration
 	}
 
-	// The overzealous-gamers key art, scaled to cover the full 640x480
+	// The overzealous-gamers key art, full width, at the menu's own aspect.
+	// The master already carries the wordmark, the game panels and the Discord
+	// strip, so the menu draws none of those on top: repeating them is what put
+	// a second lockup over the first.
 	itemDef {
 		name		"overzealous_bg"
 		rect		0 0 640 480
@@ -79,47 +82,9 @@ menuDef {
 		decoration
 	}
 
-	// The wordmark sits in the clear green band between the game panels and
-	// the Discord strip, not on top of the art. The rect matches the texture's
-	// 1098x219 aspect (5.01), so the lockup is not stretched: 380 wide is 76
-	// tall, level with the top button of the main menu.
-	itemDef {
-		name		"overzealous_wordmark"
-		rect		212 152 380 76
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/overzealous_title"
-		visible		1
-		decoration
-	}
-
-	// Tagline under the wordmark, in the mod's green
-	itemDef {
-		name		"oz_tagline"
-		rect		212 236 380 16
-		style		WINDOW_STYLE_EMPTY
-		text		"^2OVERZEALOUS ^7GAMERS ^9- ET: LEGACY"
-		textfont	UI_FONT_COURBD_21
-		textstyle	ITEM_TEXTSTYLE_SHADOWED
-		textscale	.24
-		textalign	ITEM_ALIGN_CENTER
-		textalignx	190
-		textaligny	12
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	// Green-to-yellow divider under the tagline
-	itemDef {
-		name		"oz_divider"
-		rect		272 258 260 2
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/oz_bar"
-		visible		1
-		decoration
-	}
-
-	// Green-to-yellow rule along the bottom edge
+	// Green-to-yellow rule along the bottom edge. The tagline and divider that
+	// used to sit in the middle band are gone with the dead strip they were
+	// floating in; the art's wordmark says the same thing, better placed.
 	itemDef {
 		name		"oz_rule_bottom"
 		rect		0 477 640 3
