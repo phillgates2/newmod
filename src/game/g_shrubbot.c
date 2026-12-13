@@ -117,6 +117,9 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"report",      G_shrubbot_report,       'h', 0, "privately report a player to admins", "[name|slot#] [reason]"},
 	{"crazygravity",G_nm_crazygravity,       'q', 0, "change gravity randomly every 30 seconds", "(on|off)"},
 	{"shake",       G_nm_shake,              'A', SCMDF_TYRANNY, "shake eligible players' cameras", "(name|slot#) (seconds)"},
+	/* NewMod, Arena.ai, 2026-12-11: Oz-style player console control. Narrow on
+	 * purpose: cvars only, from a fixed allowlist, never commands. */
+	{"pcon",        G_nm_pcon,               'j', 0, "read or set a player's own client settings", "[get] [name|slot#] [cvar] (value)"},
 	{"splat",       G_nm_splat,              'g', SCMDF_TYRANNY, "splatter a player", "[name|slot#]"},
 	{"splata",      G_nm_splata,             'Q', SCMDF_TYRANNY, "splatter eligible players", ""},
 	{"smite",       G_nm_smite,              'U', SCMDF_TYRANNY, "set eligible players on fire", "(name|slot#)"},

@@ -2618,6 +2618,9 @@ static void CG_ServerCommand( void ) {
 
  	cmd = CG_Argv(0);
 	if (CG_OZ_ServerCommand(cmd)) return;
+	/* NewMod, Arena.ai, 2026-12-11: an admin asked us to read or set one of
+	 * our own cvars; the allowlist is enforced here, not assumed. */
+	if (CG_PCON_ServerCommand(cmd)) return;
 
 
 	if ( !cmd[0] ) {
