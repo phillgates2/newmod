@@ -563,6 +563,46 @@ class RebrandTest(unittest.TestCase):
         self.assertTrue(any(a in text for a in ATTRIBUTION),
                         "the credits no longer mention the upstream project")
 
+    def test_community_tester_section_is_gone_from_both_credits_screens(self):
+        """The community/tester sections were removed on request (0.7.9).
+
+        Both menus used to carry a tester list: the exit screen had a heading
+        over twenty-eight names under "Thanks to the Overzealous community",
+        and the main credits screen had a section headed "^2OVERZEALOUS
+        COMMUNITY - TESTING AND SUPPORT" with the same names in a four-column
+        grid. Both were deleted rather than hidden, so this checks the names
+        are actually absent and not merely made invisible.
+
+        The upstream attribution that shares those screens is a licence
+        condition and is deliberately NOT covered here; it has its own tests
+        above and must keep passing.
+        """
+        gone_names = ("Baron Von Grinch", "Kurai*Samurai", "WhoopsAzz",
+                      "GilrodTheSlayer", "Doug The Unforgiven")
+
+        for screen in ("credits_quit.menu", "credits_no_quarter.menu"):
+            source = read(UI / screen)
+            for name in gone_names:
+                self.assertNotIn(name, source,
+                                 "%r is still listed in %s" % (name, screen))
+            self.assertNotIn("OVERZEALOUS COMMUNITY", source,
+                             "the community section heading is back in %s" % screen)
+
+    def test_community_removal_kept_the_required_attribution(self):
+        """Cutting the community sections must not take the credits with them.
+
+        Muskoka and ETPub are how this mod may use that plugin and that source
+        base, and the No Quarter team predates the project, so all three have
+        to survive the edit. This is the guard that stops a future "tidy the
+        credits" change from cutting a licence obligation by accident.
+        """
+        for screen in ("credits_quit.menu", "credits_no_quarter.menu"):
+            source = read(UI / screen)
+            for required in ("Muskoka", "ETPub"):
+                self.assertIn(required, source,
+                              "%r attribution was dropped from %s"
+                              % (required, screen))
+
     def test_credits_credit_the_overzealous_contributors(self):
         """This build's own people are named, on both credits screens.
 

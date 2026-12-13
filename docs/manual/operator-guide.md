@@ -5,6 +5,37 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.9
+
+The community tester lists are gone from both credits screens.
+
+The exit screen was mostly a tester list: a thank-you line over twenty-eight
+names in a centred grid. The credits screen, reached from the main menu, had a
+green section heading over the same names in a four-column grid. Both headings
+and every name are removed.
+
+They are removed, not hidden. Making the labels invisible would have left the
+text in the menu file and in the PK3, where anyone can read it, so the names
+are deleted from the data.
+
+Removing the grid left the exit screen with a large empty band, since the grid
+was most of its body. Special Thanks was pulled up on both screens to close
+the gap, and nothing moved below y=420, so the buttons are clear.
+
+**What was kept, on purpose.** The credits also carry the No Quarter team,
+`Mr Mxyzptlk` for the Muskoka MD3 plugin, and ETPub/ET: Legacy as the source
+this mod is built on. Those are licence obligations rather than decoration, so
+they stay, and two tests now guard them: one fails if a tester name or the
+community heading comes back, the other fails if a future edit takes Muskoka
+or ETPub out along with the community text.
+
+The two thankyou lines under Special Thanks ("Our playtesters and the ...
+community ...", "The SplashDamage community ...") were left in place, because
+they are paragraphs rather than the tester list.
+
+`GAME_VERSION` moves to `Overzealous 0.7.9`; update clients and server
+together. Gameplay is unchanged.
+
 ## What's new in 0.7.8
 
 0.7.8 adds `!invis`, and finishes off the placeholder-texture problem in the
