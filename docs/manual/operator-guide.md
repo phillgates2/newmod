@@ -5,6 +5,38 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.10
+
+The messages players see when the server drops them were rewritten.
+
+That text is the second argument to `trap_DropClient` and it is what appears
+in the disconnect box on the client. It had drifted: some messages were log
+lines, some were two-word fragments, and one was empty.
+
+The concrete fixes:
+
+- a rejected localhost/hacked-IP connect dropped the player with an **empty
+  string**, so they got a blank box. It now says the server does not accept
+  clients from its own address;
+- the duplicate-GUID drop said `disconnected duplicate guid for client 7`,
+  including the victim's own slot number. It now says their player key
+  connected again from another session;
+- `kick` said `player kicked` whether the kick was timed or permanent. A timed
+  kick now says it expires on its own, so the player knows they can rejoin;
+- `Bad userinfo.` appeared on seven paths. It now explains that the client
+  sent information the server could not accept, and to reconnect with stock
+  settings;
+- four security drops ended in a stray newline, and the team-damage kick said
+  `Kicked for 0 seconds` when no temp ban was set;
+- votes, complaints and shrubbot kicks and bans now say who acted and whether
+  the punishment expires.
+
+**Server owners:** nothing to change. The detailed cause of every drop is
+still written to the server log exactly as before, so `g_logOptions`-driven
+troubleshooting is unaffected. Only the text shown to the player changed.
+
+Version string is `Overzealous 0.7.10`; no gameplay change.
+
 ## What's new in 0.7.9
 
 The community tester lists are gone from both credits screens.

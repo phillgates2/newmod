@@ -730,7 +730,7 @@ qboolean ClientInactivityTimer( gclient_t *client )
 				// core: Slots occupied by bots should be considered "free",
 				// because bots will disconnect if a human player connects..
 				if ( doDrop ) {
-					trap_DropClient(client - level.clients, "Dropped due to inactivity", 0 );
+					trap_DropClient(client - level.clients, "^1Disconnected: you were dropped for inactivity.^7", 0 );
 					return qfalse;
 				}
 			}

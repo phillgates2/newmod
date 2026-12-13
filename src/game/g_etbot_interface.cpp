@@ -1983,7 +1983,7 @@ public:
 			{
 				gentity_t *ent = &g_entities[pMsg->m_GameId];
 				if(IsBot(ent))
-					trap_DropClient(pMsg->m_GameId, "disconnected", 0);
+					trap_DropClient(pMsg->m_GameId, "Disconnected: the bot was removed by the bot controller.", 0);
 			}
 		}
 		else
@@ -2007,7 +2007,7 @@ public:
 
 				if(!Q_stricmp(cleanNetName, cleanName))
 				{
-					trap_DropClient(i, "disconnected", 0);
+					trap_DropClient(i, "Disconnected: the bot was removed by the bot controller.", 0);
 				}
 			}
 		}

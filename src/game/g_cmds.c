@@ -3344,7 +3344,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 				StringToFilter( value, &ip );
 
 				if( num <= 0 || !G_FindFreeComplainIP( cl, &ip ) ) {
-					trap_DropClient( cl - level.clients, "kicked after too many complaints.", cl->sess.referee ? 0 : 300 );
+					trap_DropClient( cl - level.clients, "^1Kicked from the server after too many player complaints.^7", cl->sess.referee ? 0 : 300 );
 					trap_SendServerCommand( ent-g_entities, "complaint -1" );
 					return;
 				}

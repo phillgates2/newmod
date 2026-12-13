@@ -373,7 +373,7 @@ int G_Kick_v( gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, q
 
 		// tjw: clientkick doesn't work in 2.60
 		//trap_SendConsoleCommand( EXEC_APPEND, va( "clientkick %d\n", atoi( level.voteInfo.vote_value ) ) );
-		trap_DropClient(atoi(level.voteInfo.vote_value), "You have been kicked", 120);
+		trap_DropClient(atoi(level.voteInfo.vote_value), "^1Kicked from the server by a player vote.^7 This kick expires on its own.", 120);
 
 		AP( va( "cp \"%s\n^3has been kicked!\n\"", level.clients[ atoi( level.voteInfo.vote_value ) ].pers.netname ) );
 	}

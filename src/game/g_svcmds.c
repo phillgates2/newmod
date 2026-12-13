@@ -855,6 +855,13 @@ Kick a user off of the server
 // which makes it possible to unban IP addresses
 #define USE_ENGINE_BANLIST qtrue
 
+/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): what the kicked player reads.
+ * These are shown in the disconnect box, so they are sentences, and they say
+ * which kind of kick it was: a timed kick expires by itself, a permanent one
+ * does not. The old string was the same two words for both. */
+#define KICK_REASON        "^1Kicked from the server by an administrator.^7"
+#define KICK_REASON_TIMED  "^1Kicked from the server by an administrator.^7 This kick expires on its own."
+
 static void Svcmd_Kick_f( void )
 {
 	gclient_t	*cl;
@@ -905,10 +912,10 @@ static void Svcmd_Kick_f( void )
 							timeout = 0;
 						}
 
-						trap_DropClient(cl->ps.clientNum, "player kicked", timeout);
+						trap_DropClient(cl->ps.clientNum, KICK_REASON_TIMED, timeout);
 					}
 					else {
-						trap_DropClient(cl->ps.clientNum, "player kicked", 0);
+						trap_DropClient(cl->ps.clientNum, KICK_REASON, 0);
 
 						// kick but dont ban bots, they arent that lame
 						if ( !(g_entities[cl->ps.clientNum].r.svFlags & SVF_BOT) )
@@ -917,7 +924,7 @@ static void Svcmd_Kick_f( void )
 
 				}
 				else {
-					trap_DropClient(cl->ps.clientNum, "player kicked", 0);
+					trap_DropClient(cl->ps.clientNum, KICK_REASON, 0);
 				}
 			}
 		}
@@ -940,10 +947,10 @@ static void Svcmd_Kick_f( void )
 				if ( (g_entities[cl->ps.clientNum].r.svFlags & SVF_BOT) ) {
 					timeout = 0;
 				}
-				trap_DropClient(cl->ps.clientNum, "player kicked", timeout);
+				trap_DropClient(cl->ps.clientNum, KICK_REASON_TIMED, timeout);
 			}
 			else {
-				trap_DropClient(cl->ps.clientNum, "player kicked", 0);
+				trap_DropClient(cl->ps.clientNum, KICK_REASON, 0);
 
 				// kick but dont ban bots, they arent that lame
 				if ( !(g_entities[cl->ps.clientNum].r.svFlags & SVF_BOT) ) {
@@ -953,7 +960,7 @@ static void Svcmd_Kick_f( void )
 
 		}
 		else {
-			trap_DropClient(cl->ps.clientNum, "player kicked", 0);
+			trap_DropClient(cl->ps.clientNum, KICK_REASON, 0);
 		}
 	}
 }
@@ -1014,10 +1021,10 @@ static void Svcmd_KickNum_f( void )
 		if ( (g_entities[cl->ps.clientNum].r.svFlags & SVF_BOT) ) {
 			timeout = 0;
 		}
-		trap_DropClient(cl->ps.clientNum, "player kicked", timeout);
+		trap_DropClient(cl->ps.clientNum, KICK_REASON_TIMED, timeout);
 	}
 	else {
-		trap_DropClient(cl->ps.clientNum, "player kicked", 0);
+		trap_DropClient(cl->ps.clientNum, KICK_REASON, 0);
 
 		// kick but dont ban bots, they arent that lame
 		if ( !(g_entities[cl->ps.clientNum].r.svFlags & SVF_BOT) )

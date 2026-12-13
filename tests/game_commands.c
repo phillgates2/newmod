@@ -69,6 +69,9 @@ static int war_mask, gravity_value, gravity_sets, sound_exists, sound_opens, lin
 static char gravity_string[MAX_CVAR_VALUE_STRING], expected_sound[MAX_QPATH];
 static int open_fail, short_write, opened, writes, closes;
 static int errors, expect_error, abort_init_on_print, dropped, last_drop, binary_sends, binary_length;
+/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the drop reason is the text the
+ * player reads in the disconnect box, so tests check it and not just the slot. */
+static char last_drop_reason[MAX_STRING_CHARS];
 static int queued_count;
 static char queued_console[MAX_STRING_CHARS * 2];
 static jmp_buf error_jump;
@@ -246,6 +249,7 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case G_DROP_CLIENT:
         CHECK(n == 3);
         ++dropped; last_drop = (int)args[0];
+        snprintf(last_drop_reason, sizeof(last_drop_reason), "%s", (const char *)args[1]);
         return 0;
     case G_SENDMESSAGE:
         CHECK(n == 3 && args[0] >= 0 && args[0] < MAX_CLIENTS &&
@@ -493,7 +497,7 @@ static void setup_clients(void) {
     snprintf(expected_sound, sizeof(expected_sound), "sound/vo/oasis/news_oasis.wav");
     sound_exists = sound_opens = links = 0;
     errors = expect_error = dropped = binary_sends = binary_length = 0;
-    last_drop = -1;
+    last_drop = -1; last_drop_reason[0] = '\0';
     fake_userinfo[0] = fake_session[0] = campaign_gametype[0] = '\0';
     ((vmCvar_t *)sym("g_dedicated"))->integer = 0;
     ((vmCvar_t *)sym("nq_security"))->integer = 0;
@@ -2004,7 +2008,12 @@ static void test_safe_formatting_and_client_input(void) {
     setup_clients();
     snprintf(fake_userinfo, sizeof(fake_userinfo), "bad-userinfo password=TopSecretValue");
     reason = connect(1, qtrue, qfalse);
-    CHECK(reason && !strcmp(reason, "Bad userinfo."));
+    /* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the player used to be told
+     * "Bad userinfo.", which names neither the problem nor the fix. The reason
+     * is now a sentence; assert it is shown, still hides the password, and is
+     * not the old fragment. */
+    CHECK(reason && !strcmp(reason, USERINFO_REASON));
+    CHECK(strstr(reason, "Disconnected") && !strstr(reason, "password"));
     CHECK(strstr(console_output, "ClientConnect: 1") && !strstr(console_output, "TopSecretValue"));
 
     /* A localhost spoof can be checked before client data exists. */
@@ -2016,6 +2025,13 @@ static void test_safe_formatting_and_client_input(void) {
     snprintf(clients[1].pers.netname, sizeof(clients[1].pers.netname), "X%%n%%p");
     reason = check_local(&ents[1], "\\ip\\localhost\\name\\Spoof");
     CHECK(reason && dropped == 1 && strstr(console_output, "X%n%p"));
+
+    /* A rejected localhost client is dropped with a reason the player can act
+     * on. The drop used to pass an empty string, which left the player looking
+     * at a blank disconnect box. */
+    CHECK(last_drop_reason[0] != '\0');
+    CHECK(strstr(last_drop_reason, "Connection refused"));
+    CHECK(!strstr(last_drop_reason, "%i"));
 }
 
 static void test_session_data(void) {
