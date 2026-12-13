@@ -5,6 +5,52 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.11
+
+The backpack fix from 0.7.8 did not work. It was reported as "backpacks and
+belts still broken", and that was correct.
+
+**What went wrong.** 0.7.8 assumed a backpack has one texture. Each backpack
+mesh actually has three to five surfaces, each with its own texture reference.
+0.7.8 fixed the first surface of three Axis packs and left the rest untouched.
+The other seven packs (every Allied backpack, plus the Axis soldier and covert
+ops) pointed at art that exists nowhere, upstream included. So of ten packs it
+was three packs, partly.
+
+**How it is fixed now.** Each backpack ships a companion
+`<mesh>_<skin>.skin` file next to the mesh. That is the mechanism the loader
+already looks for; when present, the engine takes every surface's texture from
+it, so the names inside the mesh no longer matter. All ten packs now point at
+the Axis field-pack texture the mod already had. No retail artwork is
+redistributed: these are plain text files naming a file we already shipped.
+
+**Why it took two tries.** The guard test only failed on a completely empty
+texture name, and explicitly allowed a name pointing at art we do not ship on
+the assumption retail provided it. Retail does not provide the Allied backpack
+textures, which is precisely how seven broken packs passed the test. The test
+is replaced: it reads each mesh's real surface list, requires the companion
+skin to cover every surface, and requires every texture the skin names to be a
+file in the pak. Deleting the skins makes it fail.
+
+The loader also now warns in the console when an accessory has neither a
+companion skin nor a shippable texture, rather than silently drawing the
+yellow-and-black placeholder.
+
+## Belts are a separate problem, and are not fixed
+
+`cg_character.c` declares three belt attachment points and `cg_players.c`
+knows which bone to hang each one from, but **the art does not exist**. There
+is no belt mesh, no belt texture, and no skin file references a belt, so
+nothing is ever attached. The only file with "belt" in its name is
+`models/ammo/ammoBelt.md3`, an ammo-box pickup that is not wearable.
+
+Wiring the belt points up without art would just put the placeholder on
+players again, which is the bug being fixed. If the belt art turns up, drop the
+mesh in and add an `md3_belt` line to a body skin; the code side is already
+there.
+
+Version string is `Overzealous 0.7.11`; no gameplay change.
+
 ## What's new in 0.7.10
 
 The messages players see when the server drops them were rewritten.

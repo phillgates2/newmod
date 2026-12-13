@@ -9,6 +9,60 @@
 NewMod change log
 =================
 
+2026-12-14 (0.7.11 - the backpacks, properly this time) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* The 0.7.8 backpack fix did not work, and the test that was meant to guard it
+  could not have caught the problem it left behind. Reported as "backpacks and
+  belts still broken", and it was right.
+
+  What 0.7.8 got wrong: it treated a backpack as having one shader name. Each
+  backpack mesh actually has three to five surfaces, and each surface carries
+  its own shader name. 0.7.8 rewrote the first surface of three Axis packs and
+  left the rest, so those packs still had surfaces pointing at textures that do
+  not exist. Worse, the other seven packs - every Allied backpack, plus Axis
+  soldier and covert ops - referenced art that is in neither this repository
+  nor the upstream No Quarter assets. Ten packs, and only the first surface of
+  three of them had ever resolved.
+
+  What 0.7.11 does instead: each backpack now ships a companion
+  `<mesh>_<skin>.skin` file beside the mesh. That is the mechanism
+  `CG_RegisterAcc` already probes for, and when the file is present the engine
+  takes every surface's texture from it, so the names buried in the mesh stop
+  mattering. All ten packs, all 38 surfaces, now point at the Axis field-pack
+  texture the mod already ships. No retail artwork is redistributed; these are
+  text files naming a file we already had.
+
+* The test is replaced rather than reworded. The old one only failed on an
+  empty shader string and explicitly allowed a name pointing at art we do not
+  ship, on the assumption that retail supplies it. Retail does not supply the
+  Allied backpack textures, which is exactly how seven broken packs passed.
+  The new test reads each mesh's real surface list, requires a companion skin
+  covering every surface, and requires every texture that skin names to be a
+  file in the pak. It was checked by deleting the skins and watching it fail.
+
+  The old test's md3 reader also used wrong struct offsets, so it was reading
+  vertex data as shader names. The offsets in the new reader are verified
+  against the meshes: numSurfaces +84, ofsSurfaces +100 in the header;
+  numShaders +76, ofsShaders +92, ofsEnd +104 in each surface, with both
+  surface offsets relative to the surface start.
+
+* `CG_RegisterAcc` now warns when an accessory has neither a companion skin
+  nor a shippable texture, instead of letting the engine paint its
+  yellow-and-black placeholder in silence. That silence is why this took two
+  releases to find.
+
+* Belts: **not fixed, and not fixable here.** `cg_character.c` declares three
+  belt attachment points (`md3_beltr`, `md3_beltl`, `md3_belt`) and
+  `cg_players.c` attaches them to `tag_bright`, `tag_bleft` and `tag_ubelt`,
+  but this repository ships no belt mesh, no belt texture, and no skin entry
+  references a belt at all - so nothing is ever attached, and there is nothing
+  to attach. The one file with "belt" in its name, `models/ammo/ammoBelt.md3`,
+  is an ammo-box pickup with no tags. Wiring the belt points without art would
+  produce the placeholder again, which is the bug being fixed. If the belt art
+  exists somewhere, drop it in and the code path is already there.
+
+  The version string moves to `Overzealous 0.7.11`. No gameplay change.
+
 2026-12-14 (0.7.10 - readable disconnect messages) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * Rewrote the messages a player is shown when the server drops them. That
