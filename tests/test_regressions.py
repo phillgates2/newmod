@@ -269,6 +269,63 @@ class NativeRegressionTests(unittest.TestCase):
         qshared = (ROOT / "src/game/q_shared.c").read_text()
         self.assertIn("Q_strncpyz: NULL dest", qshared)
 
+    def test_pcon_command_boundaries(self):
+        """!pcon must refuse more than it accepts.
+
+        A command that can write to another player's console is one mistake
+        away from a remote code execution hole, so the harness checks the
+        refusals: unknown client commands fall through instead of being
+        swallowed, out-of-range slots are never read, and a cleared slot
+        ignores a reply rather than trusting it.
+        """
+        defs = ["GAMEDLL"]
+        if WITH_LUA:
+            defs.append("ET_LUA")
+        if WITH_BOT:
+            defs.append("OMNIBOTS")
+        if WITH_AUTO_GUID:
+            defs.append("AUTO_GUID")
+        self.compile_and_run("pcon.c", MODULES[:1], definitions=defs)
+
+    def test_pcon_allowlist_is_duplicated_not_shared(self):
+        """The client and server allowlists must be separate literals.
+
+        If they shared a header, widening the server side would silently widen
+        every client too. The client is the last line of defence against a
+        malicious server, so it has to be able to disagree. Both sides are
+        also checked to make sure no dangerous setting can be allowlisted.
+        """
+        game = (ROOT / "src/game/g_pcon.c").read_text()
+        cgame = (ROOT / "src/cgame/cg_pcon.c").read_text()
+
+        # Each side declares its own table; neither includes the other's.
+        self.assertIn("pcon_cvars[]", game)
+        self.assertIn("pcon_allowed[]", cgame)
+        self.assertNotIn('#include "g_pcon.h"', cgame)
+        self.assertNotIn('#include "cg_pcon.h"', game)
+
+        def allowlist_region(source, marker):
+            """Everything before the denylist lookup is the part that can be
+            set, so a banned name must not appear there as an entry."""
+            return source.split(marker)[0]
+
+        banned = ("bind", "exec", "connect", "disconnect", "sensitivity",
+                  "r_mode", "m_pitch", "com_maxFPS", "cl_allowDownload",
+                  "cl_guid", "name", "password", "rate")
+        regions = (
+            ("g_pcon.c", allowlist_region(game, "static const char *pcon_denied")),
+            ("cg_pcon.c", allowlist_region(cgame, "static const pcon_cvar_t *PCON_Find")),
+        )
+        for label, region in regions:
+            for name in banned:
+                # An entry, not a mention: the allowlist rows are { "name", ...
+                self.assertNotRegex(region, r'\{\s*"%s"' % re.escape(name),
+                                    "%s allowlists %s" % (label, name))
+
+        # The dangerous names must still be explicitly refused.
+        for name in ("bind", "exec", "disconnect", "sensitivity"):
+            self.assertIn('"%s"' % name, game, "g_pcon.c no longer denies %s" % name)
+
     def test_game_commands_report_privacy_and_math(self):
         defs = ["GAMEDLL"]
         if WITH_LUA:

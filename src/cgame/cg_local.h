@@ -3826,6 +3826,8 @@ void C_ResetWeaponRestrictions( void );
 void CG_OZ_Reset(void);
 qboolean CG_OZ_ConsoleCommand(const char *cmd);
 qboolean CG_OZ_ServerCommand(const char *cmd);
+/* NewMod, Arena.ai, 2026-12-11: client half of the admin !pcon command. */
+qboolean CG_PCON_ServerCommand(const char *cmd);
 
 #ifdef __cplusplus
 }

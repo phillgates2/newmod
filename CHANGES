@@ -9,6 +9,41 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.7 - !pcon: an admin can fix a player's own settings) — Arena.ai Agent Mode
+-----------------------------------------------------------------------------------
+* Added `!pcon`, an admin command that reads and writes a single cvar on a
+  player's own client. Oz had a `!pconexec` for this; its source is not in this
+  repository and the shipped Oz/Jaymod media does not carry the name, so this
+  is an independent implementation of the same idea, not a port.
+  - `!pcon <player> <cvar> <value>` sets one setting
+  - `!pcon get <player> <cvar>` reads one, writing nothing
+  - `!pcon list` shows what may be touched, with the range for each
+
+  The engine only allows one channel each way, so a request goes to the
+  client's cgame as a server command and the answer comes back as a client
+  command. The admin is therefore shown the client's own post-change value,
+  not a claim that the change worked.
+
+  Deliberately narrow. A general "run this in someone else's console" is a
+  remote code execution hole aimed at every player on the server, so only
+  cvars can be written and only from a fixed allowlist:
+  `s_volume`, `s_musicvolume`, `cg_drawgun`, `cg_drawcrosshair`,
+  `cg_crosshairSize`, `cg_crosshairAlpha`, `cg_crosshairHealth`,
+  `cg_crosshairPulse`, `cg_drawFPS`, `cg_lagometer`, `cg_drawClock`,
+  `cg_viewsize`, `cg_fov`, `cg_thirdperson`, `cg_autoReload`,
+  `cg_autoSwitch`, `cg_drawIcons`, `cg_teamChatsOnly`, `con_color`.
+  Everything else is refused: binds, exec, connect and disconnect, input
+  sensitivity, mouse axes, video mode, packet rate, `cl_guid`, name, team,
+  password. The client re-checks the same list against its own copy, so a
+  malicious or compromised server gains nothing beyond those settings.
+  Values are type checked and range checked, and may not carry quotes,
+  backslashes or command separators.
+* An admin cannot change settings for an admin of equal or higher level.
+  Requests are rate limited per player, replies are paired to their request by
+  a nonce and expire, pending state is dropped when a player disconnects, and
+  every change is written to the admin log.
+* `!pcon` appears on `!help` page 1 and `!help pcon` gives its usage.
+
 2026-12-11 (0.7.6 - player skins point at textures that exist) — Arena.ai Agent Mode
 -----------------------------------------------------------------------------------
 * Fixed black-and-orange player bodies. Thirty-two `.skin` files had been

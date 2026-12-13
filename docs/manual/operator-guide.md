@@ -5,6 +5,69 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.7
+
+0.7.7 adds `!pcon`, an admin command that reads or changes one setting on a
+player's own client. It is the answer to the question every server admin has
+been asked mid-round: *"my sound is gone, can you fix it?"*
+
+### What it does
+
+```
+!pcon <player> <cvar> <value>     set one setting
+!pcon get <player> <cvar>         read one, changing nothing
+!pcon list                        what may be touched, with its range
+```
+
+Example: `!pcon bob s_volume 0.6`. The admin is told the value the client
+actually ended up with, because the client reports back after changing it.
+
+### Why it asks the client instead of just doing it
+
+A server cannot write to another machine's console, and ET: Legacy has no
+server command that would let it try. So the server sends the client's cgame a
+request, the cgame performs it, and the cgame answers with what it read
+afterwards. The admin sees the player's real value, not a message saying the
+change was sent.
+
+### What it will not do, and why that matters
+
+The tempting version of this command is "run this console line on that
+player". That is remote code execution pointed at every player on the server:
+whoever controls the server could rebind a player's keys, `exec` a config, or
+`disconnect` them. This one does not work that way. Only cvars can be written,
+and only these:
+
+| Group | Settings |
+| --- | --- |
+| Audio | `s_volume`, `s_musicvolume` |
+| Crosshair | `cg_drawcrosshair`, `cg_crosshairSize`, `cg_crosshairAlpha`, `cg_crosshairHealth`, `cg_crosshairPulse` |
+| HUD | `cg_drawgun`, `cg_drawFPS`, `cg_lagometer`, `cg_drawClock`, `cg_drawIcons`, `cg_viewsize`, `cg_thirdperson` |
+| Behaviour | `cg_autoReload`, `cg_autoSwitch`, `cg_teamChatsOnly` |
+| Vision | `cg_fov`, `con_color` |
+
+Everything else is refused, including binds, `exec`, `connect`, `disconnect`,
+mouse sensitivity and axes, video mode, packet rate, `cl_guid`, name, team and
+password. Values are type and range checked, and may not carry quotes,
+backslashes or command separators.
+
+The client checks the same list itself against its own copy, and refuses to act
+on anything outside it. That is the part that matters for players: a server,
+including a hostile one, cannot use this to do more than write those settings.
+
+### Guard rails
+
+An admin cannot change settings for an admin of equal or higher level.
+Requests are limited to one every two seconds per player, replies are paired to
+their request and expire after ten seconds, a pending request is discarded when
+a player disconnects, and every change is written to the admin log with the
+admin's name and the player's.
+
+`!pcon` is on `!help` page 1, and `!help pcon` prints its usage.
+
+`GAME_VERSION` moves to `Overzealous 0.7.7`; update clients and server
+together. Gameplay is unchanged.
+
 ## What's new in 0.7.6
 
 0.7.6 fixes player bodies that rendered black with an orange border. The

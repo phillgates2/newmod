@@ -5146,6 +5146,8 @@ void ClientCommand( int clientNum ) {
 	trap_Argv( 0, cmd, sizeof( cmd ) );
 	/* Keep proof transport out of Lua/chat/report hooks. */
 	if (G_OZ_ClientCommand(clientNum, cmd)) return;
+	/* NewMod, Arena.ai, 2026-12-11: answer to a !pcon request. */
+	if (G_nm_pcon_client_command(clientNum, cmd)) return;
 
 
 	/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): private reports must not reach Lua's
