@@ -111,60 +111,13 @@ menuDef {
 	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+104, .5*(WINDOW_WIDTH-36), 10, "and Mac Guy", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 
-// Beat Testers //
+// Beat testers //
 
-	itemDef {
-		name		"headerBetaTester"
-		group		GROUP_NAME
-		rect		6 $evalfloat(CREDITS_Y+95+14+16) $evalfloat(WINDOW_WIDTH-12) 12
-		text		"Thanks to the Overzealous community for all their support"
-		textfont	UI_FONT_ARIBLK_16
-		textstyle	ITEM_TEXTSTYLE_SHADOWED
-		textscale	.25
-		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
-		textaligny	10
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	LABELWHITE( 0, CREDITS_Y+142, .5*(WINDOW_WIDTH), 10, "^>S.S.Baron Von Grinch", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+142, .5*(WINDOW_WIDTH), 10, "^>S.S.Hot Rocks", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+142, .5*(WINDOW_WIDTH), 10, "^>S.S.CrazyMex", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+142, .5*(WINDOW_WIDTH), 10, "^>S.S.Wilson", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+156, .5*(WINDOW_WIDTH), 10, "^>S.S.Kurai*Samurai", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+156, .5*(WINDOW_WIDTH), 10, "^>S.S.Warlord", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+156, .5*(WINDOW_WIDTH), 10, "^>S.S.Empulse", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+156, .5*(WINDOW_WIDTH), 10, "^>S.S.Shalashaska", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+170, .5*(WINDOW_WIDTH), 10, "^>S.S.Stryker", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+170, .5*(WINDOW_WIDTH), 10, "^>S.S.AtRocitY", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+170, .5*(WINDOW_WIDTH), 10, "^>S.S.N", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+170, .5*(WINDOW_WIDTH), 10, "^>S.S.Doug The Unforgiven", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+184, .5*(WINDOW_WIDTH), 10, "^>S.S.Mayhem", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+184, .5*(WINDOW_WIDTH), 10, "^>S.S.Kamikaze", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+184, .5*(WINDOW_WIDTH), 10, "^>S.S.Tool", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+184, .5*(WINDOW_WIDTH), 10, "^>S.S.WhoopsAzz", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+198, .5*(WINDOW_WIDTH), 10, "^>S.S.Easykill", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+198, .5*(WINDOW_WIDTH), 10, "^>S.S.Meyerinchains", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+198, .5*(WINDOW_WIDTH), 10, "^>S.S.Latron", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+198, .5*(WINDOW_WIDTH), 10, "^>S.S.BoZo", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+212, .5*(WINDOW_WIDTH), 10, "^>S.S.Druid", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+212, .5*(WINDOW_WIDTH), 10, "^>S.S.Serpentor", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+212, .5*(WINDOW_WIDTH), 10, "^>S.S.MadMan", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+212, .5*(WINDOW_WIDTH), 10, "^>S.S.The_Shadow", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-	LABELWHITE( 0, CREDITS_Y+226, .5*(WINDOW_WIDTH), 10, "^>S.S.Meatshield", .2, ITEM_ALIGN_CENTER, .2*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+226, .5*(WINDOW_WIDTH), 10, "^>S.S.jetPilot", .2, ITEM_ALIGN_CENTER, .4*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+226, .5*(WINDOW_WIDTH), 10, "^>S.S.GilrodTheSlayer", .2, ITEM_ALIGN_CENTER, .6*(WINDOW_WIDTH), 8 )
-	LABELWHITE( 0, CREDITS_Y+226, .5*(WINDOW_WIDTH), 10, "^>S.S.Catcher", .2, ITEM_ALIGN_CENTER, .8*(WINDOW_WIDTH), 8 )
-
-
+// Removed at the maintainer's request (2026-12-14). This block was the body of
+// the screen: a thank-you line over twenty-eight tester names in a centred
+// grid. The names are deleted rather than hidden, so the section is absent
+// from the menu and from the PK3. Special Thanks below was pulled up to close
+// the gap the removal left, which is why its offsets no longer start at +162.
 
 // Special Thanks //
 
@@ -173,7 +126,7 @@ menuDef {
 	itemDef {
 		name		"headerSpecialThanks"
 		group		GROUP_NAME
-		rect		6 $evalfloat(CREDITS_Z+162) $evalfloat(WINDOW_WIDTH-12) 16
+		rect		6 $evalfloat(CREDITS_Z+130) $evalfloat(WINDOW_WIDTH-12) 16
 		text		"Special Thanks To:"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -186,10 +139,10 @@ menuDef {
 		decoration
 	}
 	
-	LABELWHITE( 6, CREDITS_Z+180, WINDOW_WIDTH-12, 8, "-Our playtesters and the ^>Overzealous^7 community for support and feedback during development.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+192, WINDOW_WIDTH-12, 8, "-The ^8SplashDamage^7 community for answering our noob questions.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+204, WINDOW_WIDTH-12, 8, "-^BMr^P.^GMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+216, WINDOW_WIDTH-12, 8, "^7-ETPub for their source as the base of this mod", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
+	LABELWHITE( 6, CREDITS_Z+148, WINDOW_WIDTH-12, 8, "-Our playtesters and the ^>Overzealous^7 community for support and feedback during development.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
+	LABELWHITE( 6, CREDITS_Z+160, WINDOW_WIDTH-12, 8, "-The ^8SplashDamage^7 community for answering our noob questions.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
+	LABELWHITE( 6, CREDITS_Z+172, WINDOW_WIDTH-12, 8, "-^BMr^P.^GMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
+	LABELWHITE( 6, CREDITS_Z+184, WINDOW_WIDTH-12, 8, "^7-ETPub for their source as the base of this mod", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 
 
 

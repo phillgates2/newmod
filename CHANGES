@@ -9,6 +9,37 @@
 NewMod change log
 =================
 
+2026-12-14 (0.7.9 - community tester lists removed from both credits screens) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* Removed the community tester sections from both credits screens, at the
+  maintainer's request.
+  - The exit screen (`ui/credits_quit.menu`) carried the line "Thanks to the
+    Overzealous community for all their support" above twenty-eight tester
+    names in a centred grid. That heading and all twenty-eight names are gone.
+  - The credits screen (`ui/credits_no_quarter.menu`, opened from the main
+    menu) carried a section headed "OVERZEALOUS COMMUNITY - TESTING AND
+    SUPPORT" holding the same names in a four-column grid. Heading, grid and
+    the `COL_W` define that only served it are gone.
+
+  The names are deleted rather than hidden. A `visible 0` would have left the
+  section in the menu file and in the PK3, which is not what was asked for, so
+  the text is absent from the shipped data as well as from the screen.
+
+  Both screens were reflowed, because the tester grid was most of the exit
+  screen's body: Special Thanks moved up from y=282 to y=164 there, and from
+  y=274 to y=182 on the credits screen, so nothing sits in a dead band with a
+  gap either side. No element moved below y=420, clear of the buttons.
+
+* Kept, deliberately: the upstream attribution on both screens. The No Quarter
+  team, `Mr Mxyzptlk` for the Muskoka MD3 plugin, and ETPub/ET: Legacy as the
+  source base are licence obligations, not decorations. Two new tests pin this:
+  one fails if the tester names or the community heading reappear, and one
+  fails if cutting the community text ever takes Muskoka or ETPub with it.
+
+* The "Our playtesters and the ... community" and "The SplashDamage community"
+  lines under Special Thanks were left alone, since they are thankyou
+  paragraphs rather than the tester list.
+
 2026-12-14 (0.7.8 - !invis, and the last yellow-and-black backpacks) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------------
 * Added `!invis`, an admin command that hides a player from everyone else.

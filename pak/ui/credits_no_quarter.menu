@@ -169,70 +169,20 @@ menuDef {
 	LABELWHITE( 0, HDR_Y+112, NAME_R, 10, "^8Jay^4Bird", .2, ITEM_ALIGN_RIGHT, 0, 8 )
 	LABELWHITE( ROLE_L, HDR_Y+112, ROLE_W, 10, "Debugging, optimisation, Linux, Mac", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
-// Testers //
+// Community testers //
 
-	itemDef {
-		name		"headerBetaTester"
-		group		GROUP_NAME
-		rect		$evalfloat(PAD) $evalfloat(HDR_Y+132) $evalfloat(WINDOW_WIDTH-PAD*2) 12
-		text		"^2OVERZEALOUS COMMUNITY - TESTING AND SUPPORT"
-		textfont	UI_FONT_ARIBLK_16
-		textstyle	ITEM_TEXTSTYLE_SHADOWED
-		textscale	.25
-		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-PAD*2))
-		textaligny	10
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-// Four even columns inside the page margins. Each label is the width of one
-// column and is centred in it, so the block lines up on both edges. The old
-// version gave every label half the window width and then nudged it sideways
-// by a fraction of the window, which is why the columns drifted out of line.
-#define COL_W	((WINDOW_WIDTH-PAD*2)/4)
-
-	LABELWHITE( PAD, HDR_Y+150, COL_W, 10, "Baron Von Grinch", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+150, COL_W, 10, "Hot Rocks", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+150, COL_W, 10, "CrazyMex", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+150, COL_W, 10, "Wilson", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+160, COL_W, 10, "Kurai*Samurai", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+160, COL_W, 10, "Warlord", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+160, COL_W, 10, "Empulse", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+160, COL_W, 10, "Shalashaska", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+170, COL_W, 10, "Stryker", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+170, COL_W, 10, "AtRocitY", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+170, COL_W, 10, "Doug The Unforgiven", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+170, COL_W, 10, "Mayhem", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+180, COL_W, 10, "Kamikaze", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+180, COL_W, 10, "Tool", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+180, COL_W, 10, "WhoopsAzz", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+180, COL_W, 10, "Easykill", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+190, COL_W, 10, "Latron", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+190, COL_W, 10, "BoZo", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+190, COL_W, 10, "Druid", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+190, COL_W, 10, "Serpentor", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+200, COL_W, 10, "MadMan", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+200, COL_W, 10, "The_Shadow", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+200, COL_W, 10, "Meatshield", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*3, HDR_Y+200, COL_W, 10, "GilrodTheSlayer", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-
-	LABELWHITE( PAD, HDR_Y+210, COL_W, 10, "Catcher", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W, HDR_Y+210, COL_W, 10, "Meyerinchains", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
-	LABELWHITE( PAD+COL_W*2, HDR_Y+210, COL_W, 10, "jetPilot", .2, ITEM_ALIGN_CENTER, COL_W/2, 8 )
+// Removed at the maintainer's request (2026-12-14). This was the community
+// tester section: a green heading, then a four-column grid of twenty-eight
+// names. Deleted rather than hidden, so it is absent from the menu and from
+// the PK3. The COL_W define that lived here went with it; it was only ever
+// used by this grid.
 
 // Special Thanks //
 
 	itemDef {
 		name		"headerSpecialThanks"
 		group		GROUP_NAME
-		rect		$evalfloat(PAD) $evalfloat(HDR_Y+228) $evalfloat(WINDOW_WIDTH-PAD*2) 12
+		rect		$evalfloat(PAD) $evalfloat(HDR_Y+136) $evalfloat(WINDOW_WIDTH-PAD*2) 12
 		text		"^2SPECIAL THANKS"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
@@ -248,11 +198,11 @@ menuDef {
 // These are paragraphs, not a grid, so they start at the page margin and run
 // the full width. Centring each line separately (the old approach) left every
 // row starting at a different x.
-	LABELWHITE( PAD+120, HDR_Y+246, WINDOW_WIDTH-PAD*2-120, 10, "^7Our playtesters and the ^9Overzealous^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( PAD+120, HDR_Y+260, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^8SplashDamage^7 community for answering our noob questions", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( PAD+120, HDR_Y+274, WINDOW_WIDTH-PAD*2-120, 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( PAD+120, HDR_Y+288, WINDOW_WIDTH-PAD*2-120, 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( PAD+120, HDR_Y+302, WINDOW_WIDTH-PAD*2-120, 10, "^7Every player who reported a bug and kept coming back", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+154, WINDOW_WIDTH-PAD*2-120, 10, "^7Our playtesters and the ^9Overzealous^7 community for support and feedback during development", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+168, WINDOW_WIDTH-PAD*2-120, 10, "^7The ^8SplashDamage^7 community for answering our noob questions", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+182, WINDOW_WIDTH-PAD*2-120, 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+196, WINDOW_WIDTH-PAD*2-120, 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	LABELWHITE( PAD+120, HDR_Y+210, WINDOW_WIDTH-PAD*2-120, 10, "^7Every player who reported a bug and kept coming back", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Buttons //
 
