@@ -170,6 +170,9 @@ qboolean G_shrubbot_rocket(gentity_t *ent, int skiparg);
 
 /* NewMod, Arena.ai, 2026-12-11: admin control of a player's client cvars. */
 qboolean G_nm_pcon(gentity_t *ent, int skiparg);
+qboolean G_nm_invis(gentity_t *ent, int skiparg);
+void G_nm_invis_apply(gentity_t *ent);
+void G_nm_invis_clear(int clientNum);
 qboolean G_nm_pcon_list(gentity_t *ent);
 qboolean G_nm_pcon_client_command(int slot, const char *cmd);
 void     G_nm_pcon_clear(int slot);

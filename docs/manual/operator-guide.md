@@ -5,6 +5,61 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.8
+
+0.7.8 adds `!invis`, and finishes off the placeholder-texture problem in the
+player accessories.
+
+### !invis
+
+```
+!invis <player>            hide a player from everyone else
+!invis <player> off        show them again
+!invis                     list who is currently hidden
+```
+
+A server cannot stop a client drawing another player, so this does not try. It
+stops sending that player as a player entity: their entity type becomes
+`ET_INVISIBLE`, the same type a spectator's body uses, which the game already
+skips. There is no new rendering path and nothing to draw, so there is no
+shadow, no muzzle flash and no visible body to aim at.
+
+The flag lives on the server, so a player cannot clear it from their own
+config, and it is re-applied every frame so a respawn cannot quietly undo it.
+Leaving the server clears it.
+
+**An invisible player is invisible to everyone, including their own team and
+including a spectator following them in first person.** That is deliberate.
+Leaving them as a normal entity and only skipping the draw would leave a
+shadow, a muzzle flash, and a body that can still be shot — someone who looks
+absent but is not.
+
+**This is hiding, not protection.** An invisible player is still in the world,
+so bullets and grenades still reach them. If you want someone out of the fight
+entirely, `!spec` or `!putteam` is the right tool.
+
+Spectators are refused (there is nothing to hide), a junior admin cannot hide
+an admin of equal or higher level, and every change is logged.
+
+### The last placeholder backpacks
+
+The three Axis backpacks — engineer, fieldops and medic — were drawing the
+engine's yellow-and-black placeholder. The cause was inside the meshes: each
+one shipped with an **empty shader name**. `CG_RegisterAcc` looks for a skin
+file named `<model>_<skin>.skin`, that file did not exist for these three, and
+the fallback was the name stored in the mesh, which was blank.
+
+Each mesh now names the Axis field-pack texture that the soldier and
+covert-ops backpacks already used, which is the same pack those classes carry.
+No new artwork was added and no retail file is redistributed; it is a few bytes
+of name in an existing mesh.
+
+A new test walks every accessory mesh the game can attach and fails if any of
+them has an empty shader name, so the same mistake cannot return quietly.
+
+`GAME_VERSION` moves to `Overzealous 0.7.8`; update clients and server
+together. Gameplay is unchanged.
+
 ## What's new in 0.7.7
 
 0.7.7 adds `!pcon`, an admin command that reads or changes one setting on a

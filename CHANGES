@@ -9,6 +9,50 @@
 NewMod change log
 =================
 
+2026-12-14 (0.7.8 - !invis, and the last yellow-and-black backpacks) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------------
+* Added `!invis`, an admin command that hides a player from everyone else.
+  - `!invis <player>` hides them, `!invis <player> off` shows them again
+  - `!invis` with no argument lists who is currently hidden
+
+  A server cannot stop a client drawing another player, so the command works
+  by not sending that player as a player entity at all: their entity type is
+  overruled to `ET_INVISIBLE`, which is the same type a spectator's body uses
+  and which the cgame already skips. No new rendering path, no new shader, and
+  no muzzle-flash or shadow special case, because there is nothing sent to
+  draw one with.
+
+  The flag lives on the server (`gclient_t.nmInvisible`), so a player cannot
+  clear it by editing their config, and it is re-applied every `ClientThink`
+  so a respawn or a limbo round trip cannot restore the visible type. It is
+  cleared on disconnect so a recycled slot does not come back invisible.
+
+  An invisible player is invisible to everyone, including their own team and
+  including a spectator following them in first person. That is deliberate.
+  Faking team-only visibility would leave the player as a normal entity and
+  only skip the draw, which leaves a shadow, a muzzle flash, and a body that
+  can still be shot: someone who looks absent but is not. A hidden player who
+  can be neither seen nor shot is the consistent thing, and it is what the
+  command says it does.
+
+  Damage is untouched: an invisible player is still in the world, so bullets
+  and grenades still reach them. `!invis` is for hiding, not for protection;
+  `!spec` and `!putteam` remain the tools for taking someone out of the fight.
+  A junior admin cannot hide an admin of equal or higher level, spectators are
+  refused, and every change is written to the admin log.
+* Fixed the last of the yellow-and-black player accessories. The three Axis
+  backpacks (engineer, fieldops, medic) shipped with an **empty shader name**
+  inside their md3. `CG_RegisterAcc` looks for `<model>_<skin>.skin`, which
+  did not exist for these, so the engine fell back to the name in the mesh and
+  had nothing to draw, giving the placeholder texture. The shader name in each
+  md3 now points at the Axis field-pack texture the soldier and covert-ops
+  backpacks already use, which is the same pack the classes carry.
+  This is a mesh-internal fix rather than a new texture: no retail artwork is
+  redistributed, and the file is a name change of a few bytes.
+* A new regression test parses every accessory md3 the game can attach and
+  fails if any of them has an empty shader name, so this class of bug cannot
+  come back silently.
+
 2026-12-11 (0.7.7 - !pcon: an admin can fix a player's own settings) — Arena.ai Agent Mode
 -----------------------------------------------------------------------------------
 * Added `!pcon`, an admin command that reads and writes a single cvar on a

@@ -1020,6 +1020,17 @@ struct gclient_s
 	clientSession_t		sess;
 
 	qboolean	noclip;
+	/* NewMod, Arena.ai, 2026-12-14: set by !invis. The client is not sent
+	 * ET_PLAYER for as long as this is set, so no one can see them and
+	 * no one can draw a muzzle flash or a shadow on their behalf.
+	 *
+	 * Deliberately an int, not a qboolean. gclient_t has conditional fields
+	 * gated on ET_LUA, OMNIBOTS and AUTO_GUID, so a build with a different
+	 * macro set lays this struct out differently; an int keeps the field on a
+	 * four-byte boundary and gives the mismatch some slack instead of
+	 * aliasing the neighbouring member. Anything reading this must also be
+	 * built with the module's macro set. */
+	int			nmInvisible;
 
 	int			buttons;
 	int			oldbuttons;
