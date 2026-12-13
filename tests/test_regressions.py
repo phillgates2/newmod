@@ -270,75 +270,89 @@ class NativeRegressionTests(unittest.TestCase):
         self.assertIn("Q_strncpyz: NULL dest", qshared)
 
     def test_player_accessory_md3s_have_a_resolvable_shader(self):
-        """No shipped player accessory may have an empty shader name.
+        """Every backpack the game can attach must end up with real texture art.
 
-        The three Axis backpacks (engineer, fieldops, medic) shipped with an
-        empty shader string in the md3. CG_RegisterAcc only probes for
-        ``<model>_<skin>.skin``; when that is absent the engine falls back to
-        the name inside the md3, and an empty one has nothing to draw, so the
-        engine paints the yellow-and-black placeholder. That was the visible
-        bug: an engineer or medic running around with a placeholder field pack.
+        The three Axis backpacks (engineer, fieldops, medic) once shipped with
+        an empty shader string, so the engine painted its yellow-and-black
+        placeholder. That was fixed by pointing them at the Axis soldier pack
+        texture -- but only surface 0 of each mesh was touched, and the other
+        surfaces kept their own names. Every Allied backpack, and the Axis
+        soldier and covert-ops ones, still referenced textures that exist
+        nowhere in this repo or in the upstream No Quarter assets.
 
-        A name that is present but points at a texture we do not ship is a
-        different case and is allowed here: those are the retail accessories
-        (``allied/engineer/acc/backpack.jpg`` and friends) which the retail
-        paks supply. Only the empty string is unambiguously broken on every
-        install, so only that fails the test.
+        A backpack mesh has several surfaces and each carries its own shader
+        name, so patching names one at a time is fragile. The fix is the
+        mechanism ``CG_RegisterAcc`` already probes for: a companion
+        ``<mesh>_<skin>.skin`` beside the mesh. When that file exists the
+        engine takes every surface's texture from it, and the names buried in
+        the mesh stop mattering.
+
+        So the assertion is: every attachable backpack has a companion skin
+        whose keys cover every surface in the mesh, and every texture that
+        skin names is a file this mod actually ships.
         """
+        import re
         import struct
 
-        pak = ROOT / "pak" / "models" / "players"
-        self.assertTrue(pak.is_dir(), "asset tree is missing")
-
-        def shader_names(path):
+        def surfaces(path):
             data = path.read_bytes()
             if data[:4] != b"IDP3":
                 return []
-            num_surfaces, = struct.unpack_from("<i", data, 84)
-            ofs_surfaces, = struct.unpack_from("<i", data, 100)
-            names, offset = [], ofs_surfaces
-            for _ in range(num_surfaces):
+            count, = struct.unpack_from("<i", data, 84)
+            offset, = struct.unpack_from("<i", data, 100)
+            names = []
+            for _ in range(count):
+                if offset <= 0 or offset + 176 > len(data):
+                    break
                 if data[offset:offset + 4] != b"IDP3":
                     break
-                num_shaders, = struct.unpack_from("<i", data, offset + 76)
-                size, = struct.unpack_from("<i", data, offset + 100)
-                for index in range(num_shaders):
-                    start = offset + 108 + index * 64
-                    names.append(data[start:start + 64].split(b"\x00")[0])
-                if size <= 0:
+                header = data[offset:offset + 176]
+                names.append(header[4:68].split(b"\x00")[0].decode("latin1"))
+                nxt = offset + struct.unpack_from("<i", header, 104)[0]
+                if nxt <= offset:
                     break
-                offset += size
+                offset = nxt
             return names
 
-        # Only meshes the game can actually attach matter here. The HUD heads
-        # are reached through a hudheadskin, and a handful of hats (officercap,
-        # beret, gasmask, headset) are shipped but referenced by no character
-        # or skin file, so nothing can draw them. Those are separate questions
-        # and not what this test is for.
-        referenced = set()
-        for skin in (ROOT / "pak").rglob("*.skin"):
-            for line in skin.read_text(errors="ignore").splitlines():
-                line = line.strip()
-                if line.startswith("//") or "," not in line:
-                    continue
-                key, value = line.split(",", 1)
-                if key.strip().lower().startswith("md3_"):
-                    referenced.add(value.strip().strip('"').lower())
+        # character .char files give the skin name CG_RegisterAcc appends
+        skin_names = {}
+        for char in (ROOT / "pak" / "characters").rglob("*.char"):
+            match = re.search(r'skin\s+"([^"]+)"', char.read_text(errors="ignore"))
+            if match:
+                skin_names[(char.parent.name, char.stem)] = match.group(1)
 
-        broken = []
-        for md3 in sorted(pak.rglob("*.md3")):
-            relative = md3.relative_to(ROOT / "pak").as_posix().lower()
-            if "/hud/" in "/" + relative:
+        problems = []
+        backpacks = sorted((ROOT / "pak").rglob("acc/backpack.md3"))
+        self.assertTrue(backpacks, "no backpack meshes found")
+
+        for md3 in backpacks:
+            tree = md3.parent.parent.parent.name
+            klass = md3.parent.parent.name
+            skin_name = skin_names.get((tree, klass), klass)
+            companion = md3.parent / ("%s_%s.skin" % (md3.stem, skin_name))
+            if not companion.exists():
+                problems.append("%s: no %s" % (md3.relative_to(ROOT), companion.name))
                 continue
-            if relative not in referenced:
-                continue
-            for name in shader_names(md3):
-                if not name.strip():
-                    broken.append(str(md3.relative_to(ROOT)))
-        self.assertEqual(
-            broken, [],
-            "accessory meshes with an empty shader name would draw the "
-            "engine's placeholder texture: %s" % broken,
+
+            keys = []
+            for line in companion.read_text(errors="ignore").splitlines():
+                if line.strip().startswith("//") or "," not in line:
+                    continue
+                keys.append(line.split(",", 1)[0].strip())
+                target = line.split(",", 1)[1].strip().strip('"')
+                if not (ROOT / "pak" / target).exists():
+                    problems.append("%s: names %s, which is not shipped"
+                                    % (companion.relative_to(ROOT), target))
+
+            for surface in surfaces(md3):
+                if surface not in keys:
+                    problems.append("%s: surface %r has no key in %s"
+                                    % (md3.relative_to(ROOT), surface, companion.name))
+
+        self.assertFalse(
+            problems,
+            "backpack accessories that would draw the engine's placeholder "
+            "texture: %s" % problems,
         )
 
     def test_pcon_command_boundaries(self):

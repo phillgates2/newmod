@@ -9,6 +9,11 @@
 #include "cg_local.h"
 
 char bigTextBuffer[100000];
+/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the accessory mesh check needs
+ * whole files and the largest backpack is 125 KB, so it cannot borrow
+ * bigTextBuffer. Static to keep it off the VM stack. */
+#define ACC_TEXT_BUFFER_SIZE 262144
+static char accTextBuffer[ACC_TEXT_BUFFER_SIZE];
 
 /*
 ======================
@@ -310,6 +315,122 @@ CG_RegisterAcc
 
 ==============
 */
+/*
+==============
+CG_AccessoryShaderIsShipped
+
+  Returns qfalse when any surface of an accessory .md3 names a texture this
+  mod does not carry. Accessory meshes without a companion .skin are coloured
+  from the names baked into the mesh; when one is missing the engine draws its
+  placeholder for that surface and says nothing.
+
+  The cgame has no trap_FS_Seek, so the whole file is read into a buffer and
+  parsed in memory. Accessory meshes are small (the largest is 125 KB) and
+  each is registered once per character, at load time.
+==============
+*/
+static qboolean CG_AccessoryShaderIsShipped( const char *modelName ) {
+	fileHandle_t	f;
+	int				len, numSurfaces, surfaceOfs, i;
+	char			name[MAX_QPATH];
+	qboolean		ok = qtrue;
+
+	if( ( len = trap_FS_FOpenFile( modelName, &f, FS_READ ) ) < 108 ) {
+		if( len >= 0 ) {
+			trap_FS_FCloseFile( f );
+		}
+		return qtrue;	// not an md3 we understand; say nothing
+	}
+
+	/* Shader records are addressed by absolute offset, so the read has to cover
+	 * the whole file; accessory meshes run to about 125 KB. Anything larger is
+	 * not one of ours and is skipped rather than truncated, because a half-read
+	 * file would produce a false warning. */
+	if( len > (int)sizeof( accTextBuffer ) - 1 ) {
+		trap_FS_FCloseFile( f );
+		return qtrue;
+	}
+
+	trap_FS_Read( accTextBuffer, len, f );
+	trap_FS_FCloseFile( f );
+	accTextBuffer[len] = '\0';
+
+	if( Q_strncmp( (char *)accTextBuffer, "IDP3", 4 ) ) {
+		return qtrue;
+	}
+
+	numSurfaces = *(int *)&accTextBuffer[84];
+	surfaceOfs  = *(int *)&accTextBuffer[100];
+
+	for( i = 0; i < numSurfaces && ok; i++ ) {
+		byte	surface[176];
+		int		numShaders, shaderOfs, nextOfs;
+
+		if( surfaceOfs <= 0 || surfaceOfs + (int)sizeof( surface ) > len ) {
+			break;
+		}
+		memcpy( surface, accTextBuffer + surfaceOfs, sizeof( surface ) );
+
+		if( Q_strncmp( (char *)surface, "IDP3", 4 ) ) {
+			break;
+		}
+
+		/* Surface layout, counted from the start of this surface:
+		 *   +72 numFrames  +76 numShaders  +80 numVerts  +84 numTris
+		 *   +88 ofsTris    +92 ofsShaders  +96 ofsST     +104 ofsEnd
+		 * ofsShaders and ofsEnd are both relative to the surface start. */
+		numShaders = *(int *)&surface[76];
+		nextOfs    = surfaceOfs + *(int *)&surface[104];
+
+		if( numShaders > 0 ) {
+			shaderOfs = surfaceOfs + *(int *)&surface[92];
+			if( shaderOfs <= 0 || shaderOfs + MAX_QPATH > len ) {
+				break;
+			}
+
+			memcpy( name, accTextBuffer + shaderOfs, MAX_QPATH );
+			name[MAX_QPATH - 1] = '\0';
+
+			if( name[0] ) {
+				char	path[MAX_QPATH * 2];
+				int		n;
+
+				for( n = 0; name[n] && n < (int)sizeof( path ) - 5; n++ ) {
+					path[n] = ( name[n] == '\\' ) ? '/' : name[n];
+				}
+				path[n] = '\0';
+
+				if( strrchr( path, '.' ) == NULL ) {
+					char	alt[MAX_QPATH * 2];
+
+					Com_sprintf( alt, sizeof( alt ), "%s.tga", path );
+					if( trap_FS_FOpenFile( alt, &f, FS_READ ) < 0 ) {
+						Com_sprintf( alt, sizeof( alt ), "%s.jpg", path );
+						if( trap_FS_FOpenFile( alt, &f, FS_READ ) < 0 ) {
+							ok = qfalse;
+						} else {
+							trap_FS_FCloseFile( f );
+						}
+					} else {
+						trap_FS_FCloseFile( f );
+					}
+				} else if( trap_FS_FOpenFile( path, &f, FS_READ ) < 0 ) {
+					ok = qfalse;
+				} else {
+					trap_FS_FCloseFile( f );
+				}
+			}
+		}
+
+		if( nextOfs <= surfaceOfs ) {
+			break;	// guard against a malformed mesh looping forever
+		}
+		surfaceOfs = nextOfs;
+	}
+
+	return ok;
+}
+
 static qboolean CG_RegisterAcc( const char *modelName, int *model, const char* skinname, qhandle_t* skin ) {
 	char	filename[MAX_QPATH];
 
@@ -319,9 +440,20 @@ static qboolean CG_RegisterAcc( const char *modelName, int *model, const char* s
 		CG_Printf( S_COLOR_YELLOW "WARNING: failed to register accessory '%s'\n", modelName );
 		return qfalse;
 	}
+
 	COM_StripExtensionSafe( modelName, filename, sizeof(filename) );
 	Q_strcat( filename, sizeof(filename), va( "_%s.skin", skinname ) );
 	*skin = trap_R_RegisterSkin( filename );
+
+	/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): an accessory mesh with no
+	 * companion .skin file is coloured by the shader name baked into the mesh.
+	 * If that texture is not shipped the engine silently paints its
+	 * yellow-and-black placeholder, which is indistinguishable from a bad
+	 * install. The backpacks each carry a <mesh>_<skin>.skin now, so this only
+	 * fires if one of those goes missing again. */
+	if( !*skin && !CG_AccessoryShaderIsShipped( modelName ) ) {
+		CG_Printf( S_COLOR_YELLOW "WARNING: accessory '%s' has no skin file and refers to a texture this mod does not ship; it will draw the placeholder.\n", modelName );
+	}
 
 	if (!*skin) {
 		// uncomment this and you'll see some skin files are missing (...and probably not needed, skin is defined in model ?!)
