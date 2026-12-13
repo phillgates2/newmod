@@ -603,6 +603,44 @@ class RebrandTest(unittest.TestCase):
                               "%r attribution was dropped from %s"
                               % (required, screen))
 
+    def test_drop_messages_read_as_sentences(self):
+        """Every trap_DropClient reason must be something a player can read.
+
+        The second argument to trap_DropClient is shown to the dropped player
+        in the disconnect box. It had drifted into log lines ("disconnected
+        duplicate guid for client 7"), fragments ("player kicked") and one
+        empty string, which produced a blank box. This scans the source so a
+        future call cannot quietly reintroduce any of those.
+        """
+        import re
+        game = ROOT / "src" / "game"
+        problems = []
+        # literals that must never be the visible reason again
+        banned = [
+            "disconnected duplicate guid for client %i",
+            "Bad userinfo.",
+            "player kicked",
+            "bots switched off",
+            "Dropped due to inactivity",
+        ]
+        for path in sorted(game.glob("*.c")) + sorted(game.glob("*.cpp")):
+            if path.name == "g_syscalls.c":
+                continue
+            text = read(path)
+            for needle in banned:
+                if 'trap_DropClient' in text and needle in text:
+                    # only a problem if it is still a drop reason argument
+                    if re.search(r'trap_DropClient\([^;]{0,200}' + re.escape(needle), text, re.S):
+                        problems.append("%s: %r" % (path.name, needle))
+            # an empty reason, or a bare newline, is never a message
+            for m in re.finditer(r'trap_DropClient\s*\(([^;]{0,400}?)\)\s*;', text, re.S):
+                body = " ".join(m.group(1).split())
+                if re.search(r',\s*""\s*,', body):
+                    problems.append("%s: empty drop reason" % path.name)
+                if re.search(r'\\n"\s*,\s*[0-9]', body):
+                    problems.append("%s: drop reason ends in a newline" % path.name)
+        self.assertFalse(problems, "unreadable disconnect messages: %s" % problems)
+
     def test_credits_credit_the_overzealous_contributors(self):
         """This build's own people are named, on both credits screens.
 

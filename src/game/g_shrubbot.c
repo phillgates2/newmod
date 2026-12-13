@@ -1819,8 +1819,8 @@ qboolean G_shrubbot_kick(gentity_t *ent, int skiparg) {
 	// forty - enforce the temp ban consistently using shrubbot.
 	if ( g_autoTempBan.integer && g_autoTempBanTime.integer ) {
 		G_shrubbot_tempban(pids[0],
-			va("^9You have been kicked, Reason: %s^7",
-			(*reason) ? reason : "^9kicked by admin^7"),
+			va("^1Kicked from the server by an administrator.^7 Reason: %s",
+			(*reason) ? reason : "no reason given"),
 			g_autoTempBanTime.integer);
 	}
 
@@ -1828,9 +1828,11 @@ qboolean G_shrubbot_kick(gentity_t *ent, int skiparg) {
 	//josh: 2.60 won't kick from the engine. This will call
 	//      ClientDisconnect
 	// 120 seconds. Make #define?
+	/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the reason is read in the
+	 * disconnect box, so it reads as a sentence and the fallback is capitalised. */
 	trap_DropClient(pids[0],
-		va("^9You have been kicked, Reason: %s^7",
-		(*reason) ? reason : "^9kicked by admin^7"),
+		va("^1Kicked from the server by an administrator.^7 Reason: %s",
+		(*reason) ? reason : "no reason given"),
 		120);
 	return qtrue;
 }
@@ -2096,9 +2098,9 @@ qboolean G_shrubbot_ban(gentity_t *ent, int skiparg) {
 	}
 
 	trap_DropClient(pids[0],
-		va("You have been banned %s, Reason: %s",
+		va("^1Banned from this server %s.^7 Reason: %s",
 		duration,
-		(*reason) ? reason : "banned by admin"),
+		(*reason) ? reason : "no reason given"),
 		0);
 	return qtrue;
 }
@@ -2306,7 +2308,7 @@ qboolean G_shrubbot_banguid(gentity_t *ent, int skiparg) {
 
 	if ( G_DB_Enabled() ) G_DB_BanIdentity(guid, "");
 	if ( isOnline ) {
-		trap_DropClient(pids[0], va("You have been banned %s, Reason: %s", duration, (*reason) ? reason : "banned by admin"), 0);
+		trap_DropClient(pids[0], va("^1Banned from this server %s.^7 Reason: %s", duration, (*reason) ? reason : "no reason given"), 0);
 	}
 	return qtrue;
 }
@@ -2523,7 +2525,7 @@ qboolean G_shrubbot_banIP(gentity_t *ent, int skiparg) {
 		}
 	}
 	if ( isOnline ) {
-		trap_DropClient(pids[0], va("You have been banned %s, Reason: %s", duration, (*reason) ? reason : "banned by admin"), 0);
+		trap_DropClient(pids[0], va("^1Banned from this server %s.^7 Reason: %s", duration, (*reason) ? reason : "no reason given"), 0);
 	}
 	return qtrue;
 }
@@ -3648,7 +3650,7 @@ qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
         if (!(vic->r.svFlags & SVF_BOT)) continue;
         if (vic->client->pers.connected == CON_DISCONNECTED) continue;
 
-        trap_DropClient(i, "bots switched off", 0);
+        trap_DropClient(i, "Disconnected: bots have been switched off on this server.", 0);
     }
 
     /* Clear the count as well, so bots do not come back the next time the

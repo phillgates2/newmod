@@ -6968,7 +6968,7 @@ void processClientSystemInfo(int clientNum, unsigned char* buffer, int buflen, i
 	/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): verify the payload and avoid an
 	 * unaligned integer read if SYSTEM_CHECK is enabled by another build. */
 	if (!buffer || buflen != PACKET_OFFSET + (int)sizeof(int)) {
-		trap_DropClient(clientNum, "Bad system info packet size.\n", 9999);
+		trap_DropClient(clientNum, "^1Disconnected: the server could not read this client's system information.^7", 9999);
 		return;
 	}
 	memcpy(&level.clients[clientNum].sess.nqClientSystemInfo, buffer + PACKET_OFFSET, sizeof(int));
@@ -7018,7 +7018,7 @@ void processClientNQKey(int clientNum, unsigned char* buffer, int buflen, int co
 	if( buflen != PACKET_OFFSET + PB_GUID_LENGTH ) {
 		G_Printf("WARNING: Client dropped - %i sends invalid key packet size: %i\n", clientNum, buflen);
 		// slot is reset in ClientDisconnect
-		trap_DropClient(clientNum, va("^1%s", "Bad packet size.\n"), 9999);
+		trap_DropClient(clientNum, "^1Disconnected: the server rejected a malformed client packet.^7", 9999);
 	}
 	else {
 		/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): leave room for the 32-byte key's
@@ -7036,7 +7036,7 @@ void processClientNQKey(int clientNum, unsigned char* buffer, int buflen, int co
 			Q_strncpyz(level.clients[clientNum].sess.nqKeyInfo.nquid, NQKey, sizeof(level.clients[clientNum].sess.nqKeyInfo.nquid));
 		}
 		else {
-			trap_DropClient(clientNum, va("^1%s", "Invalid NQ key.\n"), 9999);
+			trap_DropClient(clientNum, "^1Disconnected: this client did not present a valid player key.^7", 9999);
 		}
 
 	}
@@ -7084,7 +7084,7 @@ static void ProcessMessageReceived(int clientNum, unsigned char* buffer, int buf
 		default: // invalid packet type
 			G_Printf("ProcessMessageReceived WARNING: Client dropped - %i sends invalid message packet type: %i\n", clientNum, buffer[0]);
 			// drop the client
-			trap_DropClient(clientNum, va("^1%s", "Bad message.\n"), 9999);
+			trap_DropClient(clientNum, "^1Disconnected: the server received an unrecognised client message.^7", 9999);
 			return;
 	}
 }

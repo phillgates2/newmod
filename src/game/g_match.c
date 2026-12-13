@@ -353,7 +353,14 @@ void G_addStats(gentity_t *targ, gentity_t *attacker, int dmg_ref, int mod)
 			if ( g_autoTempBan.integer && g_autoTempBanTime.integer ) {
 				banTime = g_autoTempBanTime.integer;
 			}
-			trap_DropClient(attacker-g_entities, va("Kicked for %d seconds for excessive team damage", banTime), banTime);
+			/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): with no temp ban set,
+			 * banTime is 0 and the player was told "Kicked for 0 seconds". Say
+			 * what happened instead of printing a meaningless duration. */
+			if ( banTime > 0 ) {
+				trap_DropClient(attacker-g_entities, va("^1Kicked for excessive team damage.^7 This kick expires in %d seconds.", banTime), banTime);
+			} else {
+				trap_DropClient(attacker-g_entities, "^1Kicked from the server for excessive team damage.^7", banTime);
+			}
 		}
 	}
 }

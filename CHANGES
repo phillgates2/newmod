@@ -9,6 +9,35 @@
 NewMod change log
 =================
 
+2026-12-14 (0.7.10 - readable disconnect messages) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* Rewrote the messages a player is shown when the server drops them. That
+  string is the second argument to `trap_DropClient`, and it is what appears in
+  the disconnect box; it had accumulated log output and two-word fragments.
+
+  Worst cases, all now sentences:
+  - a rejected localhost/hacked-IP connect passed an *empty* string, so the
+    player got a blank disconnect box and no idea what happened;
+  - the duplicate-GUID drop said "disconnected duplicate guid for client 7" -
+    a log line, complete with the victim's own slot number;
+  - the `kick` command said "player kicked" for both a timed and a permanent
+    kick, so the player could not tell whether they could rejoin;
+  - "Bad userinfo." on seven paths named neither the problem nor the fix;
+  - four security drops ended in a stray newline, and the team-damage kick
+    said "Kicked for 0 seconds" whenever no temp ban was configured.
+
+  The detail stays in the server log, where it belongs; the player now gets a
+  sentence that says what happened and, where it exists, what to do about it.
+  Votes, complaints and shrubbot kicks/bans also say who acted and whether the
+  punishment expires.
+
+* The test harness now records the drop reason, not just the slot number, so
+  the message text is covered. A regression test asserts a rejected localhost
+  client is dropped with a non-empty reason, and that the userinfo drop still
+  never echoes a password. Reverting the empty-string fix makes it fail.
+
+  The version string moves to `Overzealous 0.7.10`. No gameplay change.
+
 2026-12-14 (0.7.9 - community tester lists removed from both credits screens) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * Removed the community tester sections from both credits screens, at the

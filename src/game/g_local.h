@@ -1962,6 +1962,12 @@ qboolean G_LoadConfig( const char *forceFilename, qboolean	init);
 char *G_GetRealTime(void);
 
 // g_client.c
+/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): one sentence for every path that
+ * drops a client over its userinfo. The player read "Bad userinfo.", which
+ * names neither the problem nor the fix; the exact cause is logged server-side
+ * by CheckUserinfo, so this only has to be honest and actionable. */
+#define USERINFO_REASON "^1Disconnected: this client sent information the server could not accept.^7 Reconnect with the stock game settings; if it repeats, ask the server owner to check the console."
+
 char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot );
 void ClientUserinfoChanged( int clientNum );
 void ClientDisconnect( int clientNum );

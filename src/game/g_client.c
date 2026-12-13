@@ -1737,7 +1737,11 @@ extern "C" char *CheckLocalhost( gentity_t *ent, char *userinfo ) {
 				G_DPrintf( "%s %s %s %s\n", reason, cl ? cl->pers.client_ip : "", strIP, cl ? cl->pers.cl_guid : "" );
 				// i think just disconnecting them is way too friendly..
 				// ... CG_DestroyClientHardware();
-				trap_DropClient(slot, "", 0);
+				/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): dropping with an empty
+				 * reason leaves the player staring at a blank disconnect box with no
+				 * idea what happened. The detail stays in the server log above; the
+				 * player is told the one thing that is both true and actionable. */
+				trap_DropClient(slot, "^1Connection refused: this server does not accept clients from its own address.^7", 0);
 
 			}
 		}
@@ -1862,7 +1866,7 @@ void ClientUserinfoChanged( int clientNum ) {
 		if(reason) {
 			// wtf we are telling the client what's wrong? If this check fails something is going on ...
 			// ... and the scum knows what to do
-			trap_DropClient(clientNum,va("^1%s", "Bad userinfo."), 0);
+			trap_DropClient(clientNum, USERINFO_REASON, 0);
 			G_Printf("ClientUserinfoChanged: CheckUserinfo: client %d: %s\n", clientNum, reason);
 		}
 	}
@@ -1882,7 +1886,7 @@ void ClientUserinfoChanged( int clientNum ) {
 			G_Printf("ClientUserinfoChanged: client %d hacking clientinfo, empty key found!\n", clientNum);
 
 			if ( !(ent->r.svFlags & SVF_BOT) )
-				trap_DropClient(clientNum, "Bad userinfo.", 0);
+				trap_DropClient(clientNum, USERINFO_REASON, 0);
 			break;
 		}
 		// Empty string for key and we exit...
@@ -1897,7 +1901,7 @@ void ClientUserinfoChanged( int clientNum ) {
 					if ( !(ent->r.svFlags & SVF_BOT) && CompareIPNoPort(client->pers.client_ip, cs_value) == qfalse ) {
 						// They're trying to hack their ip address....
 						G_Printf("ClientUserinfoChanged: client %d hacking ip, old=%s, new=%s\n", clientNum, client->pers.client_ip, cs_value);
-						trap_DropClient(clientNum, "Bad userinfo.", 0);
+						trap_DropClient(clientNum, USERINFO_REASON, 0);
 						break;
 					}
 					Q_strncpyz(client->pers.client_ip, cs_value, MAX_IP_LENGTH);
@@ -1931,7 +1935,7 @@ void ClientUserinfoChanged( int clientNum ) {
 						if ( client->pers.cg_hwguid[0] && strcmp(client->pers.cg_hwguid, cs_value) != 0 ) {
 							// They're trying to hack their guid...
 							G_Printf("ClientUserinfoChanged: client %d hacking cg_hwguid, old=%s, new=%s\n", clientNum, client->pers.cg_hwguid, cs_value);
-							trap_DropClient(clientNum, "Bad userinfo.", 0);
+							trap_DropClient(clientNum, USERINFO_REASON, 0);
 							break;
 						}
 
@@ -1939,7 +1943,7 @@ void ClientUserinfoChanged( int clientNum ) {
 					}
 					else {
 						G_Printf("ClientUserinfoChanged: Invalid HWGUID! client: %d IP: %s HWGUID: %s\n", clientNum, client->pers.client_ip, cs_value);
-						trap_DropClient(clientNum, "Bad userinfo.", 0);
+						trap_DropClient(clientNum, USERINFO_REASON, 0);
 						break;
 					}
 				}
@@ -1972,7 +1976,7 @@ void ClientUserinfoChanged( int clientNum ) {
 				{
 					// They're trying to hack their guid...
 					G_Printf("ClientUserinfoChanged: client %d hacking cl_guid, old=%s, new=%s\n", clientNum, client->pers.cl_guid, cs_value);
-					trap_DropClient(clientNum, "Bad userinfo.", 0);
+					trap_DropClient(clientNum, USERINFO_REASON, 0);
 					break;
 				}
 				Q_strncpyz(client->pers.cl_guid, cs_value, PB_GUID_LENGTH+1);
@@ -1996,7 +2000,9 @@ void ClientUserinfoChanged( int clientNum ) {
 		if (cs_cg_hwguid[0]) {
 			if(G_shrubbot_hwban_check(cs_value, ban_reason)) {
 				G_Printf("ClientUserinfoChanged: HWGuid banned! client: %d IP: %s HWGUID: %s\n", clientNum, client->pers.client_ip, cs_value);
-				trap_DropClient(clientNum, va("You are banned from this server.\n%s", ban_reason), 0);
+				/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): colour the ban message and
+				 * put the reason inline, like every other drop message. */
+				trap_DropClient(clientNum, va("^1Banned from this server.^7 %s", ban_reason), 0);
 			}
 
 			Q_strncpyz(client->pers.cg_hwguid, cs_cg_hwguid, PB_GUID_LENGTH+1);
@@ -2004,7 +2010,7 @@ void ClientUserinfoChanged( int clientNum ) {
 		else {
 			if ( client->pers.connected == CON_CONNECTED ) {
 				G_Printf("ClientUserinfoChanged: HWGuid missing! client: %d IP: %s\n", clientNum, client->pers.client_ip);
-				trap_DropClient(clientNum, "Bad userinfo.", 0);
+				trap_DropClient(clientNum, USERINFO_REASON, 0);
 			}
 			else {
 				client->pers.cg_hwguid[0] = 0;
@@ -2035,7 +2041,7 @@ void ClientUserinfoChanged( int clientNum ) {
 			Info_SetValueForKey( userinfo, "name", censoredName);
 			trap_SetUserinfo( clientNum, userinfo );
 			if (g_censorPenalty.integer & CNSRPNLTY_KICK) {
-				trap_DropClient(clientNum, "Name censor: Please change your name.", 0);
+				trap_DropClient(clientNum, "^1Disconnected: that name is blocked by the server's name filter.^7 Please change your name and reconnect.", 0);
 			}
 		}
 	}
@@ -2063,7 +2069,7 @@ void ClientUserinfoChanged( int clientNum ) {
 	if ( !Info_Validate(userinfo) ) {
 		Q_strncpyz( userinfo, "\\name\\badinfo", sizeof(userinfo) );
 		// don't keep those clients and userinfo
-		trap_DropClient(clientNum, "Invalid userinfo.", 300); // IRATA: 300 secs increase ?
+		trap_DropClient(clientNum, USERINFO_REASON, 300); // IRATA: 300 secs increase ?
 	}
 
 #ifndef DEBUG_STATS
@@ -2357,7 +2363,10 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		userinfoReason = CheckUserinfo(clientNum, userinfo);
 		if(userinfoReason) {
 			G_Printf("ClientConnect: CheckUserinfo: client %d: %s\n", clientNum, userinfoReason);
-			return "Bad userinfo.";
+			/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the engine shows this
+			 * return value to the player, so it is the same sentence the other
+			 * userinfo drops use rather than a two-word fragment. */
+			return USERINFO_REASON;
 		}
 	}
 
@@ -2418,7 +2427,8 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 		// recommanding PB based IP / GUID banning, the builtin system is pretty limited
 		// check to see if they are on the banned IP list
 		if ( G_FilterIPBanPacket(cs_ip) ) {
-			return "You are banned from this server.";
+			/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): shown to the player. */
+			return "^1Banned from this server.^7";
 		}
 
 		// Check for fakep connections
@@ -2439,7 +2449,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 				Info_SetValueForKey( userinfo, "name", censoredName);
 				trap_SetUserinfo( clientNum, userinfo );
 				if (g_censorPenalty.integer & CNSRPNLTY_KICK) {
-					return "Name censor: Please change your name.";
+					return "^1Disconnected: that name is blocked by the server's name filter.^7 Please change your name and reconnect.";
 				}
 			}
 		}
@@ -2462,7 +2472,7 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 
 		// check for shrubbot ban
 		if( G_shrubbot_ban_check(cs_ip, cs_guid, reason) ) {
-			return va("You are banned from this server.\n%s", reason);
+			return va("^1Banned from this server.^7 %s", reason);
 		}
 
 		// we don't check password for bots and local client
@@ -2506,8 +2516,13 @@ char *ClientConnect( int clientNum, qboolean firstTime, qboolean isBot ) {
 					if(clientNum == clientNum2) continue;
 					if(!Q_stricmp(cs_guid, cl->pers.cl_guid)) {
 						G_LogPrintf( "Forcing disconnect of duplicate guid %s for client %i\n", cs_guid, clientNum2);
+						/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): the reason string is what
+						 * the dropped player reads, so it has to be a message rather than a log
+						 * line. "%i" was the victim's own client slot, meaningless to them. The
+						 * old session goes because the same player key connected again; say so,
+						 * and leave the slot number to the log. */
 						// tjw: we need to disconnect the old
-						trap_DropClient(clientNum2, va("disconnected duplicate guid for client %i", clientNum2), 0);
+						trap_DropClient(clientNum2, "^1Disconnected: this player key connected again from another session.^7", 0);
 					}
 				}
 			}
