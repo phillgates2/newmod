@@ -76,6 +76,7 @@ includes OSP handlers; cgame registrations may merely forward to a server.
 | `!passvote` | yes | yes | — | yes |
 | `!pause` | yes | yes | yes | yes |
 | `!pconexec` | — | yes | — | — |
+| `!pcon` | — | — | — | yes |
 | `!pip` | yes | yes | yes | yes |
 | `!poison` | yes | — | — | yes |
 | `!pop` | yes | yes | yes | yes |
@@ -128,6 +129,13 @@ includes OSP handlers; cgame registrations may merely forward to a server.
 | `!weapons` | yes | — | — | yes |
 
 Upstream admin names absent from the NewMod table: `balance`, `banuser`, `cvarget`, `cvarset`, `dbload`, `dbsave`, `editperm`, `firegod`, `howfair`, `levadd`, `levdelete`, `levedit`, `listalias`, `makealias`, `manban`, `pconexec`, `removealias`, `userdelete`, `useredit`
+
+`!pconexec` is absent by name and deliberately so. Oz's version ran a
+console line in a player's client, which is remote execution aimed at every
+player on the server. 0.7.7 answers the same admin need with `!pcon`, which
+exchanges one allowlisted cvar with the client's cgame and lets the client
+refuse anything outside that list. The two are not interchangeable and the
+difference is the point.
 
 Partial adaptations include `!seen`, `!userlist`, `!userinfo`, `!page`,
 `!banlist`, `!baninfo`, `!levlist`, `!levinfo`, `!status`, `!spree`,
@@ -270,9 +278,10 @@ and may omit registration/dispatch implemented elsewhere.
 2. Design durable Jaymod user/level/ban/ACL migration and Oz aliases,
    warning, rating/ATB and spree storage; document privacy/retention and
    atomic writes. Do not equate client-supplied GUIDs with authentication.
-3. Review Oz `cvarget`, `cvarset`, `pconexec` and conditional NQ
-   `clientcmd` for consent, authority, injection, disclosure and abuse. Do
-   not import unrestricted remote execution just to populate names.
+3. Review Oz `cvarget` and `cvarset` for consent, authority, injection,
+   disclosure and abuse. `pconexec` was answered in 0.7.7 by `!pcon`,
+   which is an allowlisted cvar exchange rather than remote execution;
+   `clientcmd` remains dead code and is deliberately not revived.
 4. Specify a wire-compatible representation for all additional weapons,
    keeping engine ABI and existing IDs intact. Integrate game, movement,
    prediction, snapshots, item indexes, UI, stats, bots, bots' translation,
