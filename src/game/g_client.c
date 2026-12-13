@@ -3295,6 +3295,9 @@ server system housekeeping.
 ============
 */
 void ClientDisconnect( int clientNum ) {
+	/* NewMod, Arena.ai, 2026-12-14: a recycled slot must not come back
+	 * invisible. */
+	G_nm_invis_clear( clientNum );
 	/* NewMod, Arena.ai, 2026-12-11: drop any pending !pcon request so a late
 	 * reply from a reused slot is never attributed to the next occupant. */
 	G_nm_pcon_clear( clientNum );

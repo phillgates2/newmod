@@ -1874,6 +1874,11 @@ void ClientThink_doPmove ( gentity_t *ent, usercmd_t *ucmd ){
 	BG_PlayerStateToEntityState( &ent->client->ps, &ent->s, level.time, qtrue );
 	//unlagged - smooth clients #2
 
+	/* NewMod, Arena.ai, 2026-12-14: an invisible player is not sent as
+	 * ET_PLAYER. Done after the state sync so a respawn or a limbo round
+	 * trip cannot silently restore the visible type. */
+	G_nm_invis_apply( ent );
+
 	// use the snapped origin for linking so it matches client predicted versions
 	VectorCopy( ent->s.pos.trBase, ent->r.currentOrigin );
 

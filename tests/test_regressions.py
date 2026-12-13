@@ -269,6 +269,78 @@ class NativeRegressionTests(unittest.TestCase):
         qshared = (ROOT / "src/game/q_shared.c").read_text()
         self.assertIn("Q_strncpyz: NULL dest", qshared)
 
+    def test_player_accessory_md3s_have_a_resolvable_shader(self):
+        """No shipped player accessory may have an empty shader name.
+
+        The three Axis backpacks (engineer, fieldops, medic) shipped with an
+        empty shader string in the md3. CG_RegisterAcc only probes for
+        ``<model>_<skin>.skin``; when that is absent the engine falls back to
+        the name inside the md3, and an empty one has nothing to draw, so the
+        engine paints the yellow-and-black placeholder. That was the visible
+        bug: an engineer or medic running around with a placeholder field pack.
+
+        A name that is present but points at a texture we do not ship is a
+        different case and is allowed here: those are the retail accessories
+        (``allied/engineer/acc/backpack.jpg`` and friends) which the retail
+        paks supply. Only the empty string is unambiguously broken on every
+        install, so only that fails the test.
+        """
+        import struct
+
+        pak = ROOT / "pak" / "models" / "players"
+        self.assertTrue(pak.is_dir(), "asset tree is missing")
+
+        def shader_names(path):
+            data = path.read_bytes()
+            if data[:4] != b"IDP3":
+                return []
+            num_surfaces, = struct.unpack_from("<i", data, 84)
+            ofs_surfaces, = struct.unpack_from("<i", data, 100)
+            names, offset = [], ofs_surfaces
+            for _ in range(num_surfaces):
+                if data[offset:offset + 4] != b"IDP3":
+                    break
+                num_shaders, = struct.unpack_from("<i", data, offset + 76)
+                size, = struct.unpack_from("<i", data, offset + 100)
+                for index in range(num_shaders):
+                    start = offset + 108 + index * 64
+                    names.append(data[start:start + 64].split(b"\x00")[0])
+                if size <= 0:
+                    break
+                offset += size
+            return names
+
+        # Only meshes the game can actually attach matter here. The HUD heads
+        # are reached through a hudheadskin, and a handful of hats (officercap,
+        # beret, gasmask, headset) are shipped but referenced by no character
+        # or skin file, so nothing can draw them. Those are separate questions
+        # and not what this test is for.
+        referenced = set()
+        for skin in (ROOT / "pak").rglob("*.skin"):
+            for line in skin.read_text(errors="ignore").splitlines():
+                line = line.strip()
+                if line.startswith("//") or "," not in line:
+                    continue
+                key, value = line.split(",", 1)
+                if key.strip().lower().startswith("md3_"):
+                    referenced.add(value.strip().strip('"').lower())
+
+        broken = []
+        for md3 in sorted(pak.rglob("*.md3")):
+            relative = md3.relative_to(ROOT / "pak").as_posix().lower()
+            if "/hud/" in "/" + relative:
+                continue
+            if relative not in referenced:
+                continue
+            for name in shader_names(md3):
+                if not name.strip():
+                    broken.append(str(md3.relative_to(ROOT)))
+        self.assertEqual(
+            broken, [],
+            "accessory meshes with an empty shader name would draw the "
+            "engine's placeholder texture: %s" % broken,
+        )
+
     def test_pcon_command_boundaries(self):
         """!pcon must refuse more than it accepts.
 
@@ -286,6 +358,24 @@ class NativeRegressionTests(unittest.TestCase):
         if WITH_AUTO_GUID:
             defs.append("AUTO_GUID")
         self.compile_and_run("pcon.c", MODULES[:1], definitions=defs)
+
+    def test_invis_hides_only_players_it_is_asked_to(self):
+        """!invis must hide exactly the player it was pointed at.
+
+        The interesting failures are all of the "hides the wrong person"
+        kind, so the harness checks the boundaries: a hidden player's entity
+        type is overruled, a visible player is left alone, a spectator is
+        never touched, and disconnecting clears the flag so a recycled slot
+        is not born invisible.
+        """
+        defs = ["GAMEDLL"]
+        if WITH_LUA:
+            defs.append("ET_LUA")
+        if WITH_BOT:
+            defs.append("OMNIBOTS")
+        if WITH_AUTO_GUID:
+            defs.append("AUTO_GUID")
+        self.compile_and_run("invis.c", MODULES[:1], definitions=defs)
 
     def test_pcon_allowlist_is_duplicated_not_shared(self):
         """The client and server allowlists must be separate literals.

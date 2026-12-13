@@ -322,7 +322,7 @@ ifeq ($(WITH_AUTO_GUID),1)
   CGAME_SRC += src/cgame/cg_uid.c src/cgame/md5.c
 endif
 
-GAME_SRC += src/game/g_playerdb.c src/sqlite/sqlite3.c src/game/g_oz_security.c src/game/g_pcon.c src/security/oz_crypto.cpp src/security/oz_platform.cpp
+GAME_SRC += src/game/g_playerdb.c src/sqlite/sqlite3.c src/game/g_oz_security.c src/game/g_pcon.c src/game/g_invis.c src/security/oz_crypto.cpp src/security/oz_platform.cpp
 CGAME_SRC += src/cgame/cg_oz_security.c src/cgame/cg_pcon.c src/security/oz_crypto.cpp src/security/oz_platform.cpp src/security/oz_device.cpp
 
 obj = $(addprefix $(OUT)/$(1)/,$(addsuffix .o,$(basename $(2))))
