@@ -9,7 +9,7 @@
 NewMod change log
 =================
 
-2026-12-11 (0.7.12 - MAX_QPATH-safe backpack skins) — Arena.ai Agent Mode
+2026-12-15 (0.7.12 - MAX_QPATH-safe backpack skins) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * The 0.7.11 companion skins still failed for five backpacks at runtime. Their
   `<mesh>_<skin>.skin` paths are 65-67 characters, but `CG_RegisterAcc` built
