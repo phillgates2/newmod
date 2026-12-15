@@ -1,5 +1,5 @@
-pocket1, "models/players/temperate/axis/soldier/acc/backpack.jpg"
-backpack, "models/players/temperate/axis/soldier/acc/backpack.jpg"
-Mesh01, "models/players/temperate/axis/soldier/acc/backpack.jpg"
-ammo, "models/players/temperate/axis/soldier/acc/backpack.jpg"
-pocket2, "models/players/temperate/axis/soldier/acc/backpack.jpg"
+pocket1,models/players/temperate/axis/soldier/acc/backpack.jpg
+backpack,models/players/temperate/axis/soldier/acc/backpack.jpg
+Mesh01,models/players/temperate/axis/soldier/acc/backpack.jpg
+ammo,models/players/temperate/axis/soldier/acc/backpack.jpg
+pocket2,models/players/temperate/axis/soldier/acc/backpack.jpg

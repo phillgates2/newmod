@@ -9,6 +9,19 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.12 - MAX_QPATH-safe backpack skins) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* The 0.7.11 companion skins still failed for five backpacks at runtime. Their
+  `<mesh>_<skin>.skin` paths are 65-67 characters, but `CG_RegisterAcc` built
+  them in a 64-byte `MAX_QPATH` buffer and silently truncated the filenames.
+  The files could be in the pak and still be unreachable by the client.
+* `CG_RegisterAcc` now uses the usual suffixed name when it fits and falls back
+  to the shorter mesh-local `<mesh>.skin` name when it does not. The Allied
+  engineer, fieldops and soldier, and Axis engineer and fieldops backpacks use
+  that short name. The regression test now checks the exact runtime path limit,
+  all MD3 surfaces and every shipped texture target.
+* The version string moves to `Overzealous 0.7.12`. No gameplay change.
+
 2026-12-14 (0.7.11 - the backpacks, properly this time) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * The 0.7.8 backpack fix did not work, and the test that was meant to guard it

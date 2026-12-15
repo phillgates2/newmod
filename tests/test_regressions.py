@@ -281,15 +281,14 @@ class NativeRegressionTests(unittest.TestCase):
         nowhere in this repo or in the upstream No Quarter assets.
 
         A backpack mesh has several surfaces and each carries its own shader
-        name, so patching names one at a time is fragile. The fix is the
-        mechanism ``CG_RegisterAcc`` already probes for: a companion
-        ``<mesh>_<skin>.skin`` beside the mesh. When that file exists the
-        engine takes every surface's texture from it, and the names buried in
-        the mesh stop mattering.
+        name, so patching names one at a time is fragile. ``CG_RegisterAcc``
+        normally probes for ``<mesh>_<skin>.skin`` beside the mesh. Some of
+        those names exceed MAX_QPATH (64 bytes including NUL), though, so those
+        accessories must use the shorter mesh-local ``<mesh>.skin`` fallback.
 
-        So the assertion is: every attachable backpack has a companion skin
-        whose keys cover every surface in the mesh, and every texture that
-        skin names is a file this mod actually ships.
+        Assert both that the runtime's chosen filename fits MAX_QPATH and that
+        every attachable backpack has a companion skin whose keys cover every
+        surface in the mesh and whose textures are files this mod ships.
         """
         import re
         import struct
@@ -314,12 +313,27 @@ class NativeRegressionTests(unittest.TestCase):
                 offset = nxt
             return names
 
-        # character .char files give the skin name CG_RegisterAcc appends
+        # Character .char files give the skin name CG_RegisterAcc appends.
         skin_names = {}
         for char in (ROOT / "pak" / "characters").rglob("*.char"):
             match = re.search(r'skin\s+"([^"]+)"', char.read_text(errors="ignore"))
             if match:
                 skin_names[(char.parent.name, char.stem)] = match.group(1)
+
+        q_shared = (ROOT / "src" / "game" / "q_shared.h").read_text()
+        max_qpath_match = re.search(r"#define\s+MAX_QPATH\s+(\d+)", q_shared)
+        self.assertIsNotNone(max_qpath_match, "could not read MAX_QPATH")
+        max_qpath = int(max_qpath_match.group(1))
+        cg_character = (ROOT / "src" / "cgame" / "cg_character.c").read_text()
+        self.assertRegex(
+            cg_character,
+            r"filenameLen\s*\+\s*skinLen\s*\+\s*6\s*<\s*sizeof\(\s*filename\s*\)",
+            "CG_RegisterAcc must switch to the short skin path before MAX_QPATH truncates it",
+        )
+        self.assertIn(
+            'Q_strcat( filename, sizeof(filename), ".skin" );', cg_character,
+            "overlong names must fall back to the mesh-local skin file",
+        )
 
         problems = []
         backpacks = sorted((ROOT / "pak").rglob("acc/backpack.md3"))
@@ -329,7 +343,15 @@ class NativeRegressionTests(unittest.TestCase):
             tree = md3.parent.parent.parent.name
             klass = md3.parent.parent.name
             skin_name = skin_names.get((tree, klass), klass)
-            companion = md3.parent / ("%s_%s.skin" % (md3.stem, skin_name))
+            engine_mesh = md3.relative_to(ROOT / "pak").as_posix()
+            mesh_stem = engine_mesh.rsplit(".", 1)[0]
+            suffixed_path = "%s_%s.skin" % (mesh_stem, skin_name)
+            skin_path = suffixed_path if len(suffixed_path) < max_qpath else mesh_stem + ".skin"
+            if len(skin_path) >= max_qpath:
+                problems.append("%s: chosen skin path exceeds MAX_QPATH: %s"
+                                % (md3.relative_to(ROOT), skin_path))
+                continue
+            companion = ROOT / "pak" / skin_path
             if not companion.exists():
                 problems.append("%s: no %s" % (md3.relative_to(ROOT), companion.name))
                 continue

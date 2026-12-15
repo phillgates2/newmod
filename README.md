@@ -1,4 +1,4 @@
-# Overzealous 0.7.11
+# Overzealous 0.7.12
 
 Overzealous is an **experimental, incomplete** Enemy Territory mod derived from
 No Quarter. It incorporates selected Jaymod- and Oz-inspired administrative
@@ -253,8 +253,8 @@ tar -xzf build/overzealous-server-linux.tar.gz -C /path/to/server/ozmod/
 #   qagame.mp.x86_64.so
 ```
 
-The game advertises `gamename=overzealous`, `mod_version=0.7.11` and
-`GAME_VERSION` `Overzealous 0.7.11`; an NQ, Jaymod or Oz client is not a
+The game advertises `gamename=overzealous`, `mod_version=0.7.12` and
+`GAME_VERSION` `Overzealous 0.7.12`; an NQ, Jaymod or Oz client is not a
 matching Overzealous client. Respect the original engine/version checks and the license
 conditions in `LEGAL`; do not bypass them to make incompatible clients load.
 

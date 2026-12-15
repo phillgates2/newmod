@@ -5,6 +5,23 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.12
+
+The 0.7.11 backpack skins were in the pak, but five of their generated
+`<mesh>_<skin>.skin` paths were longer than ET's `MAX_QPATH` limit of 64 bytes
+including the terminating NUL. The cgame built the filename in a 64-byte
+buffer, silently truncated it, and the renderer could not find the file. That
+is why the console still warned about missing skins and showed the
+placeholder.
+
+`CG_RegisterAcc` now checks the full path length before building it. If the
+suffixed filename fits, it keeps using it; otherwise it registers the shorter
+mesh-local `<mesh>.skin`. This covers the Allied engineer, fieldops and soldier,
+and Axis engineer and fieldops backpacks. The regression test now verifies the
+runtime filename limit as well as every surface mapping and texture file.
+
+Version string is `Overzealous 0.7.12`; no gameplay change.
+
 ## What's new in 0.7.11
 
 The backpack fix from 0.7.8 did not work. It was reported as "backpacks and
