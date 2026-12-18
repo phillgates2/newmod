@@ -416,23 +416,28 @@ class RebrandTest(unittest.TestCase):
                 bad.append(path.name)
         self.assertEqual(bad, [], "CRLF in .weap files breaks the parser: %s" % bad)
 
-    def test_poison_gas_smoke_is_green(self):
-        code = read(ROOT / "src" / "cgame" / "cg_weapons.c")
-        start = code.index("void CG_PyroSmokeTrail(")
-        body = code[start:code.index("\n}\n", start)]
-        self.assertIn("ent->currentState.weapon == WP_POISON_GAS", body)
-        self.assertIn("vc = &smokeColor_PoisonGas", body)
-        self.assertIn("vm = &smokeMod_PoisonGas", body)
-        compact = code.replace("\t", "").replace(" ", "")
-        self.assertIn("smokeColor_PoisonGas={0.12,0.75,0.03,0.0}", compact)
+    def test_poison_gas_uses_green_smoke_grenade_cloud(self):
+        effects = read(ROOT / "src" / "cgame" / "cg_effects.c")
+        start = effects.index("qboolean CG_SpawnSmokeSprite(")
+        spawn = effects[start:effects.index("\n}\n", start)]
+        self.assertIn("cent->currentState.weapon == WP_POISON_GAS", spawn)
+        self.assertIn("smokesprite->colour[0] = .12f;", spawn)
+        self.assertIn("smokesprite->colour[1] = .42f;", spawn)
+        self.assertIn("smokesprite->colour[2] = .08f;", spawn)
+        self.assertIn("smokesprite->colour[0] = .35f;", spawn)  # regular smoke stays gray
 
-        # Poison gas uses this trail for both its flying canister and the
-        # stationary cloud entities (which keep WP_POISON_GAS as s.weapon).
+        # Both weapons use the same expanding smoke sprites; only gas is tinted.
+        missile_renderer = read(ROOT / "src" / "cgame" / "cg_ents.c")
+        self.assertIn("s1->weapon == WP_SMOKE_BOMB || s1->weapon == WP_POISON_GAS", missile_renderer)
+        self.assertIn("CG_RenderSmokeGrenadeSmoke( cent, weapon );", missile_renderer)
+
+        # Match the smoke grenade's ordinary canister trail while in flight.
         poison_weapon = read(ROOT / "pak" / "weapons" / "poison_gas.weap")
-        self.assertIn('missileTrailFunc    "PyroSmokeTrail"', poison_weapon)
+        smoke_weapon = read(ROOT / "pak" / "weapons" / "smokegrenade.weap")
+        self.assertRegex(poison_weapon, r'missileTrailFunc\s+"GrenadeTrail"')
+        self.assertRegex(smoke_weapon, r'missileTrailFunc\s+"GrenadeTrail"')
         weapon_loader = read(ROOT / "src" / "game" / "bg_weapons.c")
         self.assertRegex(weapon_loader, r'case\s+WP_POISON_GAS:\s*filename = "poison_gas\.weap";')
-        missile_renderer = read(ROOT / "src" / "cgame" / "cg_ents.c")
         self.assertIn("weapon->missileTrailFunc( cent, weapon );", missile_renderer)
 
     def test_betty_and_poison_mines_apply_their_skin_to_deployed_models(self):

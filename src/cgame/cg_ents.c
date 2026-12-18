@@ -930,8 +930,8 @@ static void CG_Missile( centity_t *cent ) {
 	// calculate the axis
 	VectorCopy( s1->angles, cent->lerpAngles);
 
-	if( s1->weapon == WP_SMOKE_BOMB ) {
-		// Arnout: the smoke effect
+	if( s1->weapon == WP_SMOKE_BOMB || s1->weapon == WP_POISON_GAS ) {
+		// Smoke-bomb and poison-gas clouds share the same expanding smoke effect.
 		CG_RenderSmokeGrenadeSmoke( cent, weapon );
 	}
 	else if( s1->weapon == WP_MOLOTOV ) {
