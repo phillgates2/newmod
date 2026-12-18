@@ -254,103 +254,92 @@ class RebrandTest(unittest.TestCase):
                          "expressed in the same 640x480 space as the buttons")
 
     def test_bot_commands_exist_and_are_admin_only(self):
-        """The admin commands adapt Oz's bot-presence policy without unloading."""
+        """The five bot controls use the existing tyranny/B-flag permission."""
         code = read(ROOT / "src" / "game" / "g_shrubbot.c")
 
-        for name in ("botson", "botsoff"):
+        for name in ("botson", "botsoff", "botsmaxbots", "botsminbots", "botsdifficulty"):
             entry = re.search(
-                r'\{"%s",\s*G_shrubbot_%s,\s*\'(\w)\',\s*(SCMDF_TYRANNY|0),\s*"([^"]+)"'
+                r'\{"%s",\s*G_shrubbot_%s,\s*\'(\w)\',\s*(SCMDF_TYRANNY|0),\s*"([^"]+)"\s*,\s*"([^"]*)"'
                 % (name, name), code)
             self.assertIsNotNone(entry, "!%s is not in the command table" % name)
             self.assertEqual(entry.group(2), "SCMDF_TYRANNY",
                              "!%s must be admin-only" % name)
             self.assertTrue(entry.group(3).strip(),
                             "!%s has no help text, so !help cannot list it" % name)
+            if name in ("botson", "botsoff"):
+                self.assertEqual(entry.group(4), "",
+                                 "!%s must not advertise a value argument" % name)
+            else:
+                self.assertTrue(entry.group(4),
+                                "!%s must show its setting argument" % name)
+            if name == "botsdifficulty":
+                self.assertIn("randomizes per bot", entry.group(3))
 
-        for func in ("G_shrubbot_botson", "G_shrubbot_botsoff"):
-            start = code.index("qboolean %s(" % func)
-            body = code[start:code.index("\n}", start)]
-            self.assertIn("G_OmniBot_SetVoteEnabled", body,
-                          "%s must share the Oz-style vote policy" % func)
-
-        on = code[code.index("qboolean G_shrubbot_botson("):
-                  code.index("qboolean G_shrubbot_botsoff(")]
-        off = code[code.index("qboolean G_shrubbot_botsoff("):]
+        on_start = code.index("qboolean G_shrubbot_botson(")
+        off_start = code.index("qboolean G_shrubbot_botsoff(", on_start)
+        max_start = code.index("qboolean G_shrubbot_botsmaxbots(", off_start)
+        min_start = code.index("qboolean G_shrubbot_botsminbots(", max_start)
+        difficulty_start = code.index("qboolean G_shrubbot_botsdifficulty(", min_start)
+        on = code[on_start:off_start]
+        off = code[off_start:max_start]
+        self.assertIn("Q_SayArgc() != 1 + skiparg", on)
+        self.assertIn("Q_SayArgc() != 1 + skiparg", off)
+        self.assertIn("G_OmniBot_SetVoteEnabled(qtrue)", on)
+        self.assertIn("G_OmniBot_SetVoteEnabled(qfalse)", off)
         self.assertIn('trap_Cvar_Set("omnibot_enable"', on,
                       "botson must enable/load the library")
-        self.assertIn("trap_Cvar_Update(&g_OmniBotEnable)", on)
+        self.assertIn("NM_ApplyBotTargets()", on)
         self.assertNotIn('trap_Cvar_Set("omnibot_enable"', off,
                          "botsoff must not disable the library")
         self.assertIn('"bot load\\n"', code)
         self.assertNotIn('"bot unload\\n"', code,
                          "botsoff must leave the library loaded")
 
-        helper = code[code.index("void G_OmniBot_SetVoteEnabled("):
-                      code.index("qboolean G_shrubbot_botson(")]
+        helper = code[code.index("void G_OmniBot_SetVoteEnabled("):on_start]
         self.assertIn('trap_Cvar_Set("omnibot_vote"', helper)
         self.assertIn("trap_Cvar_Update(&g_OmniBotVote)", helper)
-        self.assertIn('trap_Cvar_Set("omnibot_maxbots", "0")', helper)
+        self.assertIn('NM_SetBotTargetCvar("omnibot_maxbots"', helper)
+        self.assertIn('NM_SetBotTargetCvar("omnibot_minbots"', helper)
+        self.assertIn('"bot minbots -1\\n"', helper)
         self.assertIn("trap_DropClient", helper,
                       "turning bots off must disconnect live bot clients")
 
-    def test_botson_takes_a_count_and_defers_spawning(self):
-        """!botson N sets the count for the library instead of adding bots.
+        controls = code[max_start:difficulty_start]
+        self.assertIn('"bot maxbots %d\\n"', controls)
+        self.assertIn('"bot minbots %d\\n"', controls)
+        self.assertIn('NM_SetBotTargetCvar("omnibot_maxbots"', controls)
+        self.assertIn('NM_SetBotTargetCvar("omnibot_minbots"', controls)
+        self.assertIn('"!botsmaxbots <0-64>"', controls)
+        self.assertIn('"!botsminbots <-1 or 0-64>"', controls)
+        difficulty = code[difficulty_start:code.index("#else", difficulty_start)]
+        self.assertIn('"g_botDifficulty"', difficulty)
+        self.assertIn("NM_ParseBotAdminValue", difficulty)
+        self.assertIn('!botsdifficulty <-1 or 0-100>', difficulty)
+        self.assertIn("difficulty == -1", difficulty)
+        self.assertIn("random per bot", difficulty)
+        self.assertIn("strtol(arg, &end, 10)", code)
 
-        The game module cannot add a bot itself. ClientConnect leaves the
-        client at CON_CONNECTING, and CON_CONNECTED is set only inside
-        ClientBegin, which the game reaches solely through the engine's
-        GAME_CLIENT_BEGIN callback. A bot connected from the game module would
-        therefore never enter the world. This test pins both halves: the count
-        is handed to the library, and the game does not try to connect bots
-        itself.
-        """
-        code = read(ROOT / "src" / "game" / "g_shrubbot.c")
-        start = code.index("qboolean G_shrubbot_botson(")
-        body = code[start:code.index("qboolean G_shrubbot_botsoff(", start)]
+    def test_difficulty_vote_accepts_random_per_bot(self):
+        vote = read(ROOT / "src" / "game" / "g_vote.c")
+        start = vote.rindex("int G_Difficulty_v(")
+        body = vote[start:vote.index("\n}", start)]
+        self.assertIn('" <-1 or 0-100>', vote)
+        self.assertIn("!vote difficulty <-1 or 0-100>", body)
+        self.assertIn("iNewVal < -1", body)
+        self.assertIn('G_voteSetValue("Bot Difficulty", "g_botDifficulty")', body)
 
-        # The count reaches the library through its own command.
-        self.assertIn('"bot maxbots', body,
-                      "botson must tell the library the count")
-        self.assertIn("omnibot_maxbots", body,
-                      "the count must be remembered in a cvar")
-
-        # Strip comments: the explanation above the code names these calls,
-        # and a test that reads prose would fail on its own documentation.
-        stripped = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
-        stripped = re.sub(r"//[^\n]*", "", stripped)
-
-        # And the game must not fake the client itself.
-        self.assertNotIn("ClientConnect", stripped,
-                         "the game module cannot complete a bot connection: "
-                         "ClientBegin is engine-only, so the bot would hang at "
-                         "CON_CONNECTING and never spawn")
-        self.assertNotIn("trap_BotAllocateClient", stripped,
-                         "allocating a bot client here starts a connection the "
-                         "game cannot finish")
-
-        # The shared Oz-style off policy clears the remembered count so bots
-        # do not return when the still-loaded library is asked to field them.
-        helper = code[code.index("void G_OmniBot_SetVoteEnabled("):
-                      code.index("qboolean G_shrubbot_botson(")]
-        off = code[code.index("qboolean G_shrubbot_botsoff("):]
-        off = off[:off.index("\n}")]
-        self.assertIn("G_OmniBot_SetVoteEnabled(qfalse)", off)
-        self.assertIn('trap_Cvar_Set("omnibot_maxbots", "0")', helper)
-
-    def test_botson_count_is_bounded(self):
-        """A typo like !botson 6000 must not try to fill 6000 slots."""
-        code = read(ROOT / "src" / "game" / "g_shrubbot.c")
-        start = code.index("qboolean G_shrubbot_botson(")
-        body = code[start:code.index("qboolean G_shrubbot_botsoff(", start)]
-        m = re.search(r"#define\s+NM_MAXBOT_LIMIT\s+(\d+)", code)
-        self.assertIsNotNone(m, "no cap on the requested bot count")
-        self.assertIn("NM_MAXBOT_LIMIT", body,
-                      "the requested count must be clamped to the cap")
-
-    def test_bot_commands_are_declared(self):
+    def test_bot_admin_commands_are_declared(self):
         header = read(ROOT / "src" / "game" / "g_shrubbot.h")
-        self.assertIn("G_shrubbot_botson", header)
-        self.assertIn("G_shrubbot_botsoff", header)
+        for name in ("botson", "botsoff", "botsmaxbots", "botsminbots", "botsdifficulty"):
+            self.assertIn("G_shrubbot_%s" % name, header)
+
+    def test_bot_target_settings_are_registered(self):
+        main = read(ROOT / "src" / "game" / "g_main.c")
+        self.assertIn('"omnibot_maxbots"', main)
+        self.assertIn('"omnibot_minbots"', main)
+        minbots = main[main.index('"omnibot_minbots"'):main.index('"omnibot_minbots"') + 100]
+        self.assertIn('"-1"', minbots)
+        self.assertIn("CVAR_ARCHIVE", minbots)
 
     def test_bots_vote_uses_oz_presence_policy(self):
         """Oz's bots vote toggles omnibot_vote, not the library-load cvar."""

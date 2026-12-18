@@ -73,7 +73,7 @@ static const vote_reference_t aVoteInfo[] = {
 	{ 0x1ff, "poll"		,G_Poll_v, "[poll]", " <text>^7\n  Poll majority opinion." },
 #ifdef OMNIBOTS
 	{ 0x1ff, "bots",		 G_Bots_v,		"Bots",			" <on|off>^7\n  Enables or disables bot presence without unloading Omni-Bot" },
-	{ 0x1ff, "difficulty",G_Difficulty_v,	"Bot Difficulty",		" <0-100>^7\n  Sets the bot difficulty level" },
+	{ 0x1ff, "difficulty",G_Difficulty_v,	"Bot Difficulty",		" <-1 or 0-100>^7\n  Sets the bot difficulty level (-1 randomizes per bot)" },
 #endif
 	{ 0, 0, NULL, 0 }
 };
@@ -996,7 +996,7 @@ int G_Difficulty_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 
 		if(arg2 && arg2[0]) {
 			int iNewVal = atoi( arg2 );
-			if( iNewVal < 0 ) {
+			if( iNewVal < -1 ) {
 				iNewVal = 0;
 			}
 			if( iNewVal > 100 ) {
@@ -1010,7 +1010,7 @@ int G_Difficulty_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 			Com_sprintf(arg2, VOTE_MAXSTRING, "%d", iNewVal);
 		}
 		else {
-			G_refPrintf(ent, "\n^3Usage:^5 !vote difficulty <0-100>\n");
+			G_refPrintf(ent, "\n^3Usage:^5 !vote difficulty <-1 or 0-100>\n");
 			return(G_INVALID);
 		}
 

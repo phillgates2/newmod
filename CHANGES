@@ -9,6 +9,22 @@
 NewMod change log
 =================
 
+2026-12-11 (follow-up - separate bot admin controls) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* `!botson` and `!botsoff` now accept no arguments; bot counts moved to the
+  separate tyranny commands `!botsmaxbots <0-64>` and
+  `!botsminbots <-1 or 0-64>`, with `-1` disabling the minimum. The new
+  `omnibot_minbots` cvar remembers the minimum target, alongside
+  `omnibot_maxbots`.
+* Added `!botsdifficulty <-1 or 0-100>` to set the existing `g_botDifficulty`
+  cvar; `-1` randomizes difficulty per bot. The `!vote difficulty` vote also
+  accepts `-1` for per-bot random difficulty. Count setters store their values
+  when bots are off or Omni-Bot is not loaded, then apply them after `!botson`
+  enables/loads the library.
+* `!botsoff` and the passed `bots off` vote still use `omnibot_vote` as the
+  presence policy, clear both bot targets, stop min/max targeting, and drop
+  connected bots without unloading the library.
+
 2026-12-11 (0.7.14 - Oz-style bot presence policy) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * Adapted ETOz's `G_Bots_v` behavior to use `omnibot_vote` (default 1,

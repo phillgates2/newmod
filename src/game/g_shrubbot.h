@@ -139,6 +139,9 @@ void G_OmniBot_SetVoteEnabled(qboolean enabled);
 #endif
 qboolean G_shrubbot_botson(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsmaxbots(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsminbots(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsdifficulty(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_rename(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_gib(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_slap(gentity_t *ent, int skiparg);
