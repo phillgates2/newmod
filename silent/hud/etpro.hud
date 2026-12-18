@@ -1,0 +1,31 @@
+elements {
+  "ammocount" 618 470 20
+  "chargebar" 622 388 12
+  "chattext" 160 478 20
+  "compass" 50 384 80
+  "cpmtext" 4 60 20
+  "upperright" 140
+  "fireteam" 400 6 100
+  "flagcov" 600 340
+  "head" -1 -1 -1 -1
+  "healthbar" 20 388 12
+  "healthtext" 56 476 20
+  "lagometer" 592 280
+  "livesleft" 4 360 14
+  "overheat" 558 424 60 32
+  "skillbox1" -1 -1 -1
+  "skillbox2" -1 -1 -1
+  "skillbox3" -1 -1 -1
+  "skillpic1" 35 388 13
+  "skillpic2" 35 412 13
+  "skillpic3" 35 436 13
+  "skilltext1" 38 409 20
+  "skilltext2" 38 434 20
+  "skilltext3" 38 457 20
+  "staminabar" 4 388 12
+  "votefttext" 8 200
+  "weaponcard" 558 424 60
+  "xptext" 111 476 20
+  "weaponbanks" -1 -1 -1
+  "sprees" -1 -1 -1
+}
