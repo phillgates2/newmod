@@ -9,6 +9,23 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.13 - debrief art, widescreen map vote and bot cleanup) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* Added original hit-region artwork for the debriefing panel: a silhouette and
+  head, arms, body and legs masks, generated from geometric primitives by
+  `tools/ui_assets/build_hitregions.py`. Provenance is recorded in
+  `pak/MEDIA-PROVENANCE.md`.
+* Corrected map-vote text and levelshot positions to honor the widescreen
+  offset, keeping the custom details aligned with the panel.
+* Hardened Omni-Bot fireteam teardown during disconnects. Cleanup now sends
+  leave events only for actual members before the `-1` terminator, clears all
+  member slots and rejects invalid or stale callback indices. Builds without
+  Omni-Bot return a clear message for the bot controls.
+* Repaired three Axis backpack meshes whose first triangle arrays had been
+  overwritten by shader-path edits; regression coverage checks triangle
+  indices against each surface's vertex count.
+* The version string moves to `Overzealous 0.7.13`. No gameplay change.
+
 2026-12-15 (0.7.12 - MAX_QPATH-safe backpack skins) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * The 0.7.11 companion skins still failed for five backpacks at runtime. Their
