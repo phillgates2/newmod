@@ -853,6 +853,44 @@ class RebrandTest(unittest.TestCase):
             self.assertIn("open options_oz", read(UI / name),
                           "%s does not reach the config menu" % name)
 
+    def test_hitregion_textures_match_the_original_generator(self):
+        """The debrief sprites and per-region masks must stay in sync.
+
+        The old inherited paths were not in the NewMod pak, so ET rendered its
+        orange-edged missing-image box. These textures are generated locally
+        from original vector primitives, not copied from No Quarter media.
+        """
+        import os
+        import subprocess
+        import sys
+
+        generator = ROOT / "tools" / "ui_assets" / "build_hitregions.py"
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(ROOT / ".cache" / "py")
+        result = subprocess.run([sys.executable, str(generator), "--check"],
+                                capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 0,
+                         "hit-region art is stale: " + result.stdout + result.stderr)
+
+        assets = ROOT / "pak" / "gfx" / "misc"
+        names = ("hitregions.tga", "hitregion_head.tga", "hitregion_arms.tga",
+                 "hitregion_body.tga", "hitregion_legs.tga")
+        source = read(ROOT / "src" / "cgame" / "cg_debriefing.c")
+        for name in names:
+            path = assets / name
+            self.assertTrue(path.is_file(), "missing %s" % path)
+            self.assertIn('"gfx/misc/%s"' % name, source)
+            image = Image.open(path).convert("RGBA")
+            self.assertEqual(image.size, (64, 64), name)
+            alpha = image.getchannel("A")
+            self.assertEqual(alpha.getextrema()[0], 0, name)
+            self.assertGreater(alpha.getextrema()[1], 0, name)
+
+        base = Image.open(assets / "hitregions.tga").convert("RGBA").getchannel("A")
+        for name in names[1:]:
+            mask = Image.open(assets / name).convert("RGBA").getchannel("A")
+            self.assertTrue(all(m <= b for m, b in zip(mask.tobytes(), base.tobytes())), name)
+
     def test_ui_textures_match_the_generator(self):
         """The checked-in textures must be what build_assets.py produces.
 

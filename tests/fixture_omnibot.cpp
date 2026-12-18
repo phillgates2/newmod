@@ -3,6 +3,7 @@
  * must not be installed or loaded on a real server. */
 #include "Omnibot/Common/BotExports.h"
 #include "Omnibot/Common/Base_Messages.h"
+#include "Omnibot/Common/Omni-Bot_Events.h"
 #include "Omnibot/ET/ET_Config.h"
 #include "Omnibot/ET/ET_Messages.h"
 #include <cstdio>
@@ -62,8 +63,17 @@ static void console(const Arguments &args) {
 
 static void trigger(const TriggerInfo &) {}
 static void blackboard(BlackBoard_Key, int, int, obUserData *) {}
-static void event(int, const MessageHelper &) {}
-static void global(const MessageHelper &) {}
+static void event(int client, const MessageHelper &message) {
+    if (message.GetMessageId() == ET_EVENT_FIRETEAM_LEFT) {
+        char text[80];
+        std::snprintf(text, sizeof(text), "FIXTURE_FIRETEAM_LEFT_EVENT %d\n", client);
+        engine->PrintMessage(text);
+    }
+}
+static void global(const MessageHelper &message) {
+    if (message.GetMessageId() == GAME_CLIENTDISCONNECTED)
+        engine->PrintMessage("FIXTURE_DISCONNECT_EVENT");
+}
 static void goal(const MapGoalDef &) {}
 static void delgoal(const char *) {}
 static void entity(GameEntity, GameEntity) {}

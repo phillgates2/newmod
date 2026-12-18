@@ -111,6 +111,19 @@ shipped referenced it: the last users were two items in `credits_quit.menu`,
 which are gone, and the `logo_ss_dark` shader, which is also gone. It was the
 last piece of that brand in the mod.
 
+### NewMod-original debrief hit-region art
+
+`gfx/misc/hitregions.tga` and the head/arms/body/legs masks are original
+NewMod artwork generated from geometric primitives by
+`tools/ui_assets/build_hitregions.py`. They replace inherited runtime
+references to No Quarter textures without copying or redistributing those
+upstream media files. Rebuild or verify them with:
+
+```
+PYTHONPATH=.cache/py python3 tools/ui_assets/build_hitregions.py
+PYTHONPATH=.cache/py python3 tools/ui_assets/build_hitregions.py --check
+```
+
 ### Menus supplied by the media pk3
 
 `ui/menus.txt` loads 65 menus but this repository ships 28 of them; the rest

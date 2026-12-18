@@ -433,6 +433,7 @@ static qboolean CG_AccessoryShaderIsShipped( const char *modelName ) {
 
 static qboolean CG_RegisterAcc( const char *modelName, int *model, const char* skinname, qhandle_t* skin ) {
 	char	filename[MAX_QPATH];
+	int		filenameLen, skinLen;
 
 	*model = trap_R_RegisterModel( modelName );
 
@@ -442,22 +443,29 @@ static qboolean CG_RegisterAcc( const char *modelName, int *model, const char* s
 	}
 
 	COM_StripExtensionSafe( modelName, filename, sizeof(filename) );
-	Q_strcat( filename, sizeof(filename), va( "_%s.skin", skinname ) );
+	filenameLen = strlen( filename );
+	skinLen = skinname ? strlen( skinname ) : 0;
+	/* MAX_QPATH includes the NUL byte. Long model/skin pairs cannot use the
+	 * usual <mesh>_<skin>.skin name; use a mesh-local <mesh>.skin instead. */
+	if( skinname && filenameLen + skinLen + 6 < sizeof( filename ) ) {
+		Q_strcat( filename, sizeof(filename), va( "_%s.skin", skinname ) );
+	} else {
+		Q_strcat( filename, sizeof(filename), ".skin" );
+	}
 	*skin = trap_R_RegisterSkin( filename );
 
 	/* NewMod, Arena.ai, 2026-12-14 (see CHANGES): an accessory mesh with no
 	 * companion .skin file is coloured by the shader name baked into the mesh.
 	 * If that texture is not shipped the engine silently paints its
 	 * yellow-and-black placeholder, which is indistinguishable from a bad
-	 * install. The backpacks each carry a <mesh>_<skin>.skin now, so this only
-	 * fires if one of those goes missing again. */
+	 * install. Backpacks use the suffixed skin when its path fits MAX_QPATH and
+	 * the shorter <mesh>.skin name otherwise. */
 	if( !*skin && !CG_AccessoryShaderIsShipped( modelName ) ) {
-		CG_Printf( S_COLOR_YELLOW "WARNING: accessory '%s' has no skin file and refers to a texture this mod does not ship; it will draw the placeholder.\n", modelName );
+		CG_Printf( S_COLOR_YELLOW "WARNING: accessory '%s' could not load skin '%s' and refers to a texture this mod does not ship; it will draw the placeholder.\n", modelName, filename );
 	}
 
 	if (!*skin) {
 		// uncomment this and you'll see some skin files are missing (...and probably not needed, skin is defined in model ?!)
-		// it's a bit unlucky ... MAX_QPATH is reached in some cases
 		// CG_Printf( S_COLOR_YELLOW "WARNING: failed to register skin accessory of '%s' referenced from '%s'->'%s'\n", modelName, skinname, filename );
 		
 		// IRATA: return also qfalse if skin isn't loaded ????
