@@ -1237,7 +1237,8 @@ static void test_tripmines(void) {
     CHECK(mine->splashMethodOfDeath == MOD_TRIPMINE && mine->parent == &ents[0] && mine->r.ownerNum == 0);
     CHECK(mine->s.teamNum == TEAM_AXIS && mine->s.modelindex2 == 0 && mine->splashDamage == 300);
     CHECK(fabsf(mine->s.angles2[0] + 1.f) < 0.001f && fabsf(mine->s.pos.trBase[0] - 45.f) < 0.01f);
-    CHECK(mine->think == prime && mine->nextthink == lev->time + 2000 && !mine->takedamage);
+    CHECK(mine->think == prime && mine->nextthink == lev->time + 4000 &&
+          mine->timestamp == lev->time + 4000 && !mine->takedamage);
     CHECK(fabsf(mine->s.origin2[0] - (45.f - 2.f - 300.f)) < 0.5f);   /* beam stops at the solid */
 
     /* Same spot again is refused; elsewhere is fine; the limit holds. */
@@ -1251,7 +1252,7 @@ static void test_tripmines(void) {
     CHECK(!place(&ents[0]) && strstr(command_reply, "already have 2"));
     limit->integer = 3; CHECK(place(&ents[0]) && count(&ents[0]) == 3); limit->integer = 2;
 
-    /* Arming: the laser is flagged for every client. */
+    /* Arming: the longer 4-second delay is scheduled before the laser appears. */
     prime(mine);
     CHECK(mine->s.modelindex2 == 1 && mine->think == think);
 

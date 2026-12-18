@@ -1,2 +1,4 @@
+mine, "models/multiplayer/landmine_bbetty/landmine"
+Plane01, "models/multiplayer/landmine_bbetty/marker_axis"
 pole, "models/mapobjects/supplystands/frame"
 flag, "models/multiplayer/landmine_bbetty/marker_axis"

@@ -887,9 +887,11 @@ restrict anything.
     trip mines, landmines and other explosives.
 * **Laser tripmines.** `set g_tripmines 2` (the default) lets each engineer
   have two tripmines placed at once; `0` removes the tripmine from the
-  engineer's kit. The laser is visible to everyone and only enemies set it
-  off. Players switch landmine type (standard, Bouncing Betty, poison gas)
-  with alt-fire while holding landmines, or with `/minetype`.
+  engineer's kit. It takes 4 seconds to arm before its laser appears; the
+  laser is visible to everyone and only enemies set it off. Players switch
+  landmine type (standard, Bouncing Betty, poison gas) with alt-fire while
+  holding landmines, or with `/minetype`. Betty and poison-gas mines have
+  distinct skins, and poison-gas clouds are green.
 * **Choosing which end-of-map awards appear.** `g_endAwards` is another bit
   field, one bit per award; the default `67108863` keeps all 26, so an
   unmodified server behaves as before. `nqadmin g_endAwards` lists them, and

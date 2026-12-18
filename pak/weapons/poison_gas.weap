@@ -10,7 +10,7 @@ weaponDef
         weaponSelectedIcon  "models/multiplayer/poison_gas/icon.tga"
         
         missileModel        "models/multiplayer/smokebomb/smokebomb.md3"
-        missileTrailFunc    "GrenadeTrail" // { "GrenadeTrail", "RocketTrail", "PyroSmokeTrail", "DynamiteTrail" }
+        missileTrailFunc    "PyroSmokeTrail" // green poison-gas cloud and flight trail
         
         modModel 0          "models/multiplayer/poison_gas/allies"
         modModel 1          "models/multiplayer/poison_gas/axis"

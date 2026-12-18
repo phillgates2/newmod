@@ -316,9 +316,9 @@ are combined with the server's existing settings; these numbers intentionally
 * Engineers carry a **laser tripmine** while `g_tripmines` is above 0
   (default `2` = mines each engineer may have placed at once; `0` turns
   tripmines off). Aim at a nearby wall or floor and fire to stick it there.
-  After 2 seconds it projects a laser up to 400 units straight out from the
-  surface. **Everyone sees the laser** (spectators too): red for Axis mines,
-  blue for Allied mines. An enemy who breaks the beam sets the mine off
+  After 4 seconds it arms and projects a laser up to 400 units straight out
+  from the surface. **Everyone sees the laser** (spectators too): red for Axis
+  mines, blue for Allied mines. An enemy who breaks the beam sets it off
   (300 damage, 300 radius). The owner and teammates can walk through it.
 * Placing a tripmine uses engineer charge like a landmine. Enemy engineers
   defuse it with pliers (4 Explosives XP); the owner can pick it back up.
@@ -329,7 +329,8 @@ are combined with the server's existing settings; these numbers intentionally
 * **Landmine types:** with landmines selected, alt-fire (`+attack2`) cycles
   Standard -> Bouncing Betty -> Poison gas. `/minetype standard|betty|gas`
   picks one directly. The selected type is what the next landmine you plant
-  becomes.
+  becomes. Bouncing Betty and poison-gas mines use their own skins; poison-gas
+  clouds are green.
 * **Underwater landmines:** `g_weapons` bit 64 (`WPF_UNDERWATER_LANDMINES`,
   off by default) lets engineers arm and defuse landmines of every type that
   have sunk to the floor under water. The mine must rest on solid world
