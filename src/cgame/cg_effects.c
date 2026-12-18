@@ -906,9 +906,17 @@ qboolean CG_SpawnSmokeSprite( centity_t *cent, float dist ) {
 		VectorCopy( bytedirs[rand()%NUMVERTEXNORMALS], smokesprite->dir );
 		smokesprite->dir[2] *= .5f;
 		smokesprite->size = 16.f;
-		smokesprite->colour[0] = .35f; // + crandom() * .1f;
-		smokesprite->colour[1] = smokesprite->colour[0];
-		smokesprite->colour[2] = smokesprite->colour[0];
+		if ( cent->currentState.weapon == WP_POISON_GAS ) {
+			// Keep the smoke-bomb sprite shape and motion, but make the gas unmistakably green.
+			smokesprite->colour[0] = .12f;
+			smokesprite->colour[1] = .42f;
+			smokesprite->colour[2] = .08f;
+		}
+		else {
+			smokesprite->colour[0] = .35f; // + crandom() * .1f;
+			smokesprite->colour[1] = smokesprite->colour[0];
+			smokesprite->colour[2] = smokesprite->colour[0];
+		}
 		smokesprite->colour[3] = .8f;
 
 		// Advance sprite
@@ -923,11 +931,6 @@ qboolean CG_SpawnSmokeSprite( centity_t *cent, float dist ) {
 	return( qtrue );
 }
 
-/*
-==============
-CG_RenderSmokeGrenadeSmoke
-==============
-*/
 /*
 NewMod, 2026-12-06: visible fire for a burning molotov (WP_MOLOTOV). The
 server sets effect1Time 16 while the bottle flies, grows it to 640 while it
@@ -969,6 +972,12 @@ void CG_RenderMolotovFire( centity_t *cent )
 	CG_FireFlameChunks( cent, org, angles, 0.15f + 0.15f * scale, qtrue, qtrue );
 }
 
+/*
+CG_RenderSmokeGrenadeSmoke
+
+Shared expanding-cloud renderer for smoke grenades and poison gas. The
+smoke sprite tint is selected when each sprite is spawned.
+*/
 void CG_RenderSmokeGrenadeSmoke( centity_t *cent, const weaponInfo_t *weapon )
 {
 	float spawnrate = ( 1.f / SMOKEBOMB_SPAWNRATE ) * SECONDS_1_F;

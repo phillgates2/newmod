@@ -9,6 +9,12 @@
 NewMod change log
 =================
 
+2026-12-11 (smoke-style poison-gas clouds) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Poison gas now uses the smoke grenade's expanding, drifting smoke sprites,
+  tinted green, and matches its canister trail while flying. Damage and cloud
+  timing are unchanged.
+
 2026-12-11 (poison-gas visuals and tripmine arming) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * Poison-gas smoke is now green for either team. Bouncing Betty and poison-gas

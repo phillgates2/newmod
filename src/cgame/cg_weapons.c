@@ -454,8 +454,6 @@ static vec4_t		smokeColor_Neutral	=	{0.5,	0.5,	0.5,	0.0};
 static vec4_t		smokeMod_Axis		=	{0.1,	0.0,	0.0,	0.5};
 static vec4_t		smokeMod_Allies	=	{0.0,	0.0,	0.1,	0.5};
 static vec4_t		smokeMod_Neutral	=	{0.25,	0.25,	0.25,	0.5};
-static vec4_t		smokeColor_PoisonGas	=	{0.12,	0.75,	0.03,	0.0};
-static vec4_t		smokeMod_PoisonGas	=	{0.0,	0.15,	0.0,	0.5};
 
 void CG_PyroSmokeTrail( centity_t *ent, const weaponInfo_t *wi ) {
 	team_t			team;
@@ -534,27 +532,20 @@ void CG_PyroSmokeTrail( centity_t *ent, const weaponInfo_t *wi ) {
 				VectorScale(dir,65,dir);
 			}
 
-			// Poison gas is green regardless of the throwing team's smoke colour.
-			if ( ent->currentState.weapon == WP_POISON_GAS ) {
-				vc = &smokeColor_PoisonGas;
-				vm = &smokeMod_PoisonGas;
-			}
-			else {
-				// jet Pilot - server side custom smoke colors for Meyer
-				switch( team ) {
-					case TEAM_ALLIES:
-						vc = &smokeColor_Allies;
-						vm = &smokeMod_Allies;
-						break;
-					case TEAM_AXIS:
-						vc = &smokeColor_Axis;
-						vm = &smokeMod_Axis;
-						break;
-					default:
-						vc = &smokeColor_Neutral;
-						vm = &smokeMod_Neutral;
-						break;
-				}
+			// jet Pilot - server side custom smoke colors for Meyer
+			switch( team ) {
+				case TEAM_ALLIES:
+					vc = &smokeColor_Allies;
+					vm = &smokeMod_Allies;
+					break;
+				case TEAM_AXIS:
+					vc = &smokeColor_Axis;
+					vm = &smokeMod_Axis;
+					break;
+				default:
+					vc = &smokeColor_Neutral;
+					vm = &smokeMod_Neutral;
+					break;
 			}
 
 		CG_SmokePuff( origin,			// origin
