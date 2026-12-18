@@ -9,6 +9,13 @@
 NewMod change log
 =================
 
+2026-12-11 (poison-gas visuals and tripmine arming) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Poison-gas smoke is now green for either team. Bouncing Betty and poison-gas
+  mine skins are applied to deployed mines as well as the held weapon models.
+* Tripmines now take 4 seconds to arm (up from 2), giving players longer to
+  clear the beam area before it becomes active.
+
 2026-12-11 (follow-up - separate bot admin controls) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * `!botson` and `!botsoff` now accept no arguments; bot counts moved to the

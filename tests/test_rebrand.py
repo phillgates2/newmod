@@ -416,6 +416,75 @@ class RebrandTest(unittest.TestCase):
                 bad.append(path.name)
         self.assertEqual(bad, [], "CRLF in .weap files breaks the parser: %s" % bad)
 
+    def test_poison_gas_smoke_is_green(self):
+        code = read(ROOT / "src" / "cgame" / "cg_weapons.c")
+        start = code.index("void CG_PyroSmokeTrail(")
+        body = code[start:code.index("\n}\n", start)]
+        self.assertIn("ent->currentState.weapon == WP_POISON_GAS", body)
+        self.assertIn("vc = &smokeColor_PoisonGas", body)
+        self.assertIn("vm = &smokeMod_PoisonGas", body)
+        compact = code.replace("\t", "").replace(" ", "")
+        self.assertIn("smokeColor_PoisonGas={0.12,0.75,0.03,0.0}", compact)
+
+        # Poison gas uses this trail for both its flying canister and the
+        # stationary cloud entities (which keep WP_POISON_GAS as s.weapon).
+        poison_weapon = read(ROOT / "pak" / "weapons" / "poison_gas.weap")
+        self.assertIn('missileTrailFunc    "PyroSmokeTrail"', poison_weapon)
+        weapon_loader = read(ROOT / "src" / "game" / "bg_weapons.c")
+        self.assertRegex(weapon_loader, r'case\s+WP_POISON_GAS:\s*filename = "poison_gas\.weap";')
+        missile_renderer = read(ROOT / "src" / "cgame" / "cg_ents.c")
+        self.assertIn("weapon->missileTrailFunc( cent, weapon );", missile_renderer)
+
+    def test_betty_and_poison_mines_apply_their_skin_to_deployed_models(self):
+        shader = read(ROOT / "pak" / "scripts" / "jaymod.shader")
+        marker_models = (ROOT / "pak" / "models" / "multiplayer" /
+                         "mine_marker" / "allied_marker.md3",
+                         ROOT / "pak" / "models" / "multiplayer" /
+                         "mine_marker" / "axis_marker.md3")
+        for model_path in marker_models:
+            data = model_path.read_bytes()
+            self.assertEqual(data[:4], b"IDP3", "invalid marker model: %s" % model_path)
+            surface_count = int.from_bytes(data[84:88], "little")
+            surface_offset = int.from_bytes(data[100:104], "little")
+            surface_names = []
+            for _ in range(surface_count):
+                self.assertGreaterEqual(len(data), surface_offset + 108)
+                surface_names.append(
+                    data[surface_offset + 4:surface_offset + 68]
+                    .split(bytes([0]), 1)[0].decode("ascii")
+                )
+                surface_size = int.from_bytes(data[surface_offset + 104:surface_offset + 108], "little")
+                self.assertGreaterEqual(surface_size, 108)
+                surface_offset += surface_size
+            self.assertIn("Plane01", surface_names, "marker skin must target the flag surface")
+
+        missile_renderer = read(ROOT / "src" / "cgame" / "cg_ents.c")
+        self.assertIn("ent.customSkin = weapon->missileAlliedSkin", missile_renderer)
+        self.assertIn("ent.customSkin = weapon->missileAxisSkin", missile_renderer)
+        self.assertIn("ent->hModel = cent->currentState.otherEntityNum2 ? weapon->modModels[1] : weapon->modModels[0];",
+                      missile_renderer)
+        weapon_loader = read(ROOT / "src" / "game" / "bg_weapons.c")
+        self.assertRegex(weapon_loader, r'case\s+WP_LANDMINE_BBETTY:\s*filename = "landmine_bbetty\.weap";')
+        self.assertRegex(weapon_loader, r'case\s+WP_LANDMINE_PGAS:\s*filename = "landmine_pgas\.weap";')
+
+        for variant in ("bbetty", "pgas"):
+            with self.subTest(variant=variant):
+                weapon = read(ROOT / "pak" / "weapons" / ("landmine_%s.weap" % variant))
+                self.assertIn("missileAlliedSkin", weapon)
+                self.assertIn("models/multiplayer/landmine_%s/marker_allies.skin" % variant, weapon)
+                self.assertIn("missileAxisSkin", weapon)
+                self.assertIn("models/multiplayer/landmine_%s/marker_axis.skin" % variant, weapon)
+                for side in ("allies", "axis"):
+                    skin_path = (ROOT / "pak" / "models" / "multiplayer" /
+                                 ("landmine_%s" % variant) / ("marker_%s.skin" % side))
+                    self.assertTrue(skin_path.is_file(), "missing mine marker skin: %s" % skin_path)
+                    skin = read(skin_path)
+                    self.assertIn('mine, "models/multiplayer/landmine_%s/landmine"' % variant,
+                                  skin)
+                    self.assertIn('Plane01, "models/multiplayer/landmine_%s/marker_%s"' %
+                                  (variant, side), skin)
+                self.assertIn("models/multiplayer/landmine_%s/landmine\n{" % variant, shader)
+
     def test_no_empty_or_truncated_images_are_shipped(self):
         """An empty texture in our PK3 is worse than a missing one.
 
