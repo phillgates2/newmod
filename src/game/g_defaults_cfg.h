@@ -6,7 +6,7 @@
  * The first-boot guide lists every registered cvar. Writable settings appear
  * as "//set name value" with the compiled-in default; read-only and internal
  * ones appear as "// name" under a heading that says a set command will not
- * take. 263 entries in total.
+ * take. 265 entries in total.
  */
 #ifndef G_DEFAULTS_CFG_H
 #define G_DEFAULTS_CFG_H
@@ -188,7 +188,9 @@
 /*:omnibot_enable                  */ "//set omnibot_enable 0\n" \
 /*:omnibot_flags                   */ "//set omnibot_flags 0\n" \
 /*:omnibot_maxbots                 */ "//set omnibot_maxbots 0\n" \
+/*:omnibot_minbots                 */ "//set omnibot_minbots -1\n" \
 /*:omnibot_path                    */ "//set omnibot_path\n" \
+/*:omnibot_vote                    */ "//set omnibot_vote 1\n" \
 /*:refereePassword                 */ "//set refereePassword none\n" \
 /*:skill_battlesense               */ "//set skill_battlesense 20 50 90 140 200 270 350 440 540\n" \
 /*:skill_covertops                 */ "//set skill_covertops 20 50 90 140 200 270 350 440 540\n" \

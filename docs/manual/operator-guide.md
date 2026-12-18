@@ -5,6 +5,38 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.7.14
+
+Bot presence now follows Oz/ETOz's `omnibot_vote` policy, independently of
+`omnibot_enable` (which controls whether the Omni-Bot library is loaded).
+`!vote bots <on|off>` changes that policy. Turning bots off clears
+`omnibot_maxbots` and `omnibot_minbots`, tells a loaded library to stop
+fielding bots, and disconnects connected bots through the normal
+client-disconnect path; it does not unload the library. `vote_allow_bots`
+still controls whether players may call the vote. The difficulty vote uses
+`!vote difficulty <-1 or 0-100>`; `-1` randomizes difficulty per bot, and
+`vote_allow_difficulty` controls player callvotes.
+
+The tyranny commands `!botson` and `!botsoff` use the same policy and take no
+arguments. `!botson` turns policy on and enables/loads the library if needed;
+`!botsoff` clears both bot targets, turns policy off, and removes connected
+bots without unloading the library. A `bots on` vote only enables presence; it
+does not load the library or request a count.
+
+Admins with `g_tyranny 1` and a `B` flag can set the targets separately:
+`!botsmaxbots <0-64>` sets the maximum, `!botsminbots <-1 or 0-64>` sets the
+minimum (`-1` disables it), and `!botsdifficulty <-1 or 0-100>` sets
+`g_botDifficulty` (`-1` randomizes difficulty per bot). The max/min targets
+are remembered in `omnibot_maxbots` and `omnibot_minbots`. If bots are off or
+the library is not loaded, a target is stored and applied when `!botson`
+enables/loads Omni-Bot. These admin controls
+do not change the `omnibot_vote` policy used by `!vote bots`.
+
+Oz/ETOz has no standalone `!botsoff`; its `G_Bots_v` and `DoGBotMinPlayers`
+behavior were adapted to NewMod's existing command and client lifecycle. The
+version string is `Overzealous 0.7.14`; update client and server modules
+together because their game-version handshake must match.
+
 ## What's new in 0.7.13
 
 The player debriefing now includes original artwork for the overall hit-region
@@ -414,26 +446,20 @@ ET installation supplies from its own pak files. They are not part of this mod
 and are not included, by design — see INSTALL.txt. If you are seeing them, the
 installation is missing or not mounting a retail `.pk3`, not this mod.
 
-## What 0.7.3 changed
+## Earlier bot-count interface
 
-0.7.3 lets `!botson` take a bot count, so an admin can say how many bots to
-field instead of only switching them on.
+An earlier 0.7.3 build put an optional count on `!botson`. That syntax was
+replaced by the separate `!botsmaxbots` and `!botsminbots` settings described
+at the start of this guide; `!botson` and `!botsoff` now take no arguments.
 
-### !botson <number>
-
-`!botson 6` turns bots on and tells the bot library to field six of them. The
-number is remembered in `omnibot_maxbots`, so it survives a map change, and
-`!botsoff` clears it back to 0.
-
-The count is carried out by the bot library, not by the game. Adding a bot
+Bot counts are carried out by the bot library, not by the game. Adding a bot
 means `ClientConnect` and then `ClientBegin`, and only the engine can call
 `ClientBegin`; a bot connected from the game module would never leave the
-connecting state. The library adds bots through its own handle, so it is told
-the count and does the adding.
+connecting state. NewMod therefore passes target counts to Omni-Bot, which
+creates and completes its own clients. Bots may arrive over the next few
+seconds rather than instantly.
 
-Bots arrive over the next few seconds rather than instantly.
-
-## What 0.7.3 changed
+## What 0.7.2 changed
 
 0.7.2 makes the main menu artwork fill the whole screen and adds `!botson` and
 `!botsoff`.
@@ -452,27 +478,31 @@ whatever resolution the player runs, rather than being fitted to 3:2 with green
 bars each side. The art therefore distorts on a screen that is not 3:2; that is
 the trade for having the menu cover the display, and it was asked for.
 
-### Bots on and off
+### Bot commands
 
-`!botson` and `!botsoff` switch Omni-bot during play. Both are tyranny
-commands, so they need `g_tyranny 1` and a `B` flag.
+All five bot admin commands are tyranny commands, so they need `g_tyranny 1`
+and a `B` flag. The original 0.7.2 implementation unloaded Omni-Bot on
+`!botsoff`; 0.7.14 replaced that behavior with the `omnibot_vote` presence
+policy described at the top of this guide.
 
-* `!botson` sets `omnibot_enable 1` and loads the bot library. Add a number to
-  say how many bots you want: `!botson 6` asks for six. The count is handed to
-  the bot library, which brings bots in over the next few seconds.
-* `!botsoff` sets `omnibot_enable 0` and `omnibot_maxbots 0`, removes the bots
-  that are in the game, and unloads the library.
+* `!botson` takes no argument, sets `omnibot_vote 1` and `omnibot_enable 1`,
+  and asks the library to load if needed.
+* `!botsoff` takes no argument, sets `omnibot_vote 0`, clears
+  `omnibot_maxbots` and `omnibot_minbots`, tells a loaded library to stop
+  fielding bots, and drops connected bots. It leaves `omnibot_enable`
+  unchanged and does not unload the library.
+* `!botsmaxbots <0-64>` and `!botsminbots <-1 or 0-64>` set the saved target
+  counts; `-1` disables the minimum. Targets set while bots are off or the
+  library is not loaded are applied when `!botson` enables/loads Omni-Bot.
+* `!botsdifficulty <-1 or 0-100>` changes `g_botDifficulty`; `-1` randomizes
+  difficulty per bot. The setting is also used by the player vote.
 
-Setting the cvar alone would not be enough. `omnibot_enable` is only read once,
-when the game module starts, so the commands also drive the library's own
-`bot load` and `bot unload` console commands. The cvar change is what makes the
-choice stick on the next map.
-
-One thing the game module cannot do is add a bot by itself. A bot joins through
-`ClientConnect` followed by `ClientBegin`, and only the engine can call
-`ClientBegin`, so a bot the game module connected for itself would never leave
-the connecting state. `!botson <number>` therefore asks the library for the
-count and lets the library do the adding.
+`omnibot_enable` is read when the game module starts; `!botson` also drives the
+library's `bot load` command so enabling it takes effect during the current
+map. The game module cannot create clients itself: a bot must pass
+`ClientConnect` and then `ClientBegin`, and only the engine can call
+`ClientBegin`. NewMod therefore passes count targets through the supported
+Omni-Bot commands instead of attempting to spawn clients directly.
 
 ### What 0.7 changed
 
@@ -610,7 +640,7 @@ Main features:
   is merged into the shotgun; the molotov is a mode of the grenade slot (off
   by default); the map mortar is an entity-only ID. Every weapon can be
   switched off with `g_weaponsOff`/`g_weaponsOff2`.
-* **Admin system**: the shrubbot command set (101 commands, listed in Part
+* **Admin system**: the shrubbot command set (104 commands, listed in Part
   III), level/flag permissions, seven fine-grained deny flags, and Jaymod-style
   user and level management.
 * **Player database**: profiles, levels, admins, bans, mutes, custom commands,
@@ -822,12 +852,16 @@ restrict anything.
   and `default_comp.cfg`. Put the settings you want in these files.
 * **Weapon limits.** Edit `oz_weapons.cfg`. The template comments explain the
   syntax.
-* **Bots.** Set `omnibot_enable 1` and `omnibot_path`, then use the `bots` and
-  `difficulty` votes or `g_botDifficulty`. You need the separate Omni-Bot
-  library. In game, an admin can type `!botson` to load the library and
-  `!botsoff` to unload it and remove any bots playing. Both also set
-  `omnibot_enable`, so the choice survives onto the next map. They are
-  tyranny commands and need `g_tyranny 1` like the rest.
+* **Bots.** Set `omnibot_enable 1` and `omnibot_path` for the separate
+  Omni-Bot library. The `bots` vote changes `omnibot_vote`, the bot-presence
+  policy; `vote_allow_bots` controls whether players can call it. Voting bots
+  on does not load the library or set a target count. Admins use `!botson` and
+  `!botsoff` as no-argument presence switches, `!botsmaxbots <0-64>` and
+  `!botsminbots <-1 or 0-64>` for bot targets (`-1` disables the minimum), and
+  `!botsdifficulty <-1 or 0-100>` for skill (`-1` randomizes per bot). All five
+  shrubbot commands require `g_tyranny 1` and a `B` flag. `!botsoff` clears both
+  targets and removes bots
+  without unloading the library.
 * **Tyranny commands** (gib, slap, fling and others) also need `g_tyranny 1`.
   Cheat commands also need cheats enabled. Immutable (`!`) and higher-level
   players cannot be targeted.

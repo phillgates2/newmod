@@ -26,10 +26,13 @@
 
 static void *module;
 #ifdef OMNIBOTS
-static vmCvar_t *test_omnibot_enable, *test_omnibot_maxbots;
+static vmCvar_t *test_omnibot_enable, *test_omnibot_maxbots, *test_omnibot_minbots;
+static vmCvar_t *test_omnibot_vote, *test_bot_difficulty;
 static void (*test_client_disconnect)(int);
 static int disconnect_on_drop;
 static char fake_omnibot_enable[16] = "0", fake_omnibot_maxbots[16] = "0";
+static char fake_omnibot_minbots[16] = "-1", fake_bot_difficulty[16] = "50";
+static char fake_omnibot_vote[16] = "1";
 #endif
 static int require_admin_auth, oz_observe, player_db, player_db_store_ip = 1,
                player_db_record_device = 1;
@@ -80,6 +83,7 @@ static int errors, expect_error, abort_init_on_print, dropped, last_drop, binary
 static char last_drop_reason[MAX_STRING_CHARS];
 static int queued_count;
 static char queued_console[MAX_STRING_CHARS * 2];
+static char queued_history[MAX_STRING_CHARS * 8];
 static jmp_buf error_jump;
 static unsigned char binary_packet[PACKET_OFFSET + MAX_CLIENTS * 19];
 static char fake_userinfo[MAX_INFO_STRING], fake_session[MAX_STRING_CHARS];
@@ -134,7 +138,7 @@ static void reset_messages(void) {
     sent_count = opened = writes = closes = 0;
     stored_len = 0;
     stored[0] = console_output[0] = '\0';
-    queued_count = 0; queued_console[0] = '\0';
+    queued_count = 0; queued_console[0] = queued_history[0] = '\0';
     open_fail = short_write = 0;
 }
 
@@ -200,6 +204,18 @@ static intptr_t fake_syscall(intptr_t op, ...) {
             snprintf(test_omnibot_maxbots->string, sizeof(test_omnibot_maxbots->string), "%s", fake_omnibot_maxbots);
             test_omnibot_maxbots->integer = atoi(fake_omnibot_maxbots);
             test_omnibot_maxbots->value = (float)test_omnibot_maxbots->integer;
+        } else if ((vmCvar_t *)args[0] == test_omnibot_minbots) {
+            snprintf(test_omnibot_minbots->string, sizeof(test_omnibot_minbots->string), "%s", fake_omnibot_minbots);
+            test_omnibot_minbots->integer = atoi(fake_omnibot_minbots);
+            test_omnibot_minbots->value = (float)test_omnibot_minbots->integer;
+        } else if ((vmCvar_t *)args[0] == test_omnibot_vote) {
+            snprintf(test_omnibot_vote->string, sizeof(test_omnibot_vote->string), "%s", fake_omnibot_vote);
+            test_omnibot_vote->integer = atoi(fake_omnibot_vote);
+            test_omnibot_vote->value = (float)test_omnibot_vote->integer;
+        } else if ((vmCvar_t *)args[0] == test_bot_difficulty) {
+            snprintf(test_bot_difficulty->string, sizeof(test_bot_difficulty->string), "%s", fake_bot_difficulty);
+            test_bot_difficulty->integer = atoi(fake_bot_difficulty);
+            test_bot_difficulty->value = (float)test_bot_difficulty->integer;
         }
 #endif
         return 0;
@@ -210,6 +226,12 @@ static intptr_t fake_syscall(intptr_t op, ...) {
             snprintf(fake_omnibot_enable, sizeof(fake_omnibot_enable), "%s", (char *)args[1]);
         else if (!strcmp((char *)args[0], "omnibot_maxbots"))
             snprintf(fake_omnibot_maxbots, sizeof(fake_omnibot_maxbots), "%s", (char *)args[1]);
+        else if (!strcmp((char *)args[0], "omnibot_minbots"))
+            snprintf(fake_omnibot_minbots, sizeof(fake_omnibot_minbots), "%s", (char *)args[1]);
+        else if (!strcmp((char *)args[0], "g_botDifficulty"))
+            snprintf(fake_bot_difficulty, sizeof(fake_bot_difficulty), "%s", (char *)args[1]);
+        else if (!strcmp((char *)args[0], "omnibot_vote"))
+            snprintf(fake_omnibot_vote, sizeof(fake_omnibot_vote), "%s", (char *)args[1]);
         else
 #endif
         if (!strcmp((char *)args[0], "nq_War")) war_mask = atoi((char *)args[1]);
@@ -301,6 +323,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         CHECK(n == 2 && args[0] == EXEC_APPEND);
         CHECK(strlen((char *)args[1]) < sizeof(queued_console));
         snprintf(queued_console, sizeof(queued_console), "%s", (char *)args[1]);
+        if (strlen(queued_history) + strlen((char *)args[1]) < sizeof(queued_history) - 1)
+            strcat(queued_history, (char *)args[1]);
         ++queued_count;
         return 0;
     case G_SEND_SERVER_COMMAND:
@@ -535,6 +559,24 @@ static void setup_clients(void) {
     disconnect_on_drop = 0;
     snprintf(fake_omnibot_enable, sizeof(fake_omnibot_enable), "0");
     snprintf(fake_omnibot_maxbots, sizeof(fake_omnibot_maxbots), "0");
+    snprintf(fake_omnibot_minbots, sizeof(fake_omnibot_minbots), "-1");
+    snprintf(fake_bot_difficulty, sizeof(fake_bot_difficulty), "50");
+    snprintf(fake_omnibot_vote, sizeof(fake_omnibot_vote), "1");
+    snprintf(test_omnibot_enable->string, sizeof(test_omnibot_enable->string), "0");
+    test_omnibot_enable->integer = 0;
+    test_omnibot_enable->value = 0;
+    snprintf(test_omnibot_maxbots->string, sizeof(test_omnibot_maxbots->string), "0");
+    test_omnibot_maxbots->integer = 0;
+    test_omnibot_maxbots->value = 0;
+    snprintf(test_omnibot_minbots->string, sizeof(test_omnibot_minbots->string), "-1");
+    test_omnibot_minbots->integer = -1;
+    test_omnibot_minbots->value = -1;
+    snprintf(test_omnibot_vote->string, sizeof(test_omnibot_vote->string), "1");
+    test_omnibot_vote->integer = 1;
+    test_omnibot_vote->value = 1;
+    snprintf(test_bot_difficulty->string, sizeof(test_bot_difficulty->string), "50");
+    test_bot_difficulty->integer = 50;
+    test_bot_difficulty->value = 50;
 #endif
     fake_userinfo[0] = fake_session[0] = campaign_gametype[0] = '\0';
     ((vmCvar_t *)sym("g_dedicated"))->integer = 0;
@@ -2215,10 +2257,13 @@ static void test_bot_command_disconnect_path(void) {
     vmCvar_t *xpsave = sym("g_XPSave");
     vmCvar_t *logopts = sym("g_logOptions");
     vmCvar_t *botpath = sym("g_OmniBotPath");
+    vmCvar_t *vote_allow_bots = sym("vote_allow_bots");
+    vmCvar_t *vote_allow_difficulty = sym("vote_allow_difficulty");
     void (*init_handles)(void) = sym("Bot_Interface_InitHandles");
     int (*bot_init)(void) = sym("Bot_Interface_Init");
     qboolean (*bot_loaded)(void) = sym("Bot_Interface_Loaded");
     void (*bot_console_command)(void) = sym("Bot_Interface_ConsoleCommand");
+    int (*vote_check)(gentity_t *, char *, char *, qboolean) = sym("G_voteCmdCheck");
     void (*left_fireteam_event)(int) = sym("Bot_Event_LeftFireTeam");
     const char *fixture_dir = getenv("NEWMOD_TEST_OMNIBOT_DIR");
     int i, warnings = 0, disconnect_events = 0, fireteam_events = 0;
@@ -2228,21 +2273,45 @@ static void test_bot_command_disconnect_path(void) {
     setup_clients();
     snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
     tyranny->integer = 1;
-    test_omnibot_enable->integer = 0;
-    test_omnibot_maxbots->integer = 0;
+
+    /* The three setters store values before the library is loaded. */
+    setargs(3, "say", "!botsmaxbots", "4");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_maxbots->integer == 4 && queued_count == 0);
+    setargs(3, "say", "!botsminbots", "2");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_minbots->integer == 2 && queued_count == 0);
+    setargs(3, "say", "!botsdifficulty", "77");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_bot_difficulty->integer == 77 && queued_count == 0);
+
+    /* botson/botsoff are strict no-argument switches, not count setters. */
+    reset_messages();
     setargs(3, "say", "!botson", "1");
     CHECK(check_command(&ents[0]));
-    CHECK(test_omnibot_enable->integer == 1);
-    CHECK(test_omnibot_maxbots->integer == 1);
-    CHECK(queued_count == 2 && !strcmp(queued_console, "bot maxbots 1\n"));
+    CHECK(test_omnibot_enable->integer == 0 && test_omnibot_vote->integer == 1);
+    CHECK(test_omnibot_maxbots->integer == 4 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botson"));
+    reset_messages();
+    setargs(3, "say", "!botsoff", "0");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_vote->integer == 1 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsoff"));
 
-    /* Recreate the state of an enabled server with eight connected bots. */
+    reset_messages();
+    setargs(2, "say", "!botson");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_enable->integer == 1 && test_omnibot_vote->integer == 1);
+    CHECK(queued_count == 3);
+    CHECK(!strcmp(queued_history, "bot load\nbot minbots 2\nbot maxbots 4\n"));
+
+    /* Recreate the state of an enabled server with a loaded library. */
     setup_clients();
     snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
     tyranny->integer = 1;
     maxclients->integer = MAX_CLIENTS;
     test_omnibot_enable->integer = 1;
-    test_omnibot_maxbots->integer = botCount;
+    test_omnibot_vote->integer = 1;
     CHECK(fixture_dir && *fixture_dir && strlen(fixture_dir) < sizeof(botpath->string));
     snprintf(botpath->string, sizeof(botpath->string), "%s", fixture_dir);
     init_handles();
@@ -2251,6 +2320,64 @@ static void test_bot_command_disconnect_path(void) {
     CHECK(!strstr(console_output, "FIXTURE_FIRETEAM_LEFT_EVENT"));
     xpsave->integer = 0;
     logopts->integer = 0;
+
+    reset_messages();
+    setargs(3, "say", "!botsmaxbots", "6");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_maxbots->integer == 6);
+    CHECK(queued_count == 1 && !strcmp(queued_history, "bot maxbots 6\n"));
+    reset_messages();
+    setargs(3, "say", "!botsmaxbots", "65");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_maxbots->integer == 6 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsmaxbots"));
+    reset_messages();
+    setargs(4, "say", "!botsmaxbots", "7", "extra");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_maxbots->integer == 6 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsmaxbots"));
+
+    reset_messages();
+    setargs(3, "say", "!botsminbots", "3");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_minbots->integer == 3);
+    CHECK(queued_count == 1 && !strcmp(queued_history, "bot minbots 3\n"));
+    reset_messages();
+    setargs(3, "say", "!botsminbots", "-1");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_minbots->integer == -1);
+    CHECK(queued_count == 1 && !strcmp(queued_history, "bot minbots -1\n"));
+    reset_messages();
+    setargs(3, "say", "!botsminbots", "-2");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_minbots->integer == -1 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsminbots"));
+    reset_messages();
+    setargs(3, "say", "!botsminbots", "2");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_minbots->integer == 2 && queued_count == 1);
+
+    reset_messages();
+    setargs(3, "say", "!botsdifficulty", "84");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_bot_difficulty->integer == 84 && queued_count == 0);
+    reset_messages();
+    setargs(3, "say", "!botsdifficulty", "-1");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_bot_difficulty->integer == -1 && queued_count == 0);
+    CHECK(message_contains(0, "random per bot"));
+    reset_messages();
+    setargs(3, "say", "!botsdifficulty", "-2");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_bot_difficulty->integer == -1 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsdifficulty"));
+    reset_messages();
+    setargs(3, "say", "!botsdifficulty", "101");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_bot_difficulty->integer == -1 && queued_count == 0);
+    CHECK(message_contains(0, "usage: !botsdifficulty"));
+
+    /* Recreate eight connected bots, including a bots-only fireteam. */
     for (i = firstBot; i < firstBot + botCount; ++i) {
         ents[i].r.svFlags |= SVF_BOT;
         ents[i].inuse = qtrue;
@@ -2258,9 +2385,6 @@ static void test_bot_command_disconnect_path(void) {
         clients[i].sess.sessionTeam = TEAM_AXIS;
         lev->sortedClients[i] = i;
     }
-    /* Idle bots can still have persistent fireteam membership. Make the
-     * first six a bots-only team so the first disconnect exercises its
-     * disband callback path. */
     fireteamData_t *fireteam = &lev->fireTeams[0];
     memset(fireteam->joinOrder, -1, sizeof(fireteam->joinOrder));
     fireteam->inuse = qtrue;
@@ -2270,12 +2394,15 @@ static void test_bot_command_disconnect_path(void) {
     lev->numConnectedClients = firstBot + botCount;
     disconnect_on_drop = 1;
     reset_messages();
-    setargs(3, "say", "!botsoff", "0");
+    setargs(2, "say", "!botsoff");
     CHECK(check_command(&ents[0]));
     disconnect_on_drop = 0;
 
     CHECK(dropped == botCount);
-    CHECK(test_omnibot_enable->integer == 0 && test_omnibot_maxbots->integer == 0);
+    CHECK(test_omnibot_enable->integer == 1);
+    CHECK(test_omnibot_vote->integer == 0 && test_omnibot_maxbots->integer == 0);
+    CHECK(test_omnibot_minbots->integer == -1);
+    CHECK(bot_loaded()); /* policy off must not unload Omni-Bot */
     CHECK(!fireteam->inuse && fireteam->joinOrder[0] == -1);
     for (i = firstBot; i < firstBot + botCount; ++i) {
         CHECK(clients[i].pers.connected == CON_DISCONNECTED);
@@ -2296,7 +2423,57 @@ static void test_bot_command_disconnect_path(void) {
         snprintf(event, sizeof(event), "FIXTURE_FIRETEAM_LEFT_EVENT %d\n", firstBot + i);
         CHECK(strstr(console_output, event));
     }
-    CHECK(queued_count == 1 && !strcmp(queued_console, "bot unload\n"));
+    CHECK(queued_count == 2);
+    CHECK(!strcmp(queued_history, "bot minbots -1\nbot maxbots 0\n"));
+
+    /* The no-number on switch re-enables policy without unloading the library. */
+    reset_messages();
+    setargs(2, "say", "!botson");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_vote->integer == 1 && test_omnibot_enable->integer == 1);
+    CHECK(test_omnibot_maxbots->integer == 0 && test_omnibot_minbots->integer == -1);
+    CHECK(bot_loaded() && queued_count == 1);
+    CHECK(!strcmp(queued_history, "bot minbots -1\n"));
+
+    /* The bots callvote keeps using omnibot_vote and shares the off cleanup. */
+    vote_allow_bots->integer = 1;
+    char vote_name[VOTE_MAXSTRING], vote_arg[VOTE_MAXSTRING];
+    reset_messages();
+    setargs(3, "callvote", "bots", "0");
+    snprintf(vote_name, sizeof(vote_name), "bots");
+    snprintf(vote_arg, sizeof(vote_arg), "0");
+    CHECK(vote_check(&ents[0], vote_name, vote_arg, qfalse) == G_OK);
+    CHECK(!strcmp(lev->voteInfo.vote_value, "0") && lev->voteInfo.vote_fn);
+    lev->voteInfo.vote_fn(NULL, 0, NULL, NULL, qfalse);
+    CHECK(test_omnibot_vote->integer == 0 && test_omnibot_maxbots->integer == 0);
+    CHECK(test_omnibot_minbots->integer == -1);
+    CHECK(test_omnibot_enable->integer == 1 && bot_loaded());
+    CHECK(queued_count == 2);
+    CHECK(!strcmp(queued_history, "bot minbots -1\nbot maxbots 0\n"));
+
+    reset_messages();
+    setargs(3, "callvote", "bots", "1");
+    snprintf(vote_name, sizeof(vote_name), "bots");
+    snprintf(vote_arg, sizeof(vote_arg), "1");
+    CHECK(vote_check(&ents[0], vote_name, vote_arg, qfalse) == G_OK);
+    CHECK(!strcmp(lev->voteInfo.vote_value, "1") && lev->voteInfo.vote_fn);
+    lev->voteInfo.vote_fn(NULL, 0, NULL, NULL, qfalse);
+    CHECK(test_omnibot_vote->integer == 1 && test_omnibot_enable->integer == 1);
+    CHECK(bot_loaded() && test_omnibot_maxbots->integer == 0 && queued_count == 0);
+
+    /* The difficulty vote accepts -1 as the per-bot random setting. */
+    vote_allow_difficulty->integer = 1;
+    setargs(3, "say", "!botsdifficulty", "50");
+    CHECK(check_command(&ents[0]) && test_bot_difficulty->integer == 50);
+    reset_messages();
+    setargs(3, "callvote", "difficulty", "-1");
+    snprintf(vote_name, sizeof(vote_name), "difficulty");
+    snprintf(vote_arg, sizeof(vote_arg), "-1");
+    CHECK(vote_check(&ents[0], vote_name, vote_arg, qfalse) == G_OK);
+    CHECK(!strcmp(lev->voteInfo.vote_value, "-1") && lev->voteInfo.vote_fn);
+    lev->voteInfo.vote_fn(NULL, 0, NULL, NULL, qfalse);
+    CHECK(!strcmp(fake_bot_difficulty, "-1"));
+
     setargs(2, "bot", "unload");
     bot_console_command();
     CHECK(!bot_loaded() && strstr(console_output, "FIXTURE_BOT_SHUTDOWN"));
@@ -2306,10 +2483,27 @@ static void test_bot_commands_without_omnibot(void) {
     setup_clients();
     snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
     tyranny->integer = 1;
+    setargs(3, "say", "!botson", "1");
+    CHECK(check_command(&ents[0]) && message_contains(0, "usage: !botson"));
+    CHECK(!message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
     setargs(2, "say", "!botson");
     CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
     reset_messages();
+    setargs(3, "say", "!botsoff", "0");
+    CHECK(check_command(&ents[0]) && message_contains(0, "usage: !botsoff"));
+    CHECK(!message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
     setargs(2, "say", "!botsoff");
+    CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
+    setargs(3, "say", "!botsmaxbots", "4");
+    CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
+    setargs(3, "say", "!botsminbots", "2");
+    CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
+    setargs(3, "say", "!botsdifficulty", "50");
     CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
 }
 #endif
@@ -3752,6 +3946,9 @@ int main(int argc, char **argv) {
 #ifdef OMNIBOTS
     test_omnibot_enable = sym("g_OmniBotEnable");
     test_omnibot_maxbots = sym("g_OmniBotMaxBots");
+    test_omnibot_minbots = sym("g_OmniBotMinBots");
+    test_omnibot_vote = sym("g_OmniBotVote");
+    test_bot_difficulty = sym("g_botDifficulty");
     test_client_disconnect = sym("ClientDisconnect");
 #endif
     check_command = sym("G_shrubbot_cmd_check"); say_command = sym("Cmd_Say_f");

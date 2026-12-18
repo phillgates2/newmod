@@ -133,9 +133,15 @@ qboolean G_shrubbot_cancelvote(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_passvote(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_spec999(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_shuffle(gentity_t *ent, int skiparg);
-/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !botson / !botsoff */
+/* NewMod, Arena.ai, 2026-12-11 (see CHANGES): Oz-style bot presence policy. */
+#ifdef OMNIBOTS
+void G_OmniBot_SetVoteEnabled(qboolean enabled);
+#endif
 qboolean G_shrubbot_botson(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsmaxbots(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsminbots(gentity_t *ent, int skiparg);
+qboolean G_shrubbot_botsdifficulty(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_rename(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_gib(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_slap(gentity_t *ent, int skiparg);

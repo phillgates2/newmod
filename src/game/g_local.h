@@ -2055,9 +2055,11 @@ extern int				saveGamePending;
 #ifdef OMNIBOTS
 extern	vmCvar_t	g_OmniBotPath;
 extern	vmCvar_t	g_OmniBotEnable;
+extern	vmCvar_t	g_OmniBotVote;
 extern	vmCvar_t	g_OmniBotFlags;
 extern	vmCvar_t	g_OmniBotPlaying;
-extern	vmCvar_t	g_OmniBotMaxBots;	/* NewMod, Arena.ai, 2026-12-12: !botson count */
+extern	vmCvar_t	g_OmniBotMaxBots;	/* NewMod: !botsmaxbots target */
+extern	vmCvar_t	g_OmniBotMinBots;	/* NewMod: !botsminbots target */
 extern	vmCvar_t	g_botDifficulty;
 #ifdef DEBUG
 extern	vmCvar_t	g_allowBotSwap;

@@ -56,8 +56,11 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"passvote",	G_shrubbot_passvote,	'V', 0,				"passes the vote currently taking place", ""},
 	{"spec999",		G_shrubbot_spec999,		'P', 0,				"moves 500-999 pingers to the spectator team", ""},
 	{"shuffle",		G_shrubbot_shuffle,		'S', 0,				"shuffle the teams to try and even them", ""},
-	{"botson",		G_shrubbot_botson,		'B', SCMDF_TYRANNY, "switches Omni-bot on and, with a number, tells it how many bots to field", "(^hnumber^9)"},
-	{"botsoff",	G_shrubbot_botsoff,		'B', SCMDF_TYRANNY, "switches Omni-bot off: removes bots from the game and stops new ones joining", ""},
+	{"botson",		G_shrubbot_botson,		'B', SCMDF_TYRANNY, "enables bot presence and loads Omni-Bot if needed", ""},
+	{"botsoff",	G_shrubbot_botsoff,		'B', SCMDF_TYRANNY, "turns off bot presence and removes connected bots without unloading Omni-Bot", ""},
+	{"botsmaxbots", G_shrubbot_botsmaxbots, 'B', SCMDF_TYRANNY, "sets the maximum number of Omni-Bots", "[^3count 0-64^9]"},
+	{"botsminbots", G_shrubbot_botsminbots, 'B', SCMDF_TYRANNY, "sets the minimum number of Omni-Bots (-1 disables the minimum)", "[^3count: -1 or 0-64^9]"},
+	{"botsdifficulty", G_shrubbot_botsdifficulty, 'B', SCMDF_TYRANNY, "sets Omni-Bot difficulty (-1 randomizes per bot; 0-100 sets it)", "[^3difficulty: -1 or 0-100^9]"},
 	{"rename",		G_shrubbot_rename,		'N', SCMDF_TYRANNY, "renames a player", "[^3name|slot#^9] [^3new name^9]"},
 	{"gib",			G_shrubbot_gib,			'g', SCMDF_TYRANNY, "insantly gibs a player", "(^3name|slot#^9) (^hreason^9)"},
 	{"slap",		G_shrubbot_slap,		'A', SCMDF_TYRANNY, "give a player a specified amount of damage for a specified reason", "[^3name|slot#^9] (^hdamage^9) (^hreason^9)"},
@@ -3521,26 +3524,22 @@ usage:
 	return qfalse;
 }
 
-/* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !botson and !botsoff.
+/* NewMod, Arena.ai, 2026-12-11 (see CHANGES): adapt Oz/ETOz's bot policy.
  *
- * Omni-bot has no in-game on/off switch. omnibot_enable is only read once, by
- * Bot_Interface_Init when the game module starts, so changing it mid-map does
- * not load or unload anything by itself - and while it is 0, the "bot" console
- * command refuses to load the library at all. Each command therefore sets the
- * cvar, which decides whether bots come back on the next map, and then drives
- * the library through its own "load"/"unload" console command, which is what
- * actually takes effect now. !botsoff also drops the bots that are in the game
- * at the time; "off" that leaves three bots playing would be a surprise.
+ * The bots vote and !botson/!botsoff share omnibot_vote as the presence
+ * policy. Turning it off clears the remembered max/min targets, sends the
+ * supported Omni-Bot minbots/maxbots commands, and drops live bot clients
+ * through the normal game callback. It deliberately leaves the library loaded
+ * and leaves omnibot_enable alone; that cvar controls library loading, not
+ * whether bots should currently be present.
  *
- * !botson takes an optional count: "!botson 6" turns bots on and brings the
- * server up to six bots. Without a number it turns bots on and leaves the
- * count alone, as before.
+ * Bot counts have separate admin commands. The game module cannot add a client
+ * and then invoke ClientBegin; only the engine can call ClientBegin, so counts
+ * are passed to Omni-Bot through its own console commands. ETOz's client code
+ * uses "bot minbots -1" to disable the supported min-bot target.
  */
-
 #ifdef OMNIBOTS
-/* The most bots !botson will add in one go. A typo like "!botson 600" should
- * not try to fill 600 slots; the server caps out anyway, but each attempt
- * walks ClientConnect and prints a failure. */
+/* Upper bound for both bot-count target commands. */
 #define NM_MAXBOT_LIMIT 64
 
 static int NM_CountBots(void) {
@@ -3554,96 +3553,90 @@ static int NM_CountBots(void) {
     return count;
 }
 
+static qboolean NM_ParseBotAdminValue(gentity_t *ent, int skiparg, const char *usage,
+                                      int minimum, int maximum, int *value) {
+    char arg[MAX_TOKEN_CHARS], *end;
+    long parsed;
+
+    if (Q_SayArgc() != 2 + skiparg) goto usage_error;
+    Q_SayArgv(1 + skiparg, arg, sizeof(arg));
+    errno = 0;
+    parsed = strtol(arg, &end, 10);
+    if (end == arg || *end || errno == ERANGE ||
+        parsed < minimum || parsed > maximum) goto usage_error;
+
+    *value = (int)parsed;
+    return qtrue;
+
+usage_error:
+    SP(va("^dbots: ^9usage: %s\n", usage));
+    return qfalse;
+}
+
 static void NM_ReportBots(gentity_t *ent, const char *what) {
-    char *msg = va("^dbots: ^9%s^7 - omnibot_enable is ^2%d^7, library %s, "
-                   "^3%d^7 bot(s) connected",
-                   what, g_OmniBotEnable.integer,
+    char *msg = va("^dbots: ^9%s^7 - omnibot_vote is ^2%d^7, "
+                   "omnibot_enable is ^2%d^7, library %s, ^3%d^7 bot(s) connected",
+                   what, g_OmniBotVote.integer, g_OmniBotEnable.integer,
                    Bot_Interface_Loaded() ? "loaded" : "not loaded",
                    NM_CountBots());
 
-    if (ent) {
-        SBP(msg);
-    }
+    if (ent) SP(va("%s\n", msg));
     G_Printf("%s\n", msg);
 }
 
-qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
-    int want = -1;      /* -1: no count given, leave the bots alone */
+static void NM_ReportBotSetting(gentity_t *ent, const char *setting, int value,
+                                qboolean applied) {
+    char *msg = va("^dbots: ^9%s set to ^3%d^7; %s",
+                   setting, value,
+                   applied ? "applied to Omni-Bot" :
+                             "stored; it will apply when bots are enabled and Omni-Bot is loaded");
 
-    /* Optional count. Anything that is not a plain number is ignored rather
-     * than rejected, so "!botson" and "!botson now" both just switch on. */
-    if (Q_SayArgc() > 1 + skiparg) {
-        char arg[16];
-
-        Q_SayArgv(1 + skiparg, arg, sizeof(arg));
-        if (arg[0] >= '0' && arg[0] <= '9') {
-            want = atoi(arg);
-            if (want > NM_MAXBOT_LIMIT) {
-                want = NM_MAXBOT_LIMIT;
-            }
-        }
-    }
-
-    if (g_OmniBotEnable.integer && Bot_Interface_Loaded() && want < 0) {
-        NM_ReportBots(ent, "already on");
-        return qtrue;
-    }
-
-    /* Set the cvar first: while it is 0 the "bot" console command will not
-     * try to load the library. CVAR_ARCHIVE keeps it set across restarts. */
-    trap_Cvar_Set("omnibot_enable", "1");
-    trap_Cvar_Update(&g_OmniBotEnable);
-
-    if (!Bot_Interface_Loaded()) {
-        trap_SendConsoleCommand(EXEC_APPEND, "bot load\n");
-    }
-
-    _shrubbot_log(ent, "botson", skiparg);
-
-    if (want < 0) {
-        NM_ReportBots(ent, "now on");
-        return qtrue;
-    }
-
-    /* Bring the server up to `want` bots.
-     *
-     * The game module cannot add a bot by itself. Adding one means calling
-     * ClientConnect and then letting the engine call ClientBegin. ClientConnect
-     * leaves the client at CON_CONNECTING, and CON_CONNECTED is set in exactly
-     * one place - inside ClientBegin - which the game reaches only through the
-     * GAME_CLIENT_BEGIN callback the engine makes. There is no syscall to ask
-     * for it, so a bot connected from here would sit at CON_CONNECTING and
-     * never enter the world.
-     *
-     * What the game can do is state the desired count and let the bot library
-     * fill it, because the library adds bots through its own engine handle.
-     */
-    trap_Cvar_Set("omnibot_maxbots", va("%d", want));
-    trap_Cvar_Update(&g_OmniBotMaxBots);
-    trap_SendConsoleCommand(EXEC_APPEND, va("bot maxbots %d\n", want));
-
-    if (ent) {
-        SBP(va("^dbots: ^9on^7 - asked for ^3%d^7 bot(s), ^3%d^7 already playing^7. "
-               "The bot library adds them over the next few seconds.", want, NM_CountBots()));
-    }
-    G_Printf("^dbots: ^9on^7 - omnibot_maxbots set to %d; %d bot(s) playing now. "
-             "The bot library fills to the count.\n", want, NM_CountBots());
-    return qtrue;
+    if (ent) SP(va("%s\n", msg));
+    G_Printf("%s\n", msg);
 }
 
-qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
+static void NM_SetBotTargetCvar(const char *name, vmCvar_t *cvar, int value) {
+    trap_Cvar_Set(name, va("%d", value));
+    trap_Cvar_Update(cvar);
+}
+
+/* Apply the stored targets after a load command on the same engine queue. */
+static void NM_ApplyBotTargets(void) {
+    int minBots = g_OmniBotMinBots.integer;
+    int maxBots = g_OmniBotMaxBots.integer;
+
+    if (minBots < -1) minBots = -1;
+    if (minBots > NM_MAXBOT_LIMIT) minBots = NM_MAXBOT_LIMIT;
+    if (maxBots < 0) maxBots = 0;
+    if (maxBots > NM_MAXBOT_LIMIT) maxBots = NM_MAXBOT_LIMIT;
+    if (minBots != g_OmniBotMinBots.integer)
+        NM_SetBotTargetCvar("omnibot_minbots", &g_OmniBotMinBots, minBots);
+    if (maxBots != g_OmniBotMaxBots.integer)
+        NM_SetBotTargetCvar("omnibot_maxbots", &g_OmniBotMaxBots, maxBots);
+
+    trap_SendConsoleCommand(EXEC_APPEND, va("bot minbots %d\n", minBots));
+    /* 0 is NewMod's "no explicit max-bot target" value; leave the library's
+     * configured maximum alone unless the admin requested a positive count. */
+    if (maxBots > 0)
+        trap_SendConsoleCommand(EXEC_APPEND, va("bot maxbots %d\n", maxBots));
+}
+
+/* Shared by !botsoff and the passed bots vote. Disable the minimum first so
+ * it cannot repopulate bots after the maximum target has been cleared. */
+void G_OmniBot_SetVoteEnabled(qboolean enabled) {
     int i;
 
-    if (!g_OmniBotEnable.integer && !Bot_Interface_Loaded()) {
-        NM_ReportBots(ent, "already off");
-        return qtrue;
+    trap_Cvar_Set("omnibot_vote", enabled ? "1" : "0");
+    trap_Cvar_Update(&g_OmniBotVote);
+    if (enabled) return;
+
+    NM_SetBotTargetCvar("omnibot_maxbots", &g_OmniBotMaxBots, 0);
+    NM_SetBotTargetCvar("omnibot_minbots", &g_OmniBotMinBots, -1);
+    if (Bot_Interface_Loaded()) {
+        trap_SendConsoleCommand(EXEC_APPEND, "bot minbots -1\n");
+        trap_SendConsoleCommand(EXEC_APPEND, "bot maxbots 0\n");
     }
 
-    trap_Cvar_Set("omnibot_enable", "0");
-    trap_Cvar_Update(&g_OmniBotEnable);
-
-    /* Remove the bots that are playing right now, before unloading the
-     * library - after the unload they would be ordinary clients. */
     for (i = 0; i < level.maxclients; ++i) {
         gentity_t *vic = &g_entities[i];
 
@@ -3653,28 +3646,135 @@ qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
 
         trap_DropClient(i, "Disconnected: bots have been switched off on this server.", 0);
     }
+}
 
-    /* Clear the count as well, so bots do not come back the next time the
-     * library is loaded. */
-    trap_Cvar_Set("omnibot_maxbots", "0");
-    trap_Cvar_Update(&g_OmniBotMaxBots);
-
-    if (Bot_Interface_Loaded()) {
-        trap_SendConsoleCommand(EXEC_APPEND, "bot unload\n");
+qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
+    if (Q_SayArgc() != 1 + skiparg) {
+        SP("^dbots: ^9usage: !botson\n");
+        return qfalse;
     }
 
+    if (g_OmniBotVote.integer && g_OmniBotEnable.integer &&
+        Bot_Interface_Loaded()) {
+        NM_ReportBots(ent, "already on");
+        return qtrue;
+    }
+
+    G_OmniBot_SetVoteEnabled(qtrue);
+
+    /* omnibot_enable controls whether the library is available on this map
+     * and the next one; omnibot_vote is the independent presence policy. */
+    trap_Cvar_Set("omnibot_enable", "1");
+    trap_Cvar_Update(&g_OmniBotEnable);
+
+    if (!Bot_Interface_Loaded())
+        trap_SendConsoleCommand(EXEC_APPEND, "bot load\n");
+
+    /* The load and target commands share the engine queue, so the targets are
+     * delivered after the library is ready. */
+    NM_ApplyBotTargets();
+    _shrubbot_log(ent, "botson", skiparg);
+    NM_ReportBots(ent, "now on");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
+    if (Q_SayArgc() != 1 + skiparg) {
+        SP("^dbots: ^9usage: !botsoff\n");
+        return qfalse;
+    }
+
+    if (!g_OmniBotVote.integer && !g_OmniBotMaxBots.integer &&
+        g_OmniBotMinBots.integer == -1 && !NM_CountBots()) {
+        NM_ReportBots(ent, "already off");
+        return qtrue;
+    }
+
+    G_OmniBot_SetVoteEnabled(qfalse);
     _shrubbot_log(ent, "botsoff", skiparg);
     NM_ReportBots(ent, "now off");
     return qtrue;
 }
+
+qboolean G_shrubbot_botsmaxbots(gentity_t *ent, int skiparg) {
+    int maxBots;
+    qboolean applied;
+
+    if (!NM_ParseBotAdminValue(ent, skiparg, "!botsmaxbots <0-64>",
+                               0, NM_MAXBOT_LIMIT, &maxBots)) return qfalse;
+
+    NM_SetBotTargetCvar("omnibot_maxbots", &g_OmniBotMaxBots, maxBots);
+    applied = g_OmniBotVote.integer && Bot_Interface_Loaded();
+    if (applied)
+        trap_SendConsoleCommand(EXEC_APPEND, va("bot maxbots %d\n", maxBots));
+
+    _shrubbot_log(ent, "botsmaxbots", skiparg);
+    NM_ReportBotSetting(ent, "maximum bot target", maxBots, applied);
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsminbots(gentity_t *ent, int skiparg) {
+    int minBots;
+    qboolean applied;
+
+    if (!NM_ParseBotAdminValue(ent, skiparg, "!botsminbots <-1 or 0-64>",
+                               -1, NM_MAXBOT_LIMIT, &minBots)) return qfalse;
+
+    NM_SetBotTargetCvar("omnibot_minbots", &g_OmniBotMinBots, minBots);
+    applied = g_OmniBotVote.integer && Bot_Interface_Loaded();
+    if (applied)
+        trap_SendConsoleCommand(EXEC_APPEND, va("bot minbots %d\n", minBots));
+
+    _shrubbot_log(ent, "botsminbots", skiparg);
+    NM_ReportBotSetting(ent, "minimum bot target", minBots, applied);
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsdifficulty(gentity_t *ent, int skiparg) {
+    int difficulty;
+
+    if (!NM_ParseBotAdminValue(ent, skiparg, "!botsdifficulty <-1 or 0-100>",
+                               -1, 100, &difficulty)) return qfalse;
+
+    NM_SetBotTargetCvar("g_botDifficulty", &g_botDifficulty, difficulty);
+    _shrubbot_log(ent, "botsdifficulty", skiparg);
+    NM_ReportBotSetting(ent,
+                        difficulty == -1 ? "bot difficulty (random per bot)" : "bot difficulty",
+                        difficulty, qtrue);
+    return qtrue;
+}
 #else
 qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
-    (void)skiparg;
+    if (Q_SayArgc() != 1 + skiparg) {
+        SP("^dbots: ^9usage: !botson\n");
+        return qfalse;
+    }
     SP("^dbots: this build does not include Omni-Bot support.\n");
     return qtrue;
 }
 
 qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
+    if (Q_SayArgc() != 1 + skiparg) {
+        SP("^dbots: ^9usage: !botsoff\n");
+        return qfalse;
+    }
+    SP("^dbots: this build does not include Omni-Bot support.\n");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsmaxbots(gentity_t *ent, int skiparg) {
+    (void)skiparg;
+    SP("^dbots: this build does not include Omni-Bot support.\n");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsminbots(gentity_t *ent, int skiparg) {
+    (void)skiparg;
+    SP("^dbots: this build does not include Omni-Bot support.\n");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsdifficulty(gentity_t *ent, int skiparg) {
     (void)skiparg;
     SP("^dbots: this build does not include Omni-Bot support.\n");
     return qtrue;
