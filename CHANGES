@@ -9,6 +9,24 @@
 NewMod change log
 =================
 
+2026-12-11 (0.7.14 - Oz-style bot presence policy) — Arena.ai Agent Mode
+----------------------------------------------------------------------------------------------
+* Adapted ETOz's `G_Bots_v` behavior to use `omnibot_vote` (default 1,
+  archived and not reset by `cvar_restart`) as the bot-presence policy,
+  separate from `omnibot_enable`, which controls loading the library.
+  `vote_allow_bots` still gates player callvotes.
+* `!vote bots` and the tyranny commands `!botson` / `!botsoff` now share that
+  policy. Turning bots off clears `omnibot_maxbots`, tells a loaded library to
+  target zero and drops connected bot clients through the normal disconnect
+  path, without unloading Omni-Bot. Turning bots on via vote only changes the
+  policy; `!botson [number]` also enables/loads the library and may set a
+  bounded target count.
+* Oz/ETOz has no standalone `!botsoff` handler. This adapts its `G_Bots_v` and
+  `DoGBotMinPlayers` behavior to NewMod's existing admin command and bot
+  lifecycle. The test harness covers retained library state, disconnect
+  callbacks and the passed vote action.
+* The version string moves to `Overzealous 0.7.14`.
+
 2026-12-11 (0.7.13 - debrief art, widescreen map vote and bot cleanup) — Arena.ai Agent Mode
 ----------------------------------------------------------------------------------------------
 * Added original hit-region artwork for the debriefing panel: a silhouette and

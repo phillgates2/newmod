@@ -254,13 +254,7 @@ class RebrandTest(unittest.TestCase):
                          "expressed in the same 640x480 space as the buttons")
 
     def test_bot_commands_exist_and_are_admin_only(self):
-        """!botson and !botsoff are registered, flagged, and documented.
-
-        omnibot_enable is only read when the game module starts, so a command
-        that just set the cvar would appear to do nothing until the next map.
-        These commands have to drive the bot library through its own
-        load/unload console command as well.
-        """
+        """The admin commands adapt Oz's bot-presence policy without unloading."""
         code = read(ROOT / "src" / "game" / "g_shrubbot.c")
 
         for name in ("botson", "botsoff"):
@@ -273,23 +267,31 @@ class RebrandTest(unittest.TestCase):
             self.assertTrue(entry.group(3).strip(),
                             "!%s has no help text, so !help cannot list it" % name)
 
-        # Both must set the cvar and drive the library, not one or the other.
         for func in ("G_shrubbot_botson", "G_shrubbot_botsoff"):
             start = code.index("qboolean %s(" % func)
             body = code[start:code.index("\n}", start)]
-            self.assertIn('trap_Cvar_Set("omnibot_enable"', body,
-                          "%s does not set omnibot_enable" % func)
-            self.assertIn("trap_Cvar_Update(&g_OmniBotEnable)", body,
-                          "%s sets the cvar but leaves the cached copy stale" % func)
+            self.assertIn("G_OmniBot_SetVoteEnabled", body,
+                          "%s must share the Oz-style vote policy" % func)
 
+        on = code[code.index("qboolean G_shrubbot_botson("):
+                  code.index("qboolean G_shrubbot_botsoff(")]
+        off = code[code.index("qboolean G_shrubbot_botsoff("):]
+        self.assertIn('trap_Cvar_Set("omnibot_enable"', on,
+                      "botson must enable/load the library")
+        self.assertIn("trap_Cvar_Update(&g_OmniBotEnable)", on)
+        self.assertNotIn('trap_Cvar_Set("omnibot_enable"', off,
+                         "botsoff must not disable the library")
         self.assertIn('"bot load\\n"', code)
-        self.assertIn('"bot unload\\n"', code)
+        self.assertNotIn('"bot unload\\n"', code,
+                         "botsoff must leave the library loaded")
 
-        # botsoff has to remove the bots that are already in the game.
-        start = code.index("qboolean G_shrubbot_botsoff(")
-        body = code[start:code.index("\n}", start)]
-        self.assertIn("trap_DropClient", body,
-                      "botsoff must drop the bots that are playing now")
+        helper = code[code.index("void G_OmniBot_SetVoteEnabled("):
+                      code.index("qboolean G_shrubbot_botson(")]
+        self.assertIn('trap_Cvar_Set("omnibot_vote"', helper)
+        self.assertIn("trap_Cvar_Update(&g_OmniBotVote)", helper)
+        self.assertIn('trap_Cvar_Set("omnibot_maxbots", "0")', helper)
+        self.assertIn("trap_DropClient", helper,
+                      "turning bots off must disconnect live bot clients")
 
     def test_botson_takes_a_count_and_defers_spawning(self):
         """!botson N sets the count for the library instead of adding bots.
@@ -326,12 +328,14 @@ class RebrandTest(unittest.TestCase):
                          "allocating a bot client here starts a connection the "
                          "game cannot finish")
 
-        # botsoff clears the count so bots do not return on reload.
+        # The shared Oz-style off policy clears the remembered count so bots
+        # do not return when the still-loaded library is asked to field them.
+        helper = code[code.index("void G_OmniBot_SetVoteEnabled("):
+                      code.index("qboolean G_shrubbot_botson(")]
         off = code[code.index("qboolean G_shrubbot_botsoff("):]
         off = off[:off.index("\n}")]
-        self.assertIn("omnibot_maxbots", off,
-                      "botsoff must clear the count, or bots come back when "
-                      "the library is next loaded")
+        self.assertIn("G_OmniBot_SetVoteEnabled(qfalse)", off)
+        self.assertIn('trap_Cvar_Set("omnibot_maxbots", "0")', helper)
 
     def test_botson_count_is_bounded(self):
         """A typo like !botson 6000 must not try to fill 6000 slots."""
@@ -347,6 +351,21 @@ class RebrandTest(unittest.TestCase):
         header = read(ROOT / "src" / "game" / "g_shrubbot.h")
         self.assertIn("G_shrubbot_botson", header)
         self.assertIn("G_shrubbot_botsoff", header)
+
+    def test_bots_vote_uses_oz_presence_policy(self):
+        """Oz's bots vote toggles omnibot_vote, not the library-load cvar."""
+        vote = read(ROOT / "src" / "game" / "g_vote.c")
+        start = vote.rindex("int G_Bots_v(")
+        body = vote[start:vote.index("\n}", start)]
+        self.assertIn("g_OmniBotVote.integer", body)
+        self.assertIn("vote_allow_bots.integer", body)
+        self.assertIn("G_OmniBot_SetVoteEnabled(enabled)", body)
+        self.assertNotIn('"omnibot_enable"', body)
+
+        main = read(ROOT / "src" / "game" / "g_main.c")
+        self.assertIn('&g_OmniBotVote', main)
+        self.assertIn('"omnibot_vote"', main)
+        self.assertIn('"1"', main[main.index('&g_OmniBotVote'):main.index('&g_OmniBotPlaying')])
 
     def test_no_shitstorm_branding_in_shipped_menus(self):
         """The inherited ShitStorm brand must not appear anywhere a player sees.

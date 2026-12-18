@@ -1,4 +1,4 @@
-# Overzealous 0.7.13
+# Overzealous 0.7.14
 
 Overzealous is an **experimental, incomplete** Enemy Territory mod derived from
 No Quarter. It incorporates selected Jaymod- and Oz-inspired administrative
@@ -253,8 +253,8 @@ tar -xzf build/overzealous-server-linux.tar.gz -C /path/to/server/ozmod/
 #   qagame.mp.x86_64.so
 ```
 
-The game advertises `gamename=overzealous`, `mod_version=0.7.13` and
-`GAME_VERSION` `Overzealous 0.7.13`; an NQ, Jaymod or Oz client is not a
+The game advertises `gamename=overzealous`, `mod_version=0.7.14` and
+`GAME_VERSION` `Overzealous 0.7.14`; an NQ, Jaymod or Oz client is not a
 matching Overzealous client. Respect the original engine/version checks and the license
 conditions in `LEGAL`; do not bypass them to make incompatible clients load.
 
@@ -462,13 +462,18 @@ Omni-Bot support is compiled in (`WITH_OMNIBOT=1`):
 
 | Command | Behavior |
 | --- | --- |
-| `!vote bots <on\|off>` | Toggles `omnibot_enable`, turning bot presence on or off. |
+| `!vote bots <on\|off>` | Toggles `omnibot_vote`; turning bots off clears the max-bot target and removes connected bots without unloading Omni-Bot. |
 | `!vote difficulty <0-100>` | Sets `g_botDifficulty` (default 50), controlling bot skill level. |
 
 Both are gated by permission cvars: `vote_allow_bots` and
 `vote_allow_difficulty` (both default to `1`). Referees can always
-use these commands regardless of the cvar. Bot difficulty applies to
-`client->sess.skill[SK_*]` levels used by the Omni-Bot interface.
+use these commands regardless of the cvar. The bots vote controls presence,
+not library loading: `omnibot_enable` is separate, and voting bots on does not
+load the library or request a bot count. Admins can use `!botson [number]` to
+enable/load Omni-Bot and optionally set its target count; `!botsoff` disables
+presence, clears that count and removes connected bots, but leaves the library
+loaded. Bot difficulty applies to `client->sess.skill[SK_*]` levels used by the
+Omni-Bot interface.
 
 ### Selected commands
 

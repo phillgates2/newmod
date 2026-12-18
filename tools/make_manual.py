@@ -766,8 +766,16 @@ def get_make_targets():
 
 def git_info():
     try:
-        h = subprocess.check_output(["git", "-C", str(ROOT), "log", "-1", "--format=%h %ad", "--date=short"],
-                                    text=True).strip()
+        h = subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+            text=True,
+        ).strip()
+        dirty = subprocess.check_output(
+            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+            text=True,
+        ).strip()
+        if dirty:
+            h += " (working tree modified)"
     except Exception:
         h = "unknown"
     return h
@@ -909,7 +917,13 @@ def build(out):
     targets = get_make_targets()
     ver = version()
     commit = git_info()
-    today = datetime.date.today().isoformat()
+    source_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if source_epoch:
+        today = datetime.datetime.fromtimestamp(
+            int(source_epoch), datetime.timezone.utc
+        ).date().isoformat()
+    else:
+        today = datetime.date.today().isoformat()
 
     story = []
     # cover

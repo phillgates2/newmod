@@ -53,6 +53,7 @@ mapEntityData_Team_t mapEntityData[2];
 #ifdef OMNIBOTS
 vmCvar_t	g_OmniBotPath;
 vmCvar_t	g_OmniBotEnable;
+vmCvar_t	g_OmniBotVote;		/* Oz/ETPub bot-presence policy, adapted for NewMod */
 vmCvar_t	g_OmniBotFlags;
 vmCvar_t	g_OmniBotPlaying;
 vmCvar_t	g_OmniBotMaxBots;	/* NewMod, Arena.ai, 2026-12-12: !botson count */
@@ -808,6 +809,7 @@ cvarTable_t		gameCvarTable[] =
 	// Omni-bot user defined path to load bot library from.
 	{ &g_OmniBotPath,						"omnibot_path",							"",										CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
 	{ &g_OmniBotEnable,						"omnibot_enable",						"0",									CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
+	{ &g_OmniBotVote,						"omnibot_vote",						"1",								CVAR_ARCHIVE | CVAR_NORESTART,								0,		qfalse },
 	{ &g_OmniBotPlaying,					"omnibot_playing",						"0",									CVAR_SERVERINFO_NOUPDATE | CVAR_ROM,						0,		qfalse },
 	// NewMod, Arena.ai, 2026-12-12 (see CHANGES): how many bots
 	// !botson asks the bot library to field. 0 means no count given.

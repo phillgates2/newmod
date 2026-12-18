@@ -72,7 +72,7 @@ static const vote_reference_t aVoteInfo[] = {
 	{ 0x1ff, "nextcampaign"	,G_NextCampaign_v, "Next Campaign", " ^7\n  Ends the current campaign and starts the next one." },
 	{ 0x1ff, "poll"		,G_Poll_v, "[poll]", " <text>^7\n  Poll majority opinion." },
 #ifdef OMNIBOTS
-	{ 0x1ff, "bots",		 G_Bots_v,		"Bots",			" <on|off>^7\n  Toggles bot presence on the server" },
+	{ 0x1ff, "bots",		 G_Bots_v,		"Bots",			" <on|off>^7\n  Enables or disables bot presence without unloading Omni-Bot" },
 	{ 0x1ff, "difficulty",G_Difficulty_v,	"Bot Difficulty",		" <0-100>^7\n  Sets the bot difficulty level" },
 #endif
 	{ 0, 0, NULL, 0 }
@@ -965,14 +965,19 @@ int G_Bots_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qb
 	// Vote request (vote is being initiated)
 	if(arg) {
 		return(G_voteProcessOnOff(ent, arg, arg2, fRefereeCmd,
-								!!(g_OmniBotEnable.integer),
+								!!(g_OmniBotVote.integer),
 								vote_allow_bots.integer,
 								dwVoteIndex));
 	// Vote action (vote has passed)
 	}
 	else {
-		// Bots (omnibot_enable)
-		G_voteSetOnOff("Bots", "omnibot_enable");
+		qboolean enabled = atoi(level.voteInfo.vote_value) != 0;
+
+		/* Oz/ETOz toggles omnibot_vote rather than omnibot_enable. Apply the
+		 * shared state change so an off vote also clears the max-bot target and
+		 * removes active bots, but keeps the library available. */
+		G_OmniBot_SetVoteEnabled(enabled);
+		AP(va("cpm \"^3Bots is: ^5%s\n\"", enabled ? ENABLED : DISABLED));
 	}
 
 	return(G_OK);

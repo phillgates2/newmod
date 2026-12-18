@@ -287,7 +287,9 @@ class SecurityTests(unittest.TestCase):
         # 32-bit lstat()/fstat() return EOVERFLOW for inode numbers > 2^32
         # (XFS/btrfs/large ext4); that failed the private-directory check on
         # an i386 LinuxGSM server despite correct permissions.
-        env = dict(os.environ, MAKEFLAGS="", MFLAGS="")
+        # Probe the explicit bot-enabled object paths regardless of which
+        # WITH_OMNIBOT variant is running the surrounding test suite.
+        env = dict(os.environ, MAKEFLAGS="", MFLAGS="", WITH_OMNIBOT="1")
         for arch in ("i386", "x86_64"):
             with self.subTest(arch=arch):
                 result = subprocess.run(
