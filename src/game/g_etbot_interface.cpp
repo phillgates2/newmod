@@ -6405,13 +6405,18 @@ void Bot_Event_JoinedFireTeam(int _client, gentity_t *leader)
 
 void Bot_Event_LeftFireTeam(int _client)
 {
+	/* This callback can be reached while a bot is being disconnected. Keep
+	 * stale/sentinel fireteam slots from indexing before g_entities. */
+	if (_client < 0 || _client >= MAX_CLIENTS || _client >= g_maxclients.integer ||
+		!g_entities[_client].client)
+	{
+		return;
+	}
+
 	if (IsOmnibotLoaded() && IsBot(&g_entities[_client]))
 	{
-		if ( IsBot(&g_entities[_client]) )
-		{
-			Event_FireTeamLeft d;
-			g_BotFunctions.pfnSendEvent(_client, MessageHelper(ET_EVENT_FIRETEAM_LEFT, &d, sizeof(d)));
-		}
+		Event_FireTeamLeft d;
+		g_BotFunctions.pfnSendEvent(_client, MessageHelper(ET_EVENT_FIRETEAM_LEFT, &d, sizeof(d)));
 	}
 }
 

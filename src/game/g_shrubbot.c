@@ -3537,6 +3537,7 @@ usage:
  * count alone, as before.
  */
 
+#ifdef OMNIBOTS
 /* The most bots !botson will add in one go. A typo like "!botson 600" should
  * not try to fill 600 slots; the server caps out anyway, but each attempt
  * walks ClientConnect and prints a failure. */
@@ -3666,6 +3667,19 @@ qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
     NM_ReportBots(ent, "now off");
     return qtrue;
 }
+#else
+qboolean G_shrubbot_botson(gentity_t *ent, int skiparg) {
+    (void)skiparg;
+    SP("^dbots: this build does not include Omni-Bot support.\n");
+    return qtrue;
+}
+
+qboolean G_shrubbot_botsoff(gentity_t *ent, int skiparg) {
+    (void)skiparg;
+    SP("^dbots: this build does not include Omni-Bot support.\n");
+    return qtrue;
+}
+#endif
 
 /* NewMod, Arena.ai, 2026-12-12 (see CHANGES): !help used to build one string
  * containing every command the caller could use. On a full admin account that

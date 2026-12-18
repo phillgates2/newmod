@@ -356,13 +356,18 @@ void G_RemoveClientFromFireteams( int entityNum, qboolean update, qboolean print
 					} else {
 						// core: only bots left in the fireteam? we disband the fireteam..
 						if ( G_OnlyBotsInFireteam(ft,entityNum,&firstHuman) ) {
-							// empty the fireteam
-							for ( j=0; j < g_maxclients.integer-1; j++ ) {
+							/* Only six members can join a fireteam. Walking to
+							 * g_maxclients - 1 crossed the -1 terminator and sent
+							 * Bot_Event_LeftFireTeam(-1) for every empty slot. */
+							for ( j = 0; j < MAX_FIRETEAM_MEMBERS && j < g_maxclients.integer; ++j ) {
+								if ( ft->joinOrder[j] == -1 ) {
+									break;
+								}
 #ifdef OMNIBOTS
-								Bot_Event_LeftFireTeam(ft->joinOrder[j]);
+								Bot_Event_LeftFireTeam( ft->joinOrder[j] );
 #endif
-								ft->joinOrder[j] = -1;
 							}
+							memset( ft->joinOrder, -1, sizeof( ft->joinOrder ) );
 							ft->inuse = qfalse;
 							ft->ident = -1;
 							G_UpdateFireteamConfigString( ft );

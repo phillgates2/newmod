@@ -25,6 +25,12 @@
 #define VM_END ((intptr_t)-1337)
 
 static void *module;
+#ifdef OMNIBOTS
+static vmCvar_t *test_omnibot_enable, *test_omnibot_maxbots;
+static void (*test_client_disconnect)(int);
+static int disconnect_on_drop;
+static char fake_omnibot_enable[16] = "0", fake_omnibot_maxbots[16] = "0";
+#endif
 static int require_admin_auth, oz_observe, player_db, player_db_store_ip = 1,
                player_db_record_device = 1;
 static int db_auto_init = 1;
@@ -183,8 +189,29 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         if (!strcmp((char *)args[0], "nq_War")) return war_mask;
         if (!strcmp((char *)args[0], "g_gravity")) return gravity_value;
         fprintf(stderr, "unexpected cvar read %s\n", (char *)args[0]); exit(1);
+    case G_CVAR_UPDATE:
+        CHECK(n == 1);
+#ifdef OMNIBOTS
+        if ((vmCvar_t *)args[0] == test_omnibot_enable) {
+            snprintf(test_omnibot_enable->string, sizeof(test_omnibot_enable->string), "%s", fake_omnibot_enable);
+            test_omnibot_enable->integer = atoi(fake_omnibot_enable);
+            test_omnibot_enable->value = (float)test_omnibot_enable->integer;
+        } else if ((vmCvar_t *)args[0] == test_omnibot_maxbots) {
+            snprintf(test_omnibot_maxbots->string, sizeof(test_omnibot_maxbots->string), "%s", fake_omnibot_maxbots);
+            test_omnibot_maxbots->integer = atoi(fake_omnibot_maxbots);
+            test_omnibot_maxbots->value = (float)test_omnibot_maxbots->integer;
+        }
+#endif
+        return 0;
     case G_CVAR_SET:
         CHECK(n == 2);
+#ifdef OMNIBOTS
+        if (!strcmp((char *)args[0], "omnibot_enable"))
+            snprintf(fake_omnibot_enable, sizeof(fake_omnibot_enable), "%s", (char *)args[1]);
+        else if (!strcmp((char *)args[0], "omnibot_maxbots"))
+            snprintf(fake_omnibot_maxbots, sizeof(fake_omnibot_maxbots), "%s", (char *)args[1]);
+        else
+#endif
         if (!strcmp((char *)args[0], "nq_War")) war_mask = atoi((char *)args[1]);
         else if (!strcmp((char *)args[0], "g_gravity")) {
             snprintf(gravity_string, sizeof(gravity_string), "%s", (char *)args[1]);
@@ -250,6 +277,12 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         CHECK(n == 3);
         ++dropped; last_drop = (int)args[0];
         snprintf(last_drop_reason, sizeof(last_drop_reason), "%s", (const char *)args[1]);
+#ifdef OMNIBOTS
+        if (disconnect_on_drop) {
+            CHECK(test_client_disconnect != NULL);
+            test_client_disconnect(last_drop);
+        }
+#endif
         return 0;
     case G_SENDMESSAGE:
         CHECK(n == 3 && args[0] >= 0 && args[0] < MAX_CLIENTS &&
@@ -498,6 +531,11 @@ static void setup_clients(void) {
     sound_exists = sound_opens = links = 0;
     errors = expect_error = dropped = binary_sends = binary_length = 0;
     last_drop = -1; last_drop_reason[0] = '\0';
+#ifdef OMNIBOTS
+    disconnect_on_drop = 0;
+    snprintf(fake_omnibot_enable, sizeof(fake_omnibot_enable), "0");
+    snprintf(fake_omnibot_maxbots, sizeof(fake_omnibot_maxbots), "0");
+#endif
     fake_userinfo[0] = fake_session[0] = campaign_gametype[0] = '\0';
     ((vmCvar_t *)sym("g_dedicated"))->integer = 0;
     ((vmCvar_t *)sym("nq_security"))->integer = 0;
@@ -2167,6 +2205,115 @@ static void test_xpsave_paths(void) {
     CHECK(rmdir(longdir) == 0 && rmdir(root) == 0);
 }
 
+#ifdef OMNIBOTS
+/* Exercise botsoff -> loaded Omni-Bot event dispatch -> drop ->
+ * ClientDisconnect with synthetic bots and the test plugin. The fake engine
+ * invokes the real disconnect callback on G_DROP_CLIENT; this isolates the
+ * game-module path and does not test ET: Legacy or the real bot library. */
+static void test_bot_command_disconnect_path(void) {
+    vmCvar_t *maxclients = sym("g_maxclients");
+    vmCvar_t *xpsave = sym("g_XPSave");
+    vmCvar_t *logopts = sym("g_logOptions");
+    vmCvar_t *botpath = sym("g_OmniBotPath");
+    void (*init_handles)(void) = sym("Bot_Interface_InitHandles");
+    int (*bot_init)(void) = sym("Bot_Interface_Init");
+    qboolean (*bot_loaded)(void) = sym("Bot_Interface_Loaded");
+    void (*bot_console_command)(void) = sym("Bot_Interface_ConsoleCommand");
+    void (*left_fireteam_event)(int) = sym("Bot_Event_LeftFireTeam");
+    const char *fixture_dir = getenv("NEWMOD_TEST_OMNIBOT_DIR");
+    int i, warnings = 0, disconnect_events = 0, fireteam_events = 0;
+    const int firstBot = 4, botCount = 8;
+    const char *warning = "G_xpsave_add: g_XPSave flag 1 is not set. XP save is disabled.";
+
+    setup_clients();
+    snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
+    tyranny->integer = 1;
+    test_omnibot_enable->integer = 0;
+    test_omnibot_maxbots->integer = 0;
+    setargs(3, "say", "!botson", "1");
+    CHECK(check_command(&ents[0]));
+    CHECK(test_omnibot_enable->integer == 1);
+    CHECK(test_omnibot_maxbots->integer == 1);
+    CHECK(queued_count == 2 && !strcmp(queued_console, "bot maxbots 1\n"));
+
+    /* Recreate the state of an enabled server with eight connected bots. */
+    setup_clients();
+    snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
+    tyranny->integer = 1;
+    maxclients->integer = MAX_CLIENTS;
+    test_omnibot_enable->integer = 1;
+    test_omnibot_maxbots->integer = botCount;
+    CHECK(fixture_dir && *fixture_dir && strlen(fixture_dir) < sizeof(botpath->string));
+    snprintf(botpath->string, sizeof(botpath->string), "%s", fixture_dir);
+    init_handles();
+    CHECK(bot_init() == 1 && bot_loaded());
+    left_fireteam_event(-1);
+    CHECK(!strstr(console_output, "FIXTURE_FIRETEAM_LEFT_EVENT"));
+    xpsave->integer = 0;
+    logopts->integer = 0;
+    for (i = firstBot; i < firstBot + botCount; ++i) {
+        ents[i].r.svFlags |= SVF_BOT;
+        ents[i].inuse = qtrue;
+        clients[i].pers.connected = CON_CONNECTED;
+        clients[i].sess.sessionTeam = TEAM_AXIS;
+        lev->sortedClients[i] = i;
+    }
+    /* Idle bots can still have persistent fireteam membership. Make the
+     * first six a bots-only team so the first disconnect exercises its
+     * disband callback path. */
+    fireteamData_t *fireteam = &lev->fireTeams[0];
+    memset(fireteam->joinOrder, -1, sizeof(fireteam->joinOrder));
+    fireteam->inuse = qtrue;
+    fireteam->ident = 1;
+    for (i = 0; i < MAX_FIRETEAM_MEMBERS; ++i)
+        fireteam->joinOrder[i] = firstBot + i;
+    lev->numConnectedClients = firstBot + botCount;
+    disconnect_on_drop = 1;
+    reset_messages();
+    setargs(3, "say", "!botsoff", "0");
+    CHECK(check_command(&ents[0]));
+    disconnect_on_drop = 0;
+
+    CHECK(dropped == botCount);
+    CHECK(test_omnibot_enable->integer == 0 && test_omnibot_maxbots->integer == 0);
+    CHECK(!fireteam->inuse && fireteam->joinOrder[0] == -1);
+    for (i = firstBot; i < firstBot + botCount; ++i) {
+        CHECK(clients[i].pers.connected == CON_DISCONNECTED);
+        CHECK(!ents[i].inuse && !(ents[i].r.svFlags & SVF_BOT));
+    }
+    for (char *p = console_output; (p = strstr(p, warning)) != NULL; p += strlen(warning))
+        ++warnings;
+    for (char *p = console_output; (p = strstr(p, "FIXTURE_DISCONNECT_EVENT")) != NULL;
+         p += strlen("FIXTURE_DISCONNECT_EVENT"))
+        ++disconnect_events;
+    for (char *p = console_output; (p = strstr(p, "FIXTURE_FIRETEAM_LEFT_EVENT")) != NULL;
+         p += strlen("FIXTURE_FIRETEAM_LEFT_EVENT"))
+        ++fireteam_events;
+    CHECK(warnings == botCount && disconnect_events == botCount);
+    CHECK(fireteam_events == MAX_FIRETEAM_MEMBERS);
+    for (i = 0; i < MAX_FIRETEAM_MEMBERS; ++i) {
+        char event[80];
+        snprintf(event, sizeof(event), "FIXTURE_FIRETEAM_LEFT_EVENT %d\n", firstBot + i);
+        CHECK(strstr(console_output, event));
+    }
+    CHECK(queued_count == 1 && !strcmp(queued_console, "bot unload\n"));
+    setargs(2, "bot", "unload");
+    bot_console_command();
+    CHECK(!bot_loaded() && strstr(console_output, "FIXTURE_BOT_SHUTDOWN"));
+}
+#else
+static void test_bot_commands_without_omnibot(void) {
+    setup_clients();
+    snprintf(level3.flags, sizeof(level3.flags), "hiqQLpxgUABWe");
+    tyranny->integer = 1;
+    setargs(2, "say", "!botson");
+    CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
+    reset_messages();
+    setargs(2, "say", "!botsoff");
+    CHECK(check_command(&ents[0]) && message_contains(0, "does not include Omni-Bot support"));
+}
+#endif
+
 static void test_shutdown_gravity(void) {
     void (*frame)(void) = sym("G_nm_gravity_frame");
     void (*shutdown)(int) = sym("G_ShutdownGame");
@@ -3602,6 +3749,11 @@ int main(int argc, char **argv) {
     shrub = sym("g_shrubbot"); tyranny = sym("g_tyranny");
     reportfile = sym("g_ReportFile"); viewlevel = sym("g_viewreport_level"); adminlog = sym("g_logAdmin");
     game_state = sym("g_gamestate"); warmup_damage = sym("match_warmupDamage");
+#ifdef OMNIBOTS
+    test_omnibot_enable = sym("g_OmniBotEnable");
+    test_omnibot_maxbots = sym("g_OmniBotMaxBots");
+    test_client_disconnect = sym("ClientDisconnect");
+#endif
     check_command = sym("G_shrubbot_cmd_check"); say_command = sym("Cmd_Say_f");
     client_command = sym("ClientCommand"); find_clients = sym("ClientNumbersFromString");
     bit_set = sym("COM_BitSet"); bit_clear = sym("COM_BitClear"); bit_check = sym("COM_BitCheck");
@@ -3615,6 +3767,11 @@ int main(int argc, char **argv) {
     test_bits(); test_matches(); test_wars(); test_mass_and_spec(); test_spawn_rejections();
     test_console_print_safety(); test_safe_formatting_and_client_input();
     test_pickup_item_sentinel(); test_session_data(); test_team_packets(); test_game_packet_envelope(); test_xpsave_paths();
+#ifdef OMNIBOTS
+    test_bot_command_disconnect_path();
+#else
+    test_bot_commands_without_omnibot();
+#endif
     test_crazy_gravity(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
     test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
@@ -3641,7 +3798,7 @@ int main(int argc, char **argv) {
         snprintf(copy, sizeof(copy), "%s/players.sqlite3", test_mod_dir);
         CHECK(access(copy, F_OK) == 0);
     }
-    puts("game command/permission/report/packet/XP/Lua tests passed");
+    puts("game command/permission/report/packet/XP/Lua/bot tests passed");
     dlclose(module);
     remove_tree(home);
     return 0;

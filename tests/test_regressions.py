@@ -37,7 +37,7 @@ class NativeRegressionTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def compile_and_run(self, source, arguments=(), cxx=False, definitions=()):
+    def compile_and_run(self, source, arguments=(), cxx=False, definitions=(), env=None):
         compiler = shlex.split(os.environ.get("CXX" if cxx else "CC", "c++" if cxx else "cc"))
         output = Path(self.tmp.name) / Path(source).stem
         cmd = compiler + ["-std=gnu++11" if cxx else "-std=gnu11", "-fcommon", "-I", str(ROOT)]
@@ -46,7 +46,7 @@ class NativeRegressionTests(unittest.TestCase):
         cmd += [f"-D{item}" for item in definitions]
         cmd += [str(ROOT / "tests" / source), "-ldl", "-lm", "-o", str(output)]
         subprocess.run(cmd, cwd=ROOT, check=True)
-        subprocess.run([str(output), *(str(arg) for arg in arguments)], cwd=ROOT, check=True, timeout=30)
+        subprocess.run([str(output), *(str(arg) for arg in arguments)], cwd=ROOT, env=env, check=True, timeout=30)
 
     def test_invalid_build_variants_are_rejected(self):
         env = dict(os.environ, MAKEFLAGS="", MFLAGS="")
@@ -269,16 +269,92 @@ class NativeRegressionTests(unittest.TestCase):
         qshared = (ROOT / "src/game/q_shared.c").read_text()
         self.assertIn("Q_strncpyz: NULL dest", qshared)
 
+    def test_player_backpack_md3_triangle_indices_are_in_range(self):
+        """Every backpack triangle must reference vertices in its own surface.
+
+        The Axis engineer, field-ops, and medic meshes had a shader path
+        written over the start of their first triangle array. That left several
+        vertex indices pointing into the ASCII path, which can make the model
+        renderer read outside the surface's vertex list and draw stretched
+        geometry. Validate the serialized MD3 surfaces rather than relying only
+        on the four-byte IDP3/version header.
+        """
+        problems = []
+        backpacks = sorted((ROOT / "pak").rglob("acc/backpack.md3"))
+        self.assertTrue(backpacks, "no backpack meshes found")
+
+        for md3 in backpacks:
+            data = md3.read_bytes()
+            relative = md3.relative_to(ROOT).as_posix()
+            if len(data) < 108 or data[:4] != b"IDP3":
+                problems.append("%s: missing or truncated MD3 header" % relative)
+                continue
+
+            version, = struct.unpack_from("<i", data, 4)
+            surface_count, = struct.unpack_from("<i", data, 84)
+            surface_offset, = struct.unpack_from("<i", data, 100)
+            model_end, = struct.unpack_from("<i", data, 104)
+            if version != 15:
+                problems.append("%s: unsupported MD3 version %d" % (relative, version))
+                continue
+            if (surface_count < 0 or surface_offset < 108 or
+                    model_end < surface_offset or model_end > len(data)):
+                problems.append("%s: invalid MD3 surface table" % relative)
+                continue
+
+            for surface_index in range(surface_count):
+                if surface_offset + 108 > model_end:
+                    problems.append("%s: surface %d header is out of bounds"
+                                    % (relative, surface_index))
+                    break
+                header = data[surface_offset:surface_offset + 108]
+                if header[:4] != b"IDP3":
+                    problems.append("%s: surface %d has no IDP3 marker"
+                                    % (relative, surface_index))
+                    break
+                surface_name = header[4:68].split(b"\x00", 1)[0].decode("latin1")
+                num_vertices, num_triangles = struct.unpack_from("<ii", header, 80)
+                triangles_offset, = struct.unpack_from("<i", header, 88)
+                surface_end, = struct.unpack_from("<i", header, 104)
+                if (num_vertices < 0 or num_triangles < 0 or surface_end < 108 or
+                        surface_offset + surface_end > model_end):
+                    problems.append("%s: surface %r has invalid counts or end offset"
+                                    % (relative, surface_name))
+                    break
+                triangles_end = triangles_offset + num_triangles * 12
+                if triangles_offset < 108 or triangles_end > surface_end:
+                    problems.append("%s: surface %r has an out-of-bounds triangle array"
+                                    % (relative, surface_name))
+                    surface_offset += surface_end
+                    continue
+
+                for triangle_index in range(num_triangles):
+                    indices = struct.unpack_from(
+                        "<3i", data,
+                        surface_offset + triangles_offset + triangle_index * 12,
+                    )
+                    if min(indices) < 0 or max(indices) >= num_vertices:
+                        problems.append(
+                            "%s: surface %r triangle %d references %r with %d vertices"
+                            % (relative, surface_name, triangle_index, indices, num_vertices)
+                        )
+                        break
+                surface_offset += surface_end
+
+        self.assertFalse(problems, "invalid player backpack MD3 geometry: %s" % problems)
+
     def test_player_accessory_md3s_have_a_resolvable_shader(self):
         """Every backpack the game can attach must end up with real texture art.
 
-        The three Axis backpacks (engineer, fieldops, medic) once shipped with
-        an empty shader string, so the engine painted its yellow-and-black
-        placeholder. That was fixed by pointing them at the Axis soldier pack
-        texture -- but only surface 0 of each mesh was touched, and the other
-        surfaces kept their own names. Every Allied backpack, and the Axis
-        soldier and covert-ops ones, still referenced textures that exist
-        nowhere in this repo or in the upstream No Quarter assets.
+        The inherited MD3 shader references for these backpacks are not all
+        backed by texture files in this checkout. Their companion ``.skin``
+        files must map every mesh surface to a texture that is actually shipped;
+        the Axis variants reuse the soldier pack texture. A previous direct
+        binary rewrite of the first Axis surface used the wrong offset and
+        damaged its triangle indices, which the separate geometry regression
+        now checks. The Allied meshes and the Axis soldier and covert-ops meshes
+        also rely on their companion skins rather than every embedded shader
+        path resolving as a standalone texture.
 
         A backpack mesh has several surfaces and each carries its own shader
         name, so patching names one at a time is fragile. ``CG_RegisterAcc``
@@ -454,13 +530,47 @@ class NativeRegressionTests(unittest.TestCase):
 
     def test_game_commands_report_privacy_and_math(self):
         defs = ["GAMEDLL"]
+        env = None
         if WITH_LUA:
             defs.append("ET_LUA")
         if WITH_BOT:
             defs.append("OMNIBOTS")
+            fixture_dir = Path(self.tmp.name) / "omnibot-fixture"
+            fixture_dir.mkdir()
+            fixture = fixture_dir / "omnibot_et.so"
+            compiler = shlex.split(os.environ.get("CXX", "c++"))
+            subprocess.run(compiler + ["-std=gnu++11", "-fPIC", "-shared", "-I", str(ROOT),
+                                       str(ROOT / "tests/fixture_omnibot.cpp"), "-o", str(fixture)],
+                           cwd=ROOT, check=True, timeout=60)
+            env = dict(os.environ, NEWMOD_TEST_OMNIBOT_DIR=str(fixture_dir))
         if WITH_AUTO_GUID:
             defs.append("AUTO_GUID")
-        self.compile_and_run("game_commands.c", MODULES[:1], definitions=defs)
+        self.compile_and_run("game_commands.c", MODULES[:1], definitions=defs, env=env)
+
+    def test_bot_only_fireteam_disband_bounds_disconnect_callbacks(self):
+        fireteams = (ROOT / "src/game/g_fireteams.c").read_text()
+        cleanup = fireteams.split("void G_RemoveClientFromFireteams", 1)[1]
+        cleanup = cleanup.split("void G_InviteToFireTeam", 1)[0]
+        bot_only_disband = cleanup.split("if ( G_OnlyBotsInFireteam", 1)[1].split("} else {", 1)[0]
+        self.assertRegex(
+            bot_only_disband,
+            re.compile(
+                r"for\s*\(\s*j\s*=\s*0\s*;\s*j\s*<\s*MAX_FIRETEAM_MEMBERS"
+                r".*?if\s*\(\s*ft->joinOrder\[j\]\s*==\s*-1\s*\)\s*"
+                r"\{\s*break;\s*\}.*?Bot_Event_LeftFireTeam\s*\(\s*"
+                r"ft->joinOrder\[j\]\s*\);",
+                re.S,
+            ),
+        )
+        self.assertIn("memset( ft->joinOrder, -1, sizeof( ft->joinOrder ) );",
+                      bot_only_disband)
+
+        bot_interface = (ROOT / "src/game/g_etbot_interface.cpp").read_text()
+        left_event = bot_interface.split("void Bot_Event_LeftFireTeam", 1)[1]
+        left_event = left_event.split("void Bot_Event_InviteFireTeam", 1)[0]
+        for guard in ("_client < 0", "_client >= MAX_CLIENTS",
+                      "_client >= g_maxclients.integer", "!g_entities[_client].client"):
+            self.assertIn(guard, left_event)
 
     @unittest.skipUnless(platform.system() == "Linux" and platform.libc_ver()[0] == "glibc",
                          "fault preload uses glibc allocation hooks")
@@ -479,6 +589,28 @@ class NativeRegressionTests(unittest.TestCase):
                        cwd=ROOT, check=True)
         env = dict(os.environ, LD_PRELOAD=str(library), OVERZEALOUS_FAULT_ONLY="1")
         subprocess.run([str(harness), str(MODULES[0])], cwd=ROOT, env=env, check=True, timeout=30)
+
+    def test_map_vote_manual_drawing_uses_widescreen_offset(self):
+        source = (ROOT / "src/cgame/cg_debriefing.c").read_text()
+        draw = source.split("void CG_MapVoteList_Draw( panel_button_t* button ) {", 1)[1]
+        draw = draw.split("\nvoid CG_MapVote_VoteButton_Draw", 1)[0]
+
+        # The panel buttons are shifted by C_PanelButtonsSetup; the custom
+        # text and levelshot drawing in this function must use the same offset.
+        self.assertIn("C_PanelButtonsSetup( mapVoteButtons, cgs.wideXoffset );", source)
+        for expression in (
+            r"CG_Text_Paint_Ext\(\s*290\s*\+\s*cgs\.wideXoffset",
+            r"CG_DrawPic\(\s*DB_MAPVOTE_X2\s*\+\s*24\s*\+\s*cgs\.wideXoffset",
+            r"CG_Text_Paint_Ext\(\s*DB_MAPNAME_X\s*\+\s*4\s*\+\s*cgs\.wideXoffset",
+            r"CG_Text_Paint_Ext\(\s*DB_MAPNAME_X\s*\+\s*12\s*\+\s*cgs\.wideXoffset",
+            r"CG_Text_Paint_Ext\(\s*DB_MAPVOTE_X\s*\+\s*10\s*\+\s*10\s*\+\s*cgs\.wideXoffset",
+        ):
+            with self.subTest(expression=expression):
+                self.assertRegex(draw, expression)
+        self.assertEqual(
+            len(re.findall(r"CG_Text_Paint_Ext\(\s*DB_MAPVOTE_X2\s*\+\s*cgs\.wideXoffset", draw)),
+            2,
+        )
 
     def test_ui_edit_field_bounds(self):
         self.compile_and_run("ui_text.c", (MODULES[2], MODULES[1]), definitions=("UIDLL",))

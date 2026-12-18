@@ -1216,7 +1216,7 @@ void CG_MapVoteList_Draw( panel_button_t* button ) {
 	static vec4_t	acolor = { 1.0f, 1.0f, 1.0f, 1.0f };
 	int				diff;
 
-	CG_Text_Paint_Ext( 290, y2, button->font->scalex,
+	CG_Text_Paint_Ext( 290 + cgs.wideXoffset, y2, button->font->scalex,
 				button->font->scaley, button->font->colour,
 				( cgs.mapVoteMapY <= 0 ? "" :
 				va("Map %d of %d", cgs.mapVoteMapX + 1, cgs.mapVoteMapY)),
@@ -1238,7 +1238,7 @@ void CG_MapVoteList_Draw( panel_button_t* button ) {
 			trap_R_SetColor( acolor );
 			pic = trap_R_RegisterShaderNoMip( va( "levelshots/%s.tga", cgs.dbMaps[i + cgs.dbMapVoteListOffset]));
 			if ( pic ) {
-				CG_DrawPic( DB_MAPVOTE_X2+24, DB_MAPVOTE_Y2+2, 250, 177.0f/233.0f * 250, pic);
+				CG_DrawPic( DB_MAPVOTE_X2 + 24 + cgs.wideXoffset, DB_MAPVOTE_Y2+2, 250, 177.0f/233.0f * 250, pic);
 			}
 			trap_R_SetColor( NULL );
 			/*
@@ -1253,14 +1253,14 @@ void CG_MapVoteList_Draw( panel_button_t* button ) {
 			}
 			*/
 
-			CG_Text_Paint_Ext( DB_MAPVOTE_X2, y2, button->font->scalex,
+			CG_Text_Paint_Ext( DB_MAPVOTE_X2 + cgs.wideXoffset, y2, button->font->scalex,
 					button->font->scaley, button->font->colour,
 					va("Last Played             : %s",
 						(cgs.dbMapLastPlayed[i+cgs.dbMapVoteListOffset] == -1 ? "Never" : va("%d maps ago",
 						cgs.dbMapLastPlayed[i+cgs.dbMapVoteListOffset]))),
 					0, 0, 0, button->font->font );
 			y2 += 15;
-			CG_Text_Paint_Ext( DB_MAPVOTE_X2, y2, button->font->scalex,
+			CG_Text_Paint_Ext( DB_MAPVOTE_X2 + cgs.wideXoffset, y2, button->font->scalex,
 					button->font->scaley, button->font->colour,
 					va("Total Accumulated Votes : %d", cgs.dbMapTotalVotes[i+cgs.dbMapVoteListOffset]),
 					0, 0, 0, button->font->font );
@@ -1269,18 +1269,18 @@ void CG_MapVoteList_Draw( panel_button_t* button ) {
 			int key;
 			for ( key = 0; key < cgs.dbMapNumKeys; key++ ) {
 				if ( cgs.dbMapKeySlot[key] == i + cgs.dbMapVoteListOffset ) {
-					CG_Text_Paint_Ext( DB_MAPNAME_X + 4, y, button->font->scalex,
+					CG_Text_Paint_Ext( DB_MAPNAME_X + 4 + cgs.wideXoffset, y, button->font->scalex,
 						button->font->scaley, button->font->colour,
 						va( "^5%i", ( key + 1 ) % 10 ), 0, 0, 0, button->font->font );
 					break;
 				}
 			}
 		}
-		CG_Text_Paint_Ext( DB_MAPNAME_X + 12, y, button->font->scalex,
+		CG_Text_Paint_Ext( DB_MAPNAME_X + 12 + cgs.wideXoffset, y, button->font->scalex,
 				button->font->scaley, button->font->colour,
 				cgs.dbMapDispName[i + cgs.dbMapVoteListOffset],
 				0, 30, 0, button->font->font );
-		CG_Text_Paint_Ext( DB_MAPVOTE_X + 10 + 10, y, button->font->scalex,
+		CG_Text_Paint_Ext( DB_MAPVOTE_X + 10 + 10 + cgs.wideXoffset, y, button->font->scalex,
 				button->font->scaley, button->font->colour,
 				va("%d", cgs.dbMapVotes[i + cgs.dbMapVoteListOffset]),
 				0, 0, 0, button->font->font );
