@@ -63,7 +63,7 @@ static team_info *teams;
 static g_shrubbot_level_t **levels;
 static g_shrubbot_admin_t **admins;
 static g_shrubbot_ban_t **bans;
-static vmCvar_t *shrub, *tyranny, *reportfile, *viewlevel, *adminlog, *game_state, *warmup_damage, *season_cvar;
+static vmCvar_t *shrub, *tyranny, *reportfile, *viewlevel, *adminlog, *game_state, *warmup_damage, *season_cvar, *slash_kill, *fear_cvar;
 static char season_string[MAX_CVAR_VALUE_STRING] = "off";
 static qboolean (*check_command)(gentity_t *);
 static void (*say_command)(gentity_t *, int, qboolean);
@@ -274,6 +274,9 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         return 0;
     case G_LOCATE_GAME_DATA:
         CHECK(n == 5 && (gentity_t *)args[0] == ents && args[2] == sizeof(gentity_t));
+        return 0;
+    case G_POINT_CONTENTS:
+        CHECK(n == 2);
         return 0;
     case G_LINKENTITY:
         CHECK(n == 1);
@@ -558,6 +561,8 @@ static void setup_clients(void) {
     viewlevel->integer = 5;
     game_state->integer = GS_PLAYING;
     warmup_damage->integer = 0;
+    if (slash_kill) slash_kill->integer = 0;
+    if (fear_cvar) fear_cvar->integer = 2000;
     war_mask = 0; gravity_value = 800; gravity_sets = 0;
     snprintf(gravity_string, sizeof(gravity_string), "800");
     snprintf(season_string, sizeof(season_string), "off");
@@ -2568,11 +2573,91 @@ static void test_crazy_gravity(void) {
     restore(); CHECK(gravity_value == 925 && gravity_sets == 3);
 }
 
+static void prepare_season_test_player(int clientNum) {
+    ents[clientNum].inuse = qtrue;
+    ents[clientNum].s.eType = ET_PLAYER;
+    ents[clientNum].health = 100;
+    ents[clientNum].takedamage = qtrue;
+    ents[clientNum].flags &= ~FL_GODMODE;
+    clients[clientNum].pers.connected = CON_CONNECTED;
+    clients[clientNum].ps.stats[STAT_HEALTH] = 100;
+    clients[clientNum].ps.pm_type = PM_NORMAL;
+    clients[clientNum].ps.pm_flags &= ~PMF_LIMBO;
+    /* The headless harness has no loaded animation scripts; starting as a
+     * play-dead client keeps player_die on its real death path without them. */
+    clients[clientNum].ps.eFlags = EF_PLAYDEAD;
+    clients[clientNum].sess.sessionTeam = TEAM_AXIS;
+    clients[clientNum].lasthurt_client = clientNum;
+    clients[clientNum].lasthurt_time = 0;
+}
+
+static void init_season_death_entities(void) {
+    void (*init_free_entities)(void) = sym("G_InitFreeEntitiesChain");
+    /* GS_WARMUP below avoids requiring a fully loaded player animation model;
+     * the real player_die path still allocates its obituary event. */
+    init_free_entities();
+}
+
+static void test_season_forced_kills(void) {
+    void (*kill_players)(void) = sym("G_nm_season_kill_players");
+    int deaths_axis, deaths_allies;
+    setup_clients();
+    init_season_death_entities();
+    game_state->integer = GS_WARMUP;
+    lev->time = lev->timeCurrent = 5000; lev->framenum = 5;
+    prepare_season_test_player(0);
+    prepare_season_test_player(1);
+    prepare_season_test_player(2);
+    prepare_season_test_player(3);
+    clients[0].sess.sessionTeam = TEAM_AXIS;
+    clients[1].sess.sessionTeam = TEAM_ALLIES;
+    clients[2].sess.sessionTeam = TEAM_SPECTATOR;
+    clients[3].ps.pm_flags |= PMF_LIMBO;
+
+    /* Server-driven season kills ignore player /kill restrictions, but use
+     * the regular death pipeline and do not credit a recent enemy attacker. */
+    slash_kill->integer = SLASHKILL_NOKILL | SLASHKILL_NOPOISON |
+        SLASHKILL_NOINFIGHT | SLASHKILL_NOFREEZE | SLASHKILL_NOCOMBAT;
+    fear_cvar->integer = 10000;
+    clients[0].lasthurt_client = 1;
+    clients[0].lasthurt_time = lev->time - 1;
+    clients[1].lasthurt_client = 0;
+    clients[1].lasthurt_time = lev->time - 1;
+    lev->match_pause = 100;
+
+    kill_players();
+    CHECK(ents[0].health <= 0 && clients[0].ps.pm_type == PM_DEAD);
+    CHECK(ents[1].health <= 0 && clients[1].ps.pm_type == PM_DEAD);
+    CHECK(clients[0].pers.playerStats.suicides == 1);
+    CHECK(clients[1].pers.playerStats.suicides == 1);
+    CHECK(ents[2].health == 100); /* spectators have no active player skin */
+    CHECK(ents[3].health == 100); /* limbo players respawn with the new skin */
+    CHECK(clients[2].sess.deaths == 0 && clients[3].sess.deaths == 0);
+
+    deaths_axis = clients[0].sess.deaths;
+    deaths_allies = clients[1].sess.deaths;
+    kill_players(); /* dead players are skipped; the season switch is one-shot */
+    CHECK(clients[0].sess.deaths == deaths_axis);
+    CHECK(clients[1].sess.deaths == deaths_allies);
+    slash_kill->integer = 0;
+    fear_cvar->integer = 2000;
+    lev->match_pause = PAUSE_NONE;
+}
+
 static void test_season_command(void) {
     qboolean (*season)(gentity_t *, int) = sym("G_nm_season");
     int (*season_from_name)(const char *) = sym("G_nm_season_from_name");
     qboolean (*console_command)(void) = sym("ConsoleCommand");
+    void (*update_cvars)(void) = sym("G_UpdateCvars");
+    int deathsBefore[4];
     setup_clients();
+    init_season_death_entities();
+    game_state->integer = GS_WARMUP;
+    lev->time = lev->timeCurrent = 5000; lev->framenum = 5;
+    for (int i = 0; i < 4; ++i) {
+        prepare_season_test_player(i);
+        clients[i].sess.sessionTeam = (i & 1) ? TEAM_ALLIES : TEAM_AXIS;
+    }
 
     CHECK(season_from_name("off") == NM_SEASON_OFF);
     CHECK(season_from_name("CHRISTMAS") == NM_SEASON_CHRISTMAS);
@@ -2586,8 +2671,28 @@ static void test_season_command(void) {
     CHECK(check_command(&ents[0]));
     CHECK(lev->nmSeason == NM_SEASON_CHRISTMAS && !strcmp(season_string, "christmas"));
     CHECK(message_contains(-1, "10% higher jumps"));
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; ++i) {
         CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS);
+        CHECK(ents[i].health <= 0 && clients[i].ps.pm_type == PM_DEAD);
+        deathsBefore[i] = clients[i].sess.deaths;
+    }
+
+    /* Repeating the current season must not force another respawn. */
+    for (int i = 0; i < 4; ++i) prepare_season_test_player(i);
+    setargs(2, "say", "!season christmas");
+    CHECK(check_command(&ents[0]));
+    for (int i = 0; i < 4; ++i) {
+        CHECK(ents[i].health == 100 && clients[i].ps.pm_type == PM_NORMAL);
+        CHECK(clients[i].sess.deaths == deathsBefore[i]);
+    }
+    /* The engine reports trap_Cvar_Set back through G_UpdateCvars later in the
+     * frame; that echo of the same value must not issue another /kill. */
+    season_cvar->modificationCount += 1;
+    update_cvars();
+    for (int i = 0; i < 4; ++i) {
+        CHECK(ents[i].health == 100 && clients[i].ps.pm_type == PM_NORMAL);
+        CHECK(clients[i].sess.deaths == deathsBefore[i]);
+    }
 
     setargs(2, "say", "!season winter");
     CHECK(!season(&ents[0], 1));
@@ -2625,6 +2730,30 @@ static void test_season_command(void) {
     for (int i = 0; i < 4; ++i)
         CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_OFF);
     CHECK(message_contains(-1, "normal gameplay"));
+
+    /* A direct server cvar change must update both the active mode and the
+     * persistent state consumed by predicted movement, just like !season. */
+    setup_clients();
+    init_season_death_entities();
+    game_state->integer = GS_WARMUP;
+    lev->time = lev->timeCurrent = 5000; lev->framenum = 5;
+    for (int i = 0; i < 4; ++i) prepare_season_test_player(i);
+    setargs(0);
+    snprintf(season_string, sizeof(season_string), "halloween");
+    season_cvar->modificationCount += 1;
+    update_cvars();
+    CHECK(lev->nmSeason == NM_SEASON_HALLOWEEN);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_HALLOWEEN);
+        CHECK(ents[i].health <= 0 && clients[i].ps.pm_type == PM_DEAD);
+    }
+
+    /* The cvar modification is consumed once; it must not kill again. */
+    for (int i = 0; i < 4; ++i) prepare_season_test_player(i);
+    update_cvars();
+    for (int i = 0; i < 4; ++i)
+        CHECK(ents[i].health == 100 && clients[i].ps.pm_type == PM_NORMAL);
+
     setargs(0); /* do not leave console tokens/messages for later native-module tests */
     reset_messages();
 }
@@ -4019,6 +4148,8 @@ int main(int argc, char **argv) {
     reportfile = sym("g_ReportFile"); viewlevel = sym("g_viewreport_level"); adminlog = sym("g_logAdmin");
     game_state = sym("g_gamestate"); warmup_damage = sym("match_warmupDamage");
     season_cvar = sym("g_nmSeason");
+    slash_kill = sym("g_slashKill");
+    fear_cvar = sym("g_fear");
 #ifdef OMNIBOTS
     test_omnibot_enable = sym("g_OmniBotEnable");
     test_omnibot_maxbots = sym("g_OmniBotMaxBots");
@@ -4045,7 +4176,7 @@ int main(int argc, char **argv) {
 #else
     test_bot_commands_without_omnibot();
 #endif
-    test_crazy_gravity(); test_season_command(); test_shake(); test_splat_and_smite();
+    test_crazy_gravity(); test_season_forced_kills(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
     test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();

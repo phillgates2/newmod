@@ -2902,8 +2902,12 @@ void ClientEndFrame( gentity_t *ent )
 
 	ent->s.loopSound = 0;
 
-	// set the latest infor
+	// set the latest info
 	BG_PlayerStateToEntityState( &ent->client->ps, &ent->s, level.time, qfalse );
+	/* NewMod: ClientEndFrame runs for bots even when they supplied no usercmd
+	 * this frame. Reapply invisibility after this state sync as well, otherwise
+	 * ET_PLAYER overwrites the ClientThink-side hide before the next snapshot. */
+	G_nm_invis_apply( ent );
 
 	// DHM - Nerve :: If it's been a couple frames since being revived, and props_frame_state
 	//					wasn't reset, go ahead and reset it

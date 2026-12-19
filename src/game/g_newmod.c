@@ -66,6 +66,22 @@ int G_nm_season_from_name(const char *name) {
 	return -1;
 }
 
+/* A season switch changes player appearances and predicted state. Force the
+ * normal /kill death flow for every living, connected team player so they
+ * respawn with the new skins; spectators and players already in limbo do not
+ * need a reset. */
+void G_nm_season_kill_players(void) {
+	int i;
+	for (i = 0; i < level.maxclients && i < MAX_CLIENTS; ++i) {
+		gentity_t *player = &g_entities[i];
+		if (!player->inuse || !player->client ||
+			player->client->pers.connected != CON_CONNECTED) {
+			continue;
+		}
+		G_nm_season_kill_player(player);
+	}
+}
+
 static qboolean NM_EligibleTarget(gentity_t *actor, gentity_t *victim) {
 	int team;
 	if (!victim || !victim->inuse || !victim->client ||
@@ -270,6 +286,7 @@ qboolean G_nm_crazygravity(gentity_t *ent, int skiparg) {
 qboolean G_nm_season(gentity_t *ent, int skiparg) {
 	char action[32];
 	qboolean fromConsole = (ent == NULL);
+	qboolean changed;
 	int argc = fromConsole ? trap_Argc() : Q_SayArgc() - skiparg;
 	int season, i;
 
@@ -290,6 +307,7 @@ qboolean G_nm_season(gentity_t *ent, int skiparg) {
 	}
 	season = G_nm_season_from_name(action);
 	if (season < NM_SEASON_OFF || season >= NM_SEASON_COUNT) goto usage;
+	changed = level.nmSeason != season;
 
 	level.nmSeason = season;
 	trap_Cvar_Set("g_nmSeason", nmSeasonNames[season]);
@@ -298,6 +316,7 @@ qboolean G_nm_season(gentity_t *ent, int skiparg) {
 		if (g_entities[i].client && g_entities[i].inuse)
 			g_entities[i].client->ps.persistant[PERS_NM_SEASON] = season;
 	}
+	if (changed) G_nm_season_kill_players();
 
 	SP(va("^dseason: ^9%s^7: %s\n", nmSeasonNames[season], nmSeasonTwists[season]));
 	AP(va("chat \"^dSeason mode: ^9%s^7 (%s)\"", nmSeasonNames[season], nmSeasonTwists[season]));

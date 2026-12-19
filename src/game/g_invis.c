@@ -14,8 +14,10 @@
  *
  *   - The flag lives on the server (gclient_t.nmInvisible), not on the
  *     client, so a player cannot clear it by editing their config.
- *   - It is re-applied on every ClientThink, so a respawn or a limbo round
- *     trip cannot quietly leave the entity type wrong.
+ *   - It is re-applied after player-state conversion in ClientThink,
+ *     ClientEndFrame, and ClientSpawn. The end-of-frame sync can otherwise
+ *     restore ET_PLAYER after ClientThink, while spawn conversions can undo
+ *     the change across respawn or limbo transitions.
 
  * The cost of this approach is that an invisible player is invisible to
  * everyone, including their own team and including someone following them in
@@ -43,15 +45,14 @@ static void G_nm_invis_notify(gentity_t *victim, qboolean on) {
 							  on ? "invisible" : "visible again"));
 }
 
-/* Called from ClientThink after BG_PlayerStateToEntityState has chosen an
- * entity type for this frame. If the player is marked invisible, overrule it.
- * Spectators are left alone: they are already undrawn and forcing the type
- * here would fight the spectator handling. */
+/* Player-state conversion resets a live player to ET_PLAYER. ClientEndFrame
+ * runs after ClientThink for every connected client, including bots, and spawn
+ * paths perform additional conversions; reapply after those writes. Spectators
+ * keep their normal entity handling. When the flag is clear, leave the
+ * converted type untouched (dead and limbo players also use ET_INVISIBLE). */
 void G_nm_invis_apply(gentity_t *ent) {
-	if (!ent || !ent->client || !ent->client->nmInvisible) {
-		return;
-	}
-	if (ent->client->sess.sessionTeam == TEAM_SPECTATOR) {
+	if (!ent || !ent->client || ent->client->sess.sessionTeam == TEAM_SPECTATOR ||
+		!ent->client->nmInvisible) {
 		return;
 	}
 	ent->s.eType = ET_INVISIBLE;

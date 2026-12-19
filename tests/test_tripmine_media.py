@@ -82,6 +82,21 @@ class TripmineMediaTests(unittest.TestCase):
             self.assertGreater(audio.getframerate(), 0)
             self.assertGreater(audio.getnframes(), 0)
 
+    def test_server_snapshot_and_cgame_draw_tripmine_model_and_armed_beam(self):
+        server = (ROOT / "src/game/g_main.c").read_text()
+        cgame = (ROOT / "src/cgame/cg_ents.c").read_text()
+        weapon = (ROOT / "src/game/g_weapon.c").read_text()
+        self.assertIn("G_LandmineSnapshotCallback( entityNum, clientNum )", server)
+        self.assertIn("bomb->s.weapon\t\t\t\t= WP_TRIPMINE", weapon)
+        self.assertIn("ent->s.modelindex2 = 1", weapon)
+        self.assertIn(
+            "cent->currentState.weapon == WP_TRIPMINE && cent->currentState.eType == ET_MISSILE",
+            cgame,
+        )
+        self.assertIn("if ( s1->modelindex2 )", cgame)
+        self.assertIn("CG_TripmineLaser( cent );", cgame)
+        self.assertIn("VectorCopy( s1->origin2, beam.oldorigin );", cgame)
+
     def test_newmod_beam_and_source_attribution_are_preserved(self):
         shader = (PAK / "scripts/newmod_tripmine.shader").read_text()
         self.assertIn("map $whiteimage", shader)

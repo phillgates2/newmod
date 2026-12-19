@@ -2626,6 +2626,7 @@ void G_UpdateCvars( void ) {
 					trap_SetConfigstring( CS_FILTERCAMS, va( "%i", g_filtercams.integer ) );
 				}
 				else if( cv->vmCvar == &g_nmSeason ) {
+					int oldSeason = level.nmSeason;
 					int season = G_nm_season_from_name( g_nmSeason.string );
 					if( season < NM_SEASON_OFF || season >= NM_SEASON_COUNT ) {
 						trap_Cvar_Set( "g_nmSeason", "off" );
@@ -2633,6 +2634,13 @@ void G_UpdateCvars( void ) {
 						season = NM_SEASON_OFF;
 					}
 					level.nmSeason = season;
+					/* Keep predicted movement state in step for cvar-driven
+					 * changes too; !season updates these clients directly. */
+					for (int clientNum = 0; clientNum < level.maxclients && clientNum < MAX_CLIENTS; ++clientNum) {
+						if (g_entities[clientNum].client && g_entities[clientNum].inuse)
+							g_entities[clientNum].client->ps.persistant[PERS_NM_SEASON] = season;
+					}
+					if (oldSeason != season) G_nm_season_kill_players();
 				}
 
 				else if( cv->vmCvar == &g_spawntimeMinPlayers ) {

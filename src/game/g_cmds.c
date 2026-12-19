@@ -1346,7 +1346,7 @@ void Cmd_Noclip_f( gentity_t *ent ) {
 Cmd_Kill_f
 =================
 */
-void Cmd_Kill_f( gentity_t *ent ) {
+static void Cmd_Kill_f_internal( gentity_t *ent, qboolean seasonReset ) {
 	gentity_t *attacker;
 
 	if(ent->health <= 0) {
@@ -1357,48 +1357,54 @@ void Cmd_Kill_f( gentity_t *ent ) {
 			return;
 		}
 #endif
-		SP("^9You must be alive to use ^3/kill.\n");
+		if (!seasonReset) SP("^9You must be alive to use ^3/kill.\n");
 		return;
 	}
 
+	/* A season refresh is a server-requested respawn, not a player command.
+	 * Do not let g_slashKill settings prevent the new appearance from loading. */
+	if (!seasonReset) {
 #ifdef OMNIBOTS
-	if ( !(ent->r.svFlags & SVF_BOT) )
-	{
+		if ( !(ent->r.svFlags & SVF_BOT) )
+		{
 #endif
-		if( g_slashKill.integer & SLASHKILL_NOKILL ) {
-			SP("^3/kill ^9is disabled on this server.\n");
+			if( g_slashKill.integer & SLASHKILL_NOKILL ) {
+				SP("^3/kill ^9is disabled on this server.\n");
+				return;
+			}
+#ifdef OMNIBOTS
+		}
+#endif
+		if((g_slashKill.integer & SLASHKILL_NOPOISON) &&
+			ent->client->ps.eFlags & EF_POISONED) {
+			SP("^3/kill ^9is disabled while you are poisoned.\n");
 			return;
 		}
-#ifdef OMNIBOTS
-	}
-#endif
-	if((g_slashKill.integer & SLASHKILL_NOPOISON) &&
-		ent->client->ps.eFlags & EF_POISONED) {
-		SP("^3/kill ^9is disabled while you are poisoned.\n");
-		return;
-	}
-	if((g_slashKill.integer & SLASHKILL_NOINFIGHT) &&
-		(level.time - ent->client->lasthurt_time) < INFIGHT_TIME ) {
-		SP("^3/kill ^9is disabled on this server while being in a fight.\n");
-		return;
-	}
-	// NewMod, Arena.ai, 2026-12-05: no /kill during combat, for everyone
-	// (bots included). G_NM_MarkCombat covers trip mines and other explosives.
-	if( g_slashKill.integer & SLASHKILL_NOCOMBAT ) {
-		int left = G_NM_CombatSecondsLeft( ent->client );
-		if( left > 0 ) {
-			SP(va("^3/kill ^9is disabled during combat. Wait ^3%d ^9more second%s.\n", left, left == 1 ? "" : "s"));
+		if((g_slashKill.integer & SLASHKILL_NOINFIGHT) &&
+			(level.time - ent->client->lasthurt_time) < INFIGHT_TIME ) {
+			SP("^3/kill ^9is disabled on this server while being in a fight.\n");
+			return;
+		}
+		// NewMod, Arena.ai, 2026-12-05: no /kill during combat, for everyone
+		// (bots included). G_NM_MarkCombat covers trip mines and other explosives.
+		if( g_slashKill.integer & SLASHKILL_NOCOMBAT ) {
+			int left = G_NM_CombatSecondsLeft( ent->client );
+			if( left > 0 ) {
+				SP(va("^3/kill ^9is disabled during combat. Wait ^3%d ^9more second%s.\n", left, left == 1 ? "" : "s"));
+				return;
+			}
+		}
+		if((g_slashKill.integer & SLASHKILL_NOFREEZE) &&
+			ent->client->freezed ) {
+			SP("^3/kill ^9is disabled while frozen.\n");
 			return;
 		}
 	}
-	if((g_slashKill.integer & SLASHKILL_NOFREEZE) &&
-		ent->client->freezed ) {
-		SP("^3/kill ^9is disabled while frozen.\n");
-		return;
-	}
+	/* The forced server-side season reset bypasses the regular pause gate; the
+	 * active team and alive/limbo checks still protect ineligible clients. */
 	if(ent->client->sess.sessionTeam == TEAM_SPECTATOR ||
 	  (ent->client->ps.pm_flags & PMF_LIMBO) ||
-	  ent->health <= 0 || level.match_pause != PAUSE_NONE) {
+	  ent->health <= 0 || (!seasonReset && level.match_pause != PAUSE_NONE)) {
 		return;
 	}
 	ent->client->pers.slashKill = qtrue;
@@ -1408,10 +1414,12 @@ void Cmd_Kill_f( gentity_t *ent ) {
 	// TTimo - if using /kill while at MG42
 	ent->client->ps.persistant[PERS_HWEAPON_USE] = 0;
 
-	attacker = &level.gentities[ent->client->lasthurt_client];
+	attacker = seasonReset ? ent : &level.gentities[ent->client->lasthurt_client];
 
+	// A system-triggered season reset is always a suicide; don't credit a
+	// recent enemy attacker merely because the server switched appearances.
 	// tjw: put an end to /kill binding stat whores.
-	if(g_fear.integer && attacker && attacker->client &&
+	if(!seasonReset && g_fear.integer && attacker && attacker->client &&
 		(level.time - ent->client->lasthurt_time) < g_fear.integer &&
 		attacker->client->sess.sessionTeam != ent->client->sess.sessionTeam &&
 		attacker->health > 0)
@@ -1423,6 +1431,23 @@ void Cmd_Kill_f( gentity_t *ent ) {
 	else {
 		player_die(ent, ent, ent, (g_gamestate.integer == GS_PLAYING) ? 100000 : 135, MOD_SUICIDE);
 	}
+}
+
+void Cmd_Kill_f( gentity_t *ent ) {
+	Cmd_Kill_f_internal(ent, qfalse);
+}
+
+/* Keep the normal /kill death pipeline for the season appearance refresh, but
+ * treat it as a forced server action rather than a player-issued command. */
+void G_nm_season_kill_player( gentity_t *ent ) {
+	if (!ent || !ent->inuse || !ent->client ||
+		ent->client->pers.connected != CON_CONNECTED || ent->health <= 0 ||
+		(ent->client->ps.pm_flags & PMF_LIMBO) ||
+		(ent->client->sess.sessionTeam != TEAM_AXIS &&
+		 ent->client->sess.sessionTeam != TEAM_ALLIES)) {
+		return;
+	}
+	Cmd_Kill_f_internal(ent, qtrue);
 }
 
 void G_TeamDataForString( const char* teamstr, int clientNum, team_t* team, spectatorState_t* sState, int* specClient ) {

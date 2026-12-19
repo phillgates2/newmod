@@ -9,6 +9,21 @@
 NewMod change log
 =================
 
+2026-12-11 (frame-state and seasonal synchronization fixes) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Reapply admin invisibility after `ClientEndFrame` and spawn state conversions;
+  the end-of-frame conversion previously restored `ET_PLAYER`, undoing the
+  `ClientThink` result before snapshots. Omni-Bot now excludes flagged hidden
+  players from its sensed-entity categories.
+* Direct `g_nmSeason` cvar changes now update connected players' predicted
+  movement state immediately, matching `!season`; the serverinfo configstring
+  remains the source for cgame appearance changes. A real season transition now
+  forces each living Axis/Allies player through the normal `/kill` death and
+  respawn flow once so the new skins load, regardless of player `/kill` locks;
+  spectators and players already in limbo are left alone.
+* Extended regression coverage across tripmine placement, arming, snapshot
+  visibility, model registration references and the client laser draw gate.
+
 2026-12-11 (0.9 release version) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * The game/client handshake now reports `Overzealous 0.9`, while the
