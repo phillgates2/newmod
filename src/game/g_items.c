@@ -944,6 +944,14 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 }
 
 
+// NewMod: the New Year mode gives a small 10% bonus on ammunition pickups.
+static int G_nm_season_ammo_quantity( int quantity ) {
+	if( level.nmSeason == NM_SEASON_NEWYEAR && quantity > 0 ) {
+		quantity += quantity / 10;
+	}
+	return quantity;
+}
+
 // jaquboss, unobsolete IT_AMMO
 int Pickup_Ammo( gentity_t *ent, gentity_t *other ) {
 	int			quantity;
@@ -958,7 +966,7 @@ int Pickup_Ammo( gentity_t *ent, gentity_t *other ) {
 
 	// JPW NERVE -- magic ammo for any two-handed weapon
 	if( ent->item->giTag == WP_AMMO ) {
-		AddMagicAmmo( other, ent->count * multiplier ); // jaquboss
+		AddMagicAmmo( other, G_nm_season_ammo_quantity( ent->count * multiplier ) ); // jaquboss
 
 		if ( ent->s.density == 2 ) {
 			// multi-stage health first stage
@@ -976,6 +984,7 @@ int Pickup_Ammo( gentity_t *ent, gentity_t *other ) {
 		quantity = ent->item->quantity * multiplier;
 	}
 
+	quantity = G_nm_season_ammo_quantity( quantity );
 	Add_Ammo( other, ent->item->giTag, quantity, qfalse );
 
 	if ( ent->s.density == 2 ) {

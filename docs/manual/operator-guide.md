@@ -22,6 +22,14 @@ skin, selected icon and set sound. Bouncing Betty uses 275 splash damage and a
 retain required source acknowledgements and close with a visitor thank-you and
 the Overzealous Gamers Discord invite.
 
+Seasonal modes are available through the shrubbot `q` flag:
+`!season christmas|easter|halloween|newyear|off`. The same `season <mode>` or
+`!season <mode>` command is available from the server console. Christmas gives
+10% higher jumps, Easter 5% faster movement, Halloween 10% lighter gravity,
+and New Year 10% more ammunition from pickups. Each mode also supplies Allied
+and Axis player skins plus Thompson, MP40 and ammo-pack seasonal appearances;
+`off` immediately restores normal gameplay and appearances.
+
 `GAME_VERSION` and `mod_version` now advertise `Overzealous 0.8` and `0.8`.
 Update client and server modules together because their game-version handshake
 must match.

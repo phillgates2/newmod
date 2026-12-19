@@ -121,6 +121,14 @@ void CG_ParseServerinfo( void ) {
 		trap_Cvar_Update( &cg_gameType );
 	}
 	cgs.timelimit = atof( Info_ValueForKey( info, "timelimit" ) );
+	{
+		const char *season = Info_ValueForKey( info, "g_nmSeason" );
+		if( !Q_stricmp( season, "christmas" ) ) cgs.nmSeason = NM_SEASON_CHRISTMAS;
+		else if( !Q_stricmp( season, "easter" ) ) cgs.nmSeason = NM_SEASON_EASTER;
+		else if( !Q_stricmp( season, "halloween" ) ) cgs.nmSeason = NM_SEASON_HALLOWEEN;
+		else if( !Q_stricmp( season, "newyear" ) ) cgs.nmSeason = NM_SEASON_NEWYEAR;
+		else cgs.nmSeason = NM_SEASON_OFF;
+	}
 	cgs.maxclients = atoi( Info_ValueForKey( info, "sv_maxclients" ) );
 	mapname = Info_ValueForKey( info, "mapname" );
 	Q_strncpyz( cgs.rawmapname, mapname, sizeof(cgs.rawmapname) );
@@ -352,6 +360,7 @@ void CG_ParseNQinfo( void ) {
 			for( i = WP_NONE; i < WP_NUM_WEAPONS; i++ ) {
 				BG_RegisterWeapon( i, qtrue );
 			}
+			CG_RegisterSeasonalWeaponSkins();
 		}
 	}
 

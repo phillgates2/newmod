@@ -3,11 +3,15 @@
 static int (*dbopen)(const char *,sqlite3 **);
 static int (*dbexec)(sqlite3 *,const char *,int (*)(void *,int,char **,char **),void *,char **);
 static int (*dbclose)(sqlite3 *);
+static void (*dbfree)(void *);
 static int db_result(void *out,int n,char **values,char **names) {
     (void)names; CHECK(n>0); *(long long *)out=values[0]?strtoll(values[0],NULL,10):0;return 0;
 }
 static long long db_number(sqlite3 *db,const char *sql) {
-    long long value=-1;CHECK(dbexec(db,sql,db_result,&value,NULL)==SQLITE_OK);return value;
+    long long value=-1;char *error=NULL;int rc=dbexec(db,sql,db_result,&value,&error);
+    if(rc!=SQLITE_OK)fprintf(stderr,"SQLite query failed (rc=%d): %s; SQL: %s\n",rc,error?error:"no detail",sql);
+    if(error&&dbfree)dbfree(error);
+    CHECK(rc==SQLITE_OK);return value;
 }
 static int db_text_result(void *out,int n,char **values,char **names) {
     (void)names;CHECK(n>0);snprintf((char *)out,80,"%s",values[0]?values[0]:"");return 0;
@@ -163,7 +167,7 @@ static void test_playerdb(void) {
     qboolean (*write_xp)(gentity_t *)=sym("G_DB_WriteXP");
     qboolean (*read_xp)(gentity_t *,time_t *,float *)=sym("G_DB_ReadXP");
     void (*reset_xp)(void)=sym("G_DB_ResetXP"),(*cleanup)(void)=sym("G_shrubbot_cleanup");
-    dbopen=sym("sqlite3_open");dbexec=sym("sqlite3_exec");dbclose=sym("sqlite3_close");
+    dbopen=sym("sqlite3_open");dbexec=sym("sqlite3_exec");dbclose=sym("sqlite3_close");dbfree=sym("sqlite3_free");
     setup_clients();require_admin_auth=0;player_db=1;
     /* setup_clients installs static fixtures: never hand them to free(). */
     memset(levels,0,sizeof(*levels)*(MAX_SHRUBBOT_LEVELS+1));
@@ -329,7 +333,7 @@ static void test_playerdb(void) {
     close_db();cleanup();
     CHECK(dbexec(db,"PRAGMA user_version=999",NULL,NULL,NULL)==SQLITE_OK);
     init();CHECK(!healthy());CHECK(db_number(db,"PRAGMA user_version")==999);close_db();
-    CHECK(dbexec(db,"PRAGMA user_version=3",NULL,NULL,NULL)==SQLITE_OK);CHECK(dbclose(db)==SQLITE_OK);
+    CHECK(dbexec(db,"PRAGMA user_version=3",NULL,NULL,NULL)==SQLITE_OK);CHECK(dbclose(db)==SQLITE_OK);db=NULL;
     /* Explicit legacy migration in a separate private profile, not boot fallback. */
     CHECK(setenv("OZ_SECURITY_PROFILE","db-import-fixture",1)==0);
     init();CHECK(!healthy());cfg_fixture=1;cfg_missing=0;
@@ -345,7 +349,7 @@ static void test_playerdb(void) {
     CHECK(healthy()&&load()&&admins[0]->level==0);
     CHECK(db_number(db,"SELECT last_seen FROM players")==0);
     CHECK(db_number(db,"SELECT count(*) FROM sanctions")==2);
-    CHECK(dbclose(db)==SQLITE_OK);
+    CHECK(dbclose(db)==SQLITE_OK);db=NULL;
     close_db();cleanup();
     /* First start fills a new store automatically (g_main calls AutoInit). */
     void (*auto_init)(void)=sym("G_DB_AutoInit");
@@ -417,6 +421,8 @@ static void test_playerdb(void) {
         void (*init_scope2)(void)=sym("G_OZ_InitScope");
         cleanup();init();auto_init();oz_reset2(-1);init_scope2();
         CHECK(healthy()&&load());
+        snprintf(path,sizeof(path),"%s/players.sqlite3",test_mod_dir);
+        CHECK(dbopen(path,&db)==SQLITE_OK); /* fresh handle for the reset default-profile database */
     }
     {
         qboolean (*trusted)(gentity_t *)=sym("G_OZ_AdminTrusted");
@@ -550,6 +556,7 @@ static void test_playerdb(void) {
         for(int k=0;k<MAX_SHRUBBOT_BANS&&bans[k];++k)free(bans[k]);
         memset(bans,0,sizeof(void *)*(MAX_SHRUBBOT_BANS+1));
     }
+    CHECK(dbclose(db)==SQLITE_OK);db=NULL;
     close_db();cleanup();player_db=0;init();CHECK(healthy());
     puts("unified SQLite: persistence, migration, rollback, permissions, XP, privacy and backup passed");
 }

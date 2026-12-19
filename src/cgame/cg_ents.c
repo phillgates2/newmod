@@ -673,6 +673,10 @@ static void CG_Item( centity_t *cent ) {
 				ent.customSkin = cg_weapons[item->giTag].weaponModel[W_PU_MODEL].skin[TEAM_ALLIES];
 					else
 				ent.customSkin = cg_weapons[item->giTag].weaponModel[W_PU_MODEL].skin[0];
+				if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+					cg_weapons[item->giTag].weaponModel[W_PU_MODEL].seasonSkins[cgs.nmSeason] ) {
+					ent.customSkin = cg_weapons[item->giTag].weaponModel[W_PU_MODEL].seasonSkins[cgs.nmSeason];
+				}
 
 				if( item->giTag == WP_AMMO ) {
 					if( cent->currentState.density == 3 ) {

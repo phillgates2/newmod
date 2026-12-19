@@ -1776,6 +1776,7 @@ static void CG_RegisterGraphics( void ) {
 	for( i = WP_NONE; i < WP_NUM_WEAPONS; ++i ) {
 		BG_RegisterWeapon( i, qfalse ); // jaquboss
 	}
+	CG_RegisterSeasonalWeaponSkins();
 
 	CG_LoadingString( ":items:" );
 	for ( i = 1 ; i < bg_numItems ; ++i ) {

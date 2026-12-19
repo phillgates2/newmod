@@ -643,6 +643,7 @@ typedef struct partModel_s {
 typedef struct weaponModel_s {
 	qhandle_t	model[3];			// 0: neutral, 1: axis, 2: allied
 	qhandle_t	skin[3];			// 0: neutral, 1: axis, 2: allied
+	qhandle_t	seasonSkins[NM_SEASON_COUNT];	// NewMod: seasonal override skins, 0 is the normal appearance
 } weaponModel_t;
 
 // each WP_* weapon enum has an associated weaponInfo_t
@@ -1964,6 +1965,7 @@ typedef struct cgs_s
 	// parsed from serverinfo
 	gametype_t			gametype;
 	int					antilag;
+	int					nmSeason;
 
 	float				timelimit;				// NERVE - SMF - made this a float
 	int					maxclients;
@@ -2782,6 +2784,7 @@ void CG_RailTrail2( vec3_t color, vec3_t start, vec3_t end, int index, int sideN
 void CG_GrappleTrail( centity_t *ent, const weaponInfo_t *wi );
 void CG_AddViewWeapon (playerState_t *ps);
 void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent );
+void CG_RegisterSeasonalWeaponSkins( void );
 
 void CG_OutOfAmmoChange( qboolean allowforceswitch );
 

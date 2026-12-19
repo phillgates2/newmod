@@ -1305,6 +1305,45 @@ void CG_RegisterItemVisuals( int itemNum ) {
 }
 
 /*
+====================
+CG_RegisterSeasonalWeaponSkins
+
+Register lightweight, data-driven texture overrides for selected weapon and
+ammo-pack models. The overrides are selected at draw time, so changing the
+server season does not require a client restart or weapon re-registration.
+====================
+*/
+void CG_RegisterSeasonalWeaponSkins( void ) {
+	static const char *const seasonNames[NM_SEASON_COUNT] = {
+		"off", "christmas", "easter", "halloween", "newyear"
+	};
+	static const struct {
+		weapon_t weapon;
+		const char *skinPath;
+	} seasonalMedia[] = {
+		{ WP_THOMPSON, "models/weapons2/thompson/seasonal_%s.skin" },
+		{ WP_MP40, "models/weapons2/mp40/seasonal_%s.skin" },
+		{ WP_AMMO, "models/multiplayer/ammopack/seasonal_%s.skin" }
+	};
+	int i, season, viewType;
+
+	for( i = 0; i < (int)(sizeof(seasonalMedia) / sizeof(seasonalMedia[0])); ++i ) {
+		weaponInfo_t *weapon = &cg_weapons[seasonalMedia[i].weapon];
+		for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+			qhandle_t skin = trap_R_RegisterSkin( va( seasonalMedia[i].skinPath, seasonNames[season] ) );
+			if( !skin ) {
+				CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal skin '%s'\n",
+					va( seasonalMedia[i].skinPath, seasonNames[season] ) );
+				continue;
+			}
+			for( viewType = 0; viewType < W_NUM_TYPES; ++viewType ) {
+				weapon->weaponModel[viewType].seasonSkins[season] = skin;
+			}
+		}
+	}
+}
+
+/*
 ========================================================================================
 
 VIEW WEAPON
@@ -1951,6 +1990,10 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 			gun.customSkin = weapon->weaponModel[W_FP_MODEL].skin[TEAM_ALLIES];
 		else
 			gun.customSkin = weapon->weaponModel[W_FP_MODEL].skin[0];	// if not loaded it's 0 so doesn't do any harm
+		if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			weapon->weaponModel[W_FP_MODEL].seasonSkins[cgs.nmSeason] ) {
+			gun.customSkin = weapon->weaponModel[W_FP_MODEL].seasonSkins[cgs.nmSeason];
+		}
 	}
 	// Third Person
 	else {
@@ -1973,6 +2016,10 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 			gun.customSkin = weapon->weaponModel[W_TP_MODEL].skin[TEAM_ALLIES];
 		else
 			gun.customSkin = weapon->weaponModel[W_TP_MODEL].skin[0];	// if not loaded it's 0 so doesn't do any harm
+		if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			weapon->weaponModel[W_TP_MODEL].seasonSkins[cgs.nmSeason] ) {
+			gun.customSkin = weapon->weaponModel[W_TP_MODEL].seasonSkins[cgs.nmSeason];
+		}
 
 	}
 

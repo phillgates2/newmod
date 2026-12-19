@@ -818,7 +818,8 @@ static qboolean PM_CheckJump( void ) {
 	pm->ps->pm_flags |= PMF_JUMP_HELD;
 
 	pm->ps->groundEntityNum = ENTITYNUM_NONE;
-	pm->ps->velocity[2] = JUMP_VELOCITY;
+	pm->ps->velocity[2] = JUMP_VELOCITY *
+		(pm->ps->persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS ? 1.10f : 1.0f);
 
 	if ( pm->cmd.forwardmove >= 0 ) {
 		BG_AnimScriptEvent( pm->ps, pm->character->animModelInfo, ANIM_ET_JUMP, qfalse, qtrue );
@@ -877,7 +878,8 @@ static qboolean PM_CheckDoubleJump( void ) {
 	pm->ps->pm_flags |= PMF_JUMP_HELD;
 
 	pm->ps->groundEntityNum = ENTITYNUM_NONE;
-	pm->ps->velocity[2] = PM_DOUBLE_JUMP_HEIGHT*JUMP_VELOCITY;
+	pm->ps->velocity[2] = PM_DOUBLE_JUMP_HEIGHT * JUMP_VELOCITY *
+		(pm->ps->persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS ? 1.10f : 1.0f);
 
 	if ( pm->cmd.forwardmove >= 0 ) {
 		BG_AnimScriptEvent( pm->ps, pm->character->animModelInfo, ANIM_ET_JUMP, qfalse, qtrue );

@@ -14,6 +14,7 @@ DESCRIPTIONS = {
     "g_playerDBAutoInit": "1 = fill an empty database on first start (import g_shrubbot or create Player/Owner levels); 0 = manual dbimport/dbinit.",
     "g_ownerGUID": "32-hex GUID that becomes Owner (top level) while nobody holds it; also creates its login key in the player database (and a copy file to take to the owner's PC) if missing.",
     "g_ozObserve": "1 = observe-only command-clock anomaly evidence and authenticated-admin alerts. Never kicks/bans.",
+    "g_nmSeason": "Active server-wide seasonal mode set by !season: off restores normal gameplay and appearances; christmas, easter, halloween and newyear enable their matching light gameplay twist and client skins.",
     "vote_allow_bots": "Allow the 'bots' vote (omnibot_vote on/off). Referees are always allowed.",
     "vote_allow_difficulty": "Allow the 'difficulty' vote (g_botDifficulty -1 for random per bot or 0-100 for a fixed level). Referees are always allowed.",
     "g_botDifficulty": "Omni-Bot skill used for bot skill levels: -1 randomizes difficulty per bot; 0-100 sets it (default 50; set by the difficulty vote or !botsdifficulty).",
