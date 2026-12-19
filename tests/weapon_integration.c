@@ -1380,6 +1380,7 @@ static void test_tripmines(void) {
     void (*prime)(gentity_t *) = sym("G_TripMinePrime");
     void (*think)(gentity_t *) = sym("G_TripMineThink");
     void (*run_missile)(gentity_t *) = sym("G_RunMissile");
+    intptr_t (*vm_main)(intptr_t, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t) = sym("vmMain");
     weapon_t (*mine_weapon)(const gentity_t *) = sym("G_LandmineTypeWeapon");
     void (*cycle)(gentity_t *, int, qboolean) = sym("G_CycleLandmineType");
     void (*dispatch)(int) = sym("ClientCommand");
@@ -1421,6 +1422,7 @@ static void test_tripmines(void) {
     CHECK(mine && mine->s.eType == ET_MISSILE && mine->methodOfDeath == MOD_TRIPMINE);
     CHECK(mine->splashMethodOfDeath == MOD_TRIPMINE && mine->parent == &ents[0] && mine->r.ownerNum == 0);
     CHECK(mine->s.teamNum == TEAM_AXIS && mine->s.modelindex2 == 0 && mine->splashDamage == 300);
+    CHECK(vm_main(GAME_SNAPSHOT_CALLBACK, (intptr_t)(mine - ents), 1, 0, 0, 0, 0, 0)); /* tripmines bypass hidden-landmine filtering */
     CHECK(fabsf(mine->s.angles2[0] + 1.f) < 0.001f && fabsf(mine->s.pos.trBase[0] - 45.f) < 0.01f);
     CHECK(mine->think == prime && mine->nextthink == lev->time + 4000 &&
           mine->timestamp == lev->time + 4000 && !mine->takedamage);
@@ -1447,6 +1449,7 @@ static void test_tripmines(void) {
     lev->time = mine->nextthink;
     run_missile(mine);
     CHECK(mine->s.modelindex2 == 1 && mine->think == think);
+    CHECK(vm_main(GAME_SNAPSHOT_CALLBACK, (intptr_t)(mine - ents), 1, 0, 0, 0, 0, 0) && mine->s.modelindex2 == 1);
 
     /* Teammates and the owner can cross the beam. */
     ents[2].inuse = qtrue; ents[2].client = &clients[2]; ents[2].health = 100; ents[2].s.number = 2;

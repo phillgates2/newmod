@@ -3269,6 +3269,7 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean teamChange, qboolea
 	// positively link the client, even if the command times are weird
 	if ( ent->client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		BG_PlayerStateToEntityState( &client->ps, &ent->s, level.time, /*g_fixedphysics.integer ? qfalse :*/ qtrue );
+		G_nm_invis_apply( ent );
 		VectorCopy( ent->client->ps.origin, ent->r.currentOrigin );
 		trap_LinkEntity( ent );
 	}
@@ -3281,6 +3282,7 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean teamChange, qboolea
 
 	// clear entity state values
 	BG_PlayerStateToEntityState( &client->ps, &ent->s, level.time, /*g_fixedphysics.integer ? qfalse :*/ qtrue );
+	G_nm_invis_apply( ent );
 
 	// https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=569
 	G_ResetMarkers( ent );

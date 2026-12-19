@@ -3,9 +3,9 @@
  * Exercises !invis against the real qagame module through dlsym. The
  * behaviour that matters is narrow and worth pinning down:
  *
- *   - a hidden player's entity type is overruled to ET_INVISIBLE
- *   - a visible player's entity type is left exactly as the state sync
- *     chose, so the command cannot accidentally hide people
+ *   - a hidden player's entity type is overruled to ET_INVISIBLE after
+ *     repeated BG_PlayerStateToEntityState calls
+ *   - a visible or dead player's state-sync result is left alone
  *   - a spectator is never touched, because forcing the type there fights
  *     the spectator handling
  *   - disconnecting clears the flag, so a recycled slot cannot come back
@@ -86,6 +86,8 @@ int main(int argc, char **argv) {
 
     void (*apply)(gentity_t *) = sym("G_nm_invis_apply");
     void (*clear)(int) = sym("G_nm_invis_clear");
+    void (*state_to_entity)(playerState_t *, entityState_t *, int, qboolean) =
+        sym("BG_PlayerStateToEntityState");
 
     /* Stand up four clients: 0 hidden, 1 visible, 2 spectator, 3 hidden then
      * disconnected. */
@@ -96,12 +98,24 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 4; ++i) {
         g_entities[i].client = &clients[i];
         g_entities[i].client->sess.sessionTeam = TEAM_AXIS;
+        g_entities[i].client->ps.clientNum = i;
+        g_entities[i].client->ps.pm_type = PM_NORMAL;
+        g_entities[i].client->ps.stats[STAT_HEALTH] = 100;
         g_entities[i].s.eType = ET_PLAYER;
     }
     g_entities[2].client->sess.sessionTeam = TEAM_SPECTATOR;
 
     /* A hidden player must not be sent as ET_PLAYER. */
     clients[0].nmInvisible = qtrue;
+    state_to_entity(&clients[0].ps, &g_entities[0].s, 1, qfalse);
+    CHECK(g_entities[0].s.eType == ET_PLAYER);
+    apply(&g_entities[0]);
+    CHECK(g_entities[0].s.eType == ET_INVISIBLE);
+
+    /* End-of-frame and bot synchronization can convert the same player state
+     * again after ClientThink. The final per-frame apply must hide it again. */
+    state_to_entity(&clients[0].ps, &g_entities[0].s, 2, qfalse);
+    CHECK(g_entities[0].s.eType == ET_PLAYER);
     apply(&g_entities[0]);
     CHECK(g_entities[0].s.eType == ET_INVISIBLE);
 
@@ -111,6 +125,14 @@ int main(int argc, char **argv) {
     g_entities[1].s.eType = ET_PLAYER;
     apply(&g_entities[1]);
     CHECK(g_entities[1].s.eType == ET_PLAYER);
+
+    /* ET_INVISIBLE is also the normal state for dead or limbo players. A
+     * cleared invis flag must not turn that into a visible ET_PLAYER. */
+    clients[1].ps.stats[STAT_HEALTH] = GIB_HEALTH;
+    state_to_entity(&clients[1].ps, &g_entities[1].s, 3, qfalse);
+    CHECK(g_entities[1].s.eType == ET_INVISIBLE);
+    apply(&g_entities[1]);
+    CHECK(g_entities[1].s.eType == ET_INVISIBLE);
 
     /* A spectator is already undrawn; forcing the type would fight the
      * spectator handling in ClientThink. */
@@ -134,7 +156,7 @@ int main(int argc, char **argv) {
     /* Clearing a flag and re-applying must restore the visible type, which is
      * what happens on the next ClientThink after !invis off. */
     clients[0].nmInvisible = qfalse;
-    g_entities[0].s.eType = ET_PLAYER;
+    state_to_entity(&clients[0].ps, &g_entities[0].s, 4, qfalse);
     apply(&g_entities[0]);
     CHECK(g_entities[0].s.eType == ET_PLAYER);
 

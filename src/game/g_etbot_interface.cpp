@@ -1542,6 +1542,10 @@ static int _GetEntityTeam(gentity_t *_ent)
 
 static int _GetEntityClass(gentity_t *_ent)
 {
+	// Invisible players must not be coerced back to ET_PLAYER for bot sensing.
+	if (_ent->client && _ent->client->nmInvisible)
+		return ENT_CLASS_GENERIC_SPECTATOR;
+
 	// hack, when the game joins clients again after warmup, they are temporarily ET_GENERAL entities(LAME)
 	int t = _ent->s.eType;
 	if(_ent->client && (_ent-g_entities)<MAX_CLIENTS)
@@ -2870,6 +2874,8 @@ public:
 
 		if(!pEnt)
 			return InvalidEntity;
+		if (pEnt->client && pEnt->client->nmInvisible)
+			return InvalidEntity;
 
 		// hack, when the game joins clients again after warmup, they are temporarily ET_GENERAL entities(LAME)
 		int t = pEnt->s.eType;
@@ -3159,6 +3165,11 @@ public:
 
 		if(pEnt && pEnt->inuse)
 		{
+			if (pEnt->client && pEnt->client->nmInvisible) {
+				_flags.SetFlag(ENT_FLAG_DISABLED);
+				return Success;
+			}
+
 			// Set any flags.
 			if(pEnt->health <= 0)
 				_flags.SetFlag(ENT_FLAG_DEAD);

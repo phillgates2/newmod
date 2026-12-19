@@ -478,7 +478,9 @@ class NativeRegressionTests(unittest.TestCase):
         kind, so the harness checks the boundaries: a hidden player's entity
         type is overruled, a visible player is left alone, a spectator is
         never touched, and disconnecting clears the flag so a recycled slot
-        is not born invisible.
+        is not born invisible. A live hidden player must stay hidden after
+        ClientEndFrame converts player state again, and the bot adapter must
+        not coerce that client back into a sensed player.
         """
         defs = ["GAMEDLL"]
         if WITH_LUA:
@@ -488,6 +490,27 @@ class NativeRegressionTests(unittest.TestCase):
         if WITH_AUTO_GUID:
             defs.append("AUTO_GUID")
         self.compile_and_run("invis.c", MODULES[:1], definitions=defs)
+
+        # ClientThink applies the hide after its state conversion, but
+        # ClientEndFrame performs another conversion before snapshots. Keep
+        # the reapplication after that final write, including for bot clients.
+        active = (ROOT / "src/game/g_active.c").read_text()
+        start = active.index("void ClientEndFrame( gentity_t *ent )")
+        end = active.index("\n}\n", start)
+        end_frame = active[start:end]
+        conversion = end_frame.index("BG_PlayerStateToEntityState(")
+        reapply = end_frame.index("G_nm_invis_apply( ent );", conversion)
+        self.assertGreater(reapply, conversion)
+
+        # Omni-bot has legacy helpers that coerce client entities back to
+        # ET_PLAYER. Hidden clients must not become bot-sensed targets through
+        # that compatibility path.
+        bot = (ROOT / "src/game/g_etbot_interface.cpp").read_text()
+        entity_class = bot.split("static int _GetEntityClass", 1)[1].split("\nstatic ", 1)[0]
+        self.assertIn("_ent->client->nmInvisible", entity_class)
+        category = bot.split("obResult GetEntityCategory", 1)[1].split("obResult GetEntityFlags", 1)[0]
+        self.assertIn("pEnt->client->nmInvisible", category)
+        self.assertIn("return InvalidEntity;", category)
 
     def test_pcon_allowlist_is_duplicated_not_shared(self):
         """The client and server allowlists must be separate literals.
