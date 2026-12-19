@@ -50,19 +50,37 @@ def md3_surface_materials(path: Path) -> dict[str, set[str]]:
 def skin_entries(path: Path) -> dict[str, str]:
     entries = {}
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = re.match(r'\s*([^,]+),\s*"([^"]+)"', line)
+        match = re.match(r'^\s*([^,]+?),\s*(?:"([^"]+)"|([^,\s]+))', line)
         if match:
-            entries[match.group(1).strip()] = match.group(2)
+            entries[match.group(1).strip()] = match.group(2) or match.group(3)
     return entries
 
 
-def assert_valid_tga(test: unittest.TestCase, path: Path) -> None:
+def assert_valid_tga(test: unittest.TestCase, path: Path, dimensions: tuple[int, int] = (256, 256)) -> None:
     data = path.read_bytes()
+    width, height = dimensions
     test.assertGreaterEqual(len(data), 18, str(path))
     test.assertEqual(data[2], 2, str(path))  # uncompressed true-color TGA
-    test.assertEqual(struct.unpack_from("<HH", data, 12), (256, 256), str(path))
-    test.assertEqual(data[16], 24, str(path))
-    test.assertEqual(len(data), 18 + 256 * 256 * 3, str(path))
+    test.assertEqual(struct.unpack_from("<HH", data, 12), dimensions, str(path))
+    test.assertIn(data[16], (24, 32), str(path))
+    test.assertEqual(len(data), 18 + width * height * (data[16] // 8), str(path))
+
+
+def tga_region(path: Path, bounds: tuple[int, int, int, int]) -> list[tuple[int, int, int, int]]:
+    """Return a top-left-oriented RGBA crop without requiring an image library."""
+    data = path.read_bytes()
+    width, height = struct.unpack_from("<HH", data, 12)
+    bytes_per_pixel = data[16] // 8
+    left, top, right, bottom = bounds
+    pixels = []
+    for y in range(top, bottom):
+        file_y = y if data[17] & 0x20 else height - 1 - y
+        for x in range(left, right):
+            file_x = width - 1 - x if data[17] & 0x10 else x
+            offset = 18 + data[0] + (file_y * width + file_x) * bytes_per_pixel
+            pixels.append((data[offset + 2], data[offset + 1], data[offset],
+                           data[offset + 3] if bytes_per_pixel == 4 else 255))
+    return pixels
 
 
 class SeasonalModeTests(unittest.TestCase):
@@ -112,6 +130,134 @@ class SeasonalModeTests(unittest.TestCase):
                     assert_valid_tga(self, path)
                     hashes.add(path.read_bytes())
         self.assertEqual(len(hashes), len(TEAMS) * len(SEASONS) * 2)
+
+    def test_all_teams_and_classes_have_seasonal_heads_and_helmet_variants(self):
+        head_textures = set()
+        helmet_textures = set()
+        helmet2_textures = set()
+        for team in TEAMS:
+            for player_class in CLASSES:
+                body_skin = PAK / f"models/players/temperate/{team}/{player_class}/body_{player_class}.skin"
+                body_entries = skin_entries(body_skin)
+                character_file = PAK / f"characters/temperate/{team}/{player_class}.char"
+                character_values = {}
+                for line in character_file.read_text(encoding="utf-8").splitlines():
+                    match = re.match(r'\s*([A-Za-z][A-Za-z0-9_]*)\s+"([^"]+)"', line)
+                    if match:
+                        character_values[match.group(1).lower()] = match.group(2)
+                base_head_skin = PAK / character_values["hudheadskin"]
+                base_head_texture = PAK / skin_entries(base_head_skin)["head"]
+
+                for season, suffix in SEASONS.items():
+                    with self.subTest(team=team, player_class=player_class, season=season, media="head"):
+                        head_skin = base_head_skin.with_name(f"{base_head_skin.stem}_{suffix}.skin")
+                        self.assertTrue(head_skin.is_file(), head_skin)
+                        head_entries = skin_entries(head_skin)
+                        self.assertIn("head", head_entries)
+                        head_texture = PAK / head_entries["head"]
+                        self.assertTrue(head_texture.is_file(), head_texture)
+                        self.assertNotEqual(head_texture.read_bytes(), base_head_texture.read_bytes())
+                        assert_valid_tga(self, head_texture)
+                        head_textures.add(head_texture.read_bytes())
+
+                    for attachment, label, texture_label in (
+                        ("md3_hat", "hat", "helmet"),
+                        ("md3_hat2", "hat2", "helmet2"),
+                    ):
+                        with self.subTest(team=team, player_class=player_class, season=season, media=label):
+                            model_name = body_entries[attachment]
+                            model = Path(model_name)
+                            base_accessory_skin = PAK / model.with_name(f"{model.stem}_{player_class}.skin")
+                            base_accessory_entries = skin_entries(base_accessory_skin)
+                            surface = next(
+                                key for key in base_accessory_entries
+                                if key.lower() in ("helmet", "helmetarmor")
+                            )
+                            self.assertIn(surface, md3_surface_materials(PAK / model_name))
+                            seasonal_skin = PAK / (
+                                f"models/players/temperate/seasonal/{team}/"
+                                f"{player_class}_{suffix}_{label}.skin"
+                            )
+                            self.assertTrue(seasonal_skin.is_file(), seasonal_skin)
+                            seasonal_entries = skin_entries(seasonal_skin)
+                            self.assertIn(surface, seasonal_entries)
+                            texture = seasonal_entries[surface]
+                            self.assertTrue(texture.endswith(f"{player_class}_{suffix}_{texture_label}.tga"), texture)
+                            texture_path = PAK / texture
+                            self.assertTrue(texture_path.is_file(), texture_path)
+                            assert_valid_tga(self, texture_path, (256, 128))
+                            if label == "hat2":
+                                tga_data = texture_path.read_bytes()
+                                self.assertEqual(tga_data[16], 32)
+                                self.assertEqual(tga_data[17] & 0x0F, 8)
+                                alpha = tga_data[21::4]
+                                self.assertEqual(min(alpha), 0)
+                                self.assertGreater(max(alpha), 0)
+                            if label == "hat":
+                                helmet_textures.add(texture_path.read_bytes())
+                            else:
+                                helmet2_textures.add(texture_path.read_bytes())
+
+        combinations = len(TEAMS) * len(CLASSES) * len(SEASONS)
+        self.assertEqual(len(head_textures), combinations)
+        self.assertEqual(len(helmet_textures), combinations)
+        self.assertEqual(len(helmet2_textures), combinations)
+
+    def test_easter_helmets_get_bunny_ears_and_newyear_helmets_get_sparklers(self):
+        ear_inner = (205, 143, 176)
+        spark_core = (255, 240, 184)
+        for team in TEAMS:
+            for player_class in CLASSES:
+                for label, texture_label in (("hat", "helmet"), ("hat2", "helmet2")):
+                    easter = PAK / (
+                        f"models/players/temperate/seasonal/{team}/"
+                        f"{player_class}_e_{texture_label}.tga"
+                    )
+                    bunny_crop = tga_region(easter, (100, 2, 156, 55))
+                    with self.subTest(team=team, player_class=player_class, season="easter", accessory=label):
+                        self.assertGreater(sum(pixel[:3] == ear_inner and pixel[3] > 0 for pixel in bunny_crop), 150)
+
+                    newyear = PAK / (
+                        f"models/players/temperate/seasonal/{team}/"
+                        f"{player_class}_n_{texture_label}.tga"
+                    )
+                    spark_crop = tga_region(newyear, (90, 26, 166, 51))
+                    with self.subTest(team=team, player_class=player_class, season="newyear", accessory=label):
+                        self.assertGreater(sum(pixel[:3] == spark_core and pixel[3] > 0 for pixel in spark_crop), 50)
+
+    def test_every_halloween_head_has_a_visible_face_mask(self):
+        for team in TEAMS:
+            for player_class in CLASSES:
+                character_file = PAK / f"characters/temperate/{team}/{player_class}.char"
+                character_values = {}
+                for line in character_file.read_text(encoding="utf-8").splitlines():
+                    match = re.match(r'\s*([A-Za-z][A-Za-z0-9_]*)\s+"([^"]+)"', line)
+                    if match:
+                        character_values[match.group(1).lower()] = match.group(2)
+                base_skin = PAK / character_values["hudheadskin"]
+                base_texture = PAK / skin_entries(base_skin)["head"]
+                halloween_skin = base_skin.with_name(f"{base_skin.stem}_h.skin")
+                halloween_texture = PAK / skin_entries(halloween_skin)["head"]
+                original_face = tga_region(base_texture, (141, 80, 228, 164))
+                masked_face = tga_region(halloween_texture, (141, 80, 228, 164))
+                changed_pixels = sum(
+                    1 for original, masked in zip(original_face, masked_face)
+                    if sum(abs(original[channel] - masked[channel]) for channel in range(3)) > 60
+                )
+                with self.subTest(team=team, player_class=player_class):
+                    self.assertGreater(changed_pixels, 1500)
+
+    def test_renderer_selects_seasonal_hud_heads_and_helmets(self):
+        character = (ROOT / "src/game/bg_public.h").read_text()
+        registration = (ROOT / "src/cgame/cg_character.c").read_text()
+        players = (ROOT / "src/cgame/cg_players.c").read_text()
+        self.assertIn("seasonHudheadSkins[NM_SEASON_COUNT]", character)
+        self.assertIn("seasonAccSkins[NM_SEASON_COUNT][ACC_MAX]", character)
+        self.assertIn('seasonTeam = strstr( characterDef.mesh, "/axis/" )', registration)
+        self.assertIn("seasonHudheadSkins[season] = trap_R_RegisterSkin", registration)
+        self.assertIn("seasonAccSkins[season][cg_headAccessories[i].index] = trap_R_RegisterSkin", registration)
+        self.assertIn("headCharacter->seasonHudheadSkins[cgs.nmSeason]", players)
+        self.assertIn("character->seasonAccSkins[cgs.nmSeason][i]", players)
 
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (

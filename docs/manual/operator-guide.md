@@ -5,7 +5,7 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.8
+## What's new in 0.9
 
 This release adds charged throwing knives: hold attack2 to charge, then release
 to throw. Charge uses ten 100 ms speed bands; water reduces launch speed at
@@ -27,10 +27,12 @@ Seasonal modes are available through the shrubbot `q` flag:
 `!season <mode>` command is available from the server console. Christmas gives
 10% higher jumps, Easter 5% faster movement, Halloween 10% lighter gravity,
 and New Year 10% more ammunition from pickups. Each mode also supplies Allied
-and Axis player skins plus Thompson, MP40 and ammo-pack seasonal appearances;
+and Axis player/corpse skins, class-specific HUD heads, and helmets with
+Easter bunny ears and New Year sparklers. Halloween adds skull-style face masks;
+officer-cap variants, Thompson, MP40 and ammo-pack appearances are seasonal too.
 `off` immediately restores normal gameplay and appearances.
 
-`GAME_VERSION` and `mod_version` now advertise `Overzealous 0.8` and `0.8`.
+`GAME_VERSION` and `mod_version` now advertise `Overzealous 0.9` and `0.9`.
 Update client and server modules together because their game-version handshake
 must match.
 

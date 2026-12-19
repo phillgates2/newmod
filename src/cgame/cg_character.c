@@ -514,15 +514,19 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 	char *filename;
 	char buf[MAX_QPATH];
 	char skinPath[MAX_QPATH];
+	const char *seasonTeam;
 	int season;
 
 	memset( character->seasonSkins, 0, sizeof(character->seasonSkins) );
 	memset( character->seasonUndressedCorpseSkins, 0, sizeof(character->seasonUndressedCorpseSkins) );
+	memset( character->seasonHudheadSkins, 0, sizeof(character->seasonHudheadSkins) );
+	memset( character->seasonAccSkins, 0, sizeof(character->seasonAccSkins) );
 	memset( &characterDef, 0, sizeof(characterDef) );
 
 	if( !BG_ParseCharacterFile( characterFile, &characterDef ) ) {
 		return qfalse;	// the parser will provide the error message
 	}
+	seasonTeam = strstr( characterDef.mesh, "/axis/" ) ? "axis" : "allied";
 
 	// Register Mesh
 	character->mesh = trap_R_RegisterModel( characterDef.mesh );
@@ -556,6 +560,19 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 				if( !CG_RegisterAcc( accessoryname, &character->accModels[cg_headAccessories[i].index], characterDef.skin, &character->accSkins[cg_headAccessories[i].index] ) ) {
 					// move this to CG_RegisterAcc
 					CG_Printf( S_COLOR_YELLOW "WARNING: failed to register accessory '%s' referenced from '%s'->'%s'\n", accessoryname, characterFile, filename );
+				}
+				if( cg_headAccessories[i].index == ACC_HAT || cg_headAccessories[i].index == ACC_MOUTH2 ) {
+					const char *accessoryKind = cg_headAccessories[i].index == ACC_HAT ? "hat" : "hat2";
+					for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+						Com_sprintf( skinPath, sizeof(skinPath),
+							"models/players/temperate/seasonal/%s/%s_%s_%s.skin",
+							seasonTeam, characterDef.skin, seasonSuffix[season], accessoryKind );
+						character->seasonAccSkins[season][cg_headAccessories[i].index] = trap_R_RegisterSkin( skinPath );
+						if( !character->seasonAccSkins[season][cg_headAccessories[i].index] ) {
+							CG_Printf( S_COLOR_YELLOW "WARNING: failed to register seasonal head accessory skin '%s' referenced from '%s'\n",
+								skinPath, characterFile );
+						}
+					}
 				}
 			}
 		}
@@ -604,6 +621,15 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 
 	if( !(character->hudheadskin = trap_R_RegisterSkin( characterDef.hudheadskin )) ) {
 		CG_Printf( S_COLOR_YELLOW "WARNING: failed to register hud head skin '%s' referenced from '%s'\n", characterDef.hudheadskin, characterFile );
+	}
+	COM_StripExtensionSafe( characterDef.hudheadskin, buf, sizeof(buf) );
+	for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+		Com_sprintf( skinPath, sizeof(skinPath), "%s_%s.skin", buf, seasonSuffix[season] );
+		character->seasonHudheadSkins[season] = trap_R_RegisterSkin( skinPath );
+		if( !character->seasonHudheadSkins[season] ) {
+			CG_Printf( S_COLOR_YELLOW "WARNING: failed to register seasonal hud head skin '%s' referenced from '%s'\n",
+				skinPath, characterFile );
+		}
 	}
 
 	if( !CG_ParseHudHeadConfig( characterDef.hudheadanims, character->hudheadanimations ) ) {
