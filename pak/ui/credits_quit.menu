@@ -90,44 +90,16 @@ menuDef {
 		decoration
 	}
 */	
-// Credits Sections //
-
-#define CREDITS_Y	32+4
-	
-	LABELWHITE( 6, CREDITS_Y+2, .5*(WINDOW_WIDTH-36), 10, "^>S.S.jetPilot", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-200), 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+2, .5*(WINDOW_WIDTH-36), 10, "Project Leader, Programming, Design,", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+14, .5*(WINDOW_WIDTH-36), 10, "Concept, Research, HUD, UI", .2, ITEM_ALIGN_LEFT, 0, 8 )
-
-	LABELWHITE( 6, CREDITS_Y+32, .5*(WINDOW_WIDTH-36), 10, "^>S.S.Meyerinchains", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-200), 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+32, .5*(WINDOW_WIDTH-36), 10, "Models, Skins, Animations, UI,", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+44, .5*(WINDOW_WIDTH-36), 10, "2D Art, Weapon Sounds, Research", .2, ITEM_ALIGN_LEFT, 0, 8 )
-
-	LABELWHITE( 6, CREDITS_Y+62, .5*(WINDOW_WIDTH-66), 10, "^9Jaqubo^1SS", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-200), 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+62, .5*(WINDOW_WIDTH-66), 10, "Programming, Design, Concept", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+74, .5*(WINDOW_WIDTH-36), 10, "No Quarter lead, inherited base", .2, ITEM_ALIGN_LEFT, 0, 8 )
-
-	LABELWHITE( 6, CREDITS_Y+92, .5*(WINDOW_WIDTH-66), 10, "^8Jay^4Bird ", .2, ITEM_ALIGN_RIGHT, .5*(WINDOW_WIDTH-200), 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+92, .5*(WINDOW_WIDTH-66), 10, "Debugging, Optimization, Linux", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( 6+.5*(WINDOW_WIDTH-200)+12, CREDITS_Y+104, .5*(WINDOW_WIDTH-36), 10, "and Mac Guy", .2, ITEM_ALIGN_LEFT, 0, 8 )
-
-
-// Beat testers //
-
-// Removed at the maintainer's request (2026-12-14). This block was the body of
-// the screen: a thank-you line over twenty-eight tester names in a centred
-// grid. The names are deleted rather than hidden, so the section is absent
-// from the menu and from the PK3. Special Thanks below was pulled up to close
-// the gap the removal left, which is why its offsets no longer start at +162.
-
-// Special Thanks //
-
-#define CREDITS_Z	CREDITS_Y+54+14+16
+// The exit page keeps only the source acknowledgements required for this
+// project and the short visitor/Discord message. The full contributor and
+// optional thanks lists remain on the main Credits page.
+#define SOURCE_Y	156
 
 	itemDef {
-		name		"headerSpecialThanks"
+		name		"headerSourceCredits"
 		group		GROUP_NAME
-		rect		6 $evalfloat(CREDITS_Z+130) $evalfloat(WINDOW_WIDTH-12) 16
-		text		"Special Thanks To:"
+		rect		6 $evalfloat(SOURCE_Y) $evalfloat(WINDOW_WIDTH-12) 16
+		text		"^2SOURCE ACKNOWLEDGEMENTS"
 		textfont	UI_FONT_ARIBLK_16
 		textstyle	ITEM_TEXTSTYLE_SHADOWED
 		textscale	.25
@@ -138,15 +110,24 @@ menuDef {
 		visible		1
 		decoration
 	}
-	
-	LABELWHITE( 6, CREDITS_Z+148, WINDOW_WIDTH-12, 8, "-Our playtesters and the ^>Overzealous^7 community for support and feedback during development.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+160, WINDOW_WIDTH-12, 8, "-The ^8SplashDamage^7 community for answering our noob questions.", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+172, WINDOW_WIDTH-12, 8, "-^BMr^P.^GMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
-	LABELWHITE( 6, CREDITS_Z+184, WINDOW_WIDTH-12, 8, "^7-ETPub for their source as the base of this mod", .2, ITEM_ALIGN_LEFT, (.5*(WINDOW_WIDTH-440)), 8 )
 
+	LABELWHITE( 6, SOURCE_Y+18, WINDOW_WIDTH-12, 10, "No Quarter team - inherited source base", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
+	LABELWHITE( 6, SOURCE_Y+30, WINDOW_WIDTH-12, 10, "^BMr^P.^GMxyzptlk^7 - developer of ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
+	LABELWHITE( 6, SOURCE_Y+42, WINDOW_WIDTH-12, 10, "ETPub / ET: Legacy - source base", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
 
+	itemDef {
+		name		"closingRule"
+		group		GROUP_NAME
+		rect		80 $evalfloat(SOURCE_Y+66) 448 2
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/oz_bar"
+		visible		1
+		decoration
+	}
 
-	LABELWHITE( 6, CREDITS_Z+296, WINDOW_WIDTH-12, 8, "Visit www.overzealousgamers.com for more info", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-24)), 8 )
+	LABELWHITE( 6, SOURCE_Y+84, WINDOW_WIDTH-12, 10, "Thanks for visiting ^2Overzealous Gamers^7!", .23, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
+	LABELWHITE( 6, SOURCE_Y+98, WINDOW_WIDTH-12, 10, "Feel free to jump into our Discord:", .2, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
+	LABELWHITE( 6, SOURCE_Y+112, WINDOW_WIDTH-12, 10, "^3discord.gg/frHrYS38u5^7", .23, ITEM_ALIGN_CENTER, (.5*(WINDOW_WIDTH-12)), 8 )
 
 // Buttons //
 

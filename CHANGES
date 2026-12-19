@@ -9,6 +9,47 @@
 NewMod change log
 =================
 
+2026-12-11 (0.8 release version) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* The game/client handshake now reports `Overzealous 0.8`, while the
+  read-only `mod_version` cvar reports `0.8`. Update client and server modules
+  together.
+* This release includes charged throwing knives, the cleared Silent tripmine
+  media integration, and the required-only exit-credit closing; details follow.
+
+2026-12-11 (exit credits closing) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Simplified the exit credits to the required source acknowledgements and the
+  visitor/Discord message; optional contributor and community thanks remain on
+  the main Credits page.
+* The closing message thanks visitors to Overzealous Gamers and invites them
+  to `discord.gg/frHrYS38u5`, matching the invite in the background art.
+
+2026-12-11 (Jaymod-style charged throwing knives) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Adapted Jaymod 2.2.0's ten 100 ms charge/speed bands, water adjustments,
+  momentum-aware launch, and impact-speed damage cap to NewMod's existing
+  attack2/event and `ET_ITEM` projectile path. Release charge is frozen before
+  the predictable event; fully submerged throws are cancelled. Existing
+  weapon-disable checks, knife variants, item physics and activate-to-recover
+  behavior are retained with Jaymod's 30-second recovery window, rather than
+  introducing Jaymod's separate missile path.
+* Added regression coverage for charge bands, water scaling and rejection of
+  fully submerged throws. Source references, copyright/license notices and
+  adaptation limits are recorded in `PROVENANCE.md`; license interaction
+  remains under review as stated in `LEGAL`.
+
+2026-12-11 (Silent tripmine media integration) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Integrated the Silent tripmine world/first-person MD3 models, skin, selected
+  icon, and set sound from commit `4a89d1b7488679b08ccdf7fa815874c613151ea8`
+  after project-maintainer permission confirmation. The source's model credit
+  to Velocity from the ETPub forums is retained in the in-game credits.
+* Updated only `pak/weapons/tripmine.weap` media references. NewMod's existing
+  placement, arming, detection and damage logic, team-coloured laser renderer,
+  and original beam shader remain unchanged; Silent gameplay and its external-
+  texture beam shaders were not imported. See `pak/MEDIA-PROVENANCE.md`.
+
 2026-12-11 (smoke-style poison-gas clouds) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * Poison gas now uses the smoke grenade's expanding, drifting smoke sprites,

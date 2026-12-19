@@ -1,11 +1,11 @@
 # Weapon media provenance
 
-This directory (`pak/`) contains game media imported from the WET-NoQuarter
-source and from Jaymod. NewMod imports the full No Quarter weapon set —
-57 `.weap` definition files plus the corresponding model, sound, and icon
-assets — alongside the Jaymod-sourced M97 shotgun, molotov fire grenade,
-adrenaline-share syringe, and landmine/poison-gas variants that extend the
-base NQ weapon list.
+This directory (`pak/`) contains game media imported from WET-NoQuarter,
+Jaymod, and a permission-confirmed subset of Silent Mod tripmine assets.
+NewMod imports the full No Quarter weapon set — 57 `.weap` definition files
+plus corresponding model, sound, and icon assets — alongside Jaymod-sourced
+M97, molotov, adrenaline-share, and landmine/poison-gas media. See the sections
+below for exact source pins, imports, and per-asset provenance.
 
 ## WET-NoQuarter (base weapon set)
 
@@ -56,6 +56,40 @@ Source: <https://github.com/budjb/jaymod>, revision
 | Molotov `.weap` definition | `pak/weapons/molotov.weap` | same |
 | Adrenaline-share syringe shader (`fluid.tga`) | `pak/models/multiplayer/adrenaline_share/` | same |
 | Adrenaline-share `.weap` definition | `pak/weapons/adrenaline_share.weap` | same |
+
+## Silent Mod tripmine integration
+
+Source: <https://github.com/phillgates2/newmod/tree/4a89d1b7488679b08ccdf7fa815874c613151ea8/silent/>.
+
+| Silent source path | Imported to |
+| --- | --- |
+| `models/multiplayer/tripmine/tripmine.md3` | `pak/models/multiplayer/tripmine/tripmine.md3` |
+| `models/multiplayer/tripmine/v_tripmine.md3` | `pak/models/multiplayer/tripmine/v_tripmine.md3` |
+| `models/weapons2/tripmine/etpub_tripmine.jpg` | `pak/models/weapons2/tripmine/etpub_tripmine.jpg` |
+| `icons/iconw_tripmine_1_select.tga` | `pak/icons/iconw_tripmine_1_select.tga` |
+| `sound/weapons/tripmine/tripmine_set.wav` | `pak/sound/weapons/tripmine/tripmine_set.wav` |
+
+Both MD3 v15 models' surfaces reference the imported `etpub_tripmine.jpg`;
+the first-person model also uses the base-game
+`models/weapons2/arms/arm_axis.jpg`. The `.weap` definition now uses the
+tripmine model for both teams and uses the source's selected icon and set
+sound. It retains NewMod's existing base-game landmine animation config and
+hand model. The Silent model credit is preserved in
+`pak/ui/credits_no_quarter.menu`.
+
+The project maintainer confirmed permission to use the model, skin, icon, and
+sound for this NewMod integration on 2026-12-11. The pinned source itself
+contains no per-asset license or permission document; no broader license
+terms are asserted here. The source's credits menu attributes the tripmine
+model to “Velocity from ETPub forums.” Retain that credit in derived packages.
+
+The source's `redtmine` and `blutmine` shaders depend on
+`gfx/misc/railcorethin_mono.tga`, which is absent from the inspected Silent
+`gfx` tree. NewMod keeps its original `newmod/tripmineLaser` shader, which
+uses the engine's built-in `$whiteimage` and takes team color from the beam
+entity. The source's `PyroSmokeTrail` setting is not used for NewMod's
+stationary mine. The tripmine gameplay, placement, arming, and trigger logic
+remain the existing NewMod implementation.
 
 ## Inherited NQ models from base-game pk3
 
@@ -158,11 +192,13 @@ original id Software terms. The full Jaymod license text is retained at
 `licenses/Jaymod-LICENSE.txt`.
 
 The imported `.md3` geometry, `.mdc`, `.skin`, `.tga`, `.jpg`, `.wav`, and
-`.weap` files are NQ- and Jaymod-origin game media. They are distributed
-here under the terms that apply to the source snapshots NewMod consults,
-pending the licensing review recorded in `PROVENANCE.md` and `LEGAL`. The
-NQ base models that some `.weap` files reference remain subject to the NQ
-media notice at `licenses/NoQuarter-media-readme.txt`.
+`.weap` files include NQ- and Jaymod-origin media, plus the Silent tripmine
+assets documented above. The Silent tripmine use is covered by the project
+maintainer's permission confirmation recorded above; this is not a statement
+that all media in this package is cleared or that the wider license review is
+complete. See `PROVENANCE.md` and `LEGAL`. NQ base models that some `.weap`
+files reference remain subject to the NQ media notice at
+`licenses/NoQuarter-media-readme.txt`.
 
 ## Wiring
 
@@ -191,12 +227,14 @@ media notice at `licenses/NoQuarter-media-readme.txt`.
   `adrenaline_share.weap` definition, reusing the syringe first-person
   model and adding the adrenaline-share shader fluid.
 - **`WP_TRIPMINE`** (weapon ID 16 since 2026-12-05; was 69): engineer laser
-  tripmine. Stuck to a wall or floor, arms after 2000ms, then projects a
-  team-coloured laser (up to 400 units) that enemies set off. `pak/weapons/tripmine.weap`
-  (NewMod, original) reuses the stock ET landmine/S-mine models; the beam
-  shader `pak/scripts/newmod_tripmine.shader` (`newmod/tripmineLaser`) is
-  original NewMod work using the engine's built-in `$whiteimage`. Game logic
-  rewritten for NewMod from the half-ported Jaymod code.
+  tripmine. Stuck to a wall or floor, arms after 4000ms, then projects a
+  team-coloured laser (up to 400 units) that enemies set off. The NewMod
+  `pak/weapons/tripmine.weap` binds the permission-confirmed Silent MD3
+  models, texture, selected icon, and set sound documented above. The beam
+  shader `pak/scripts/newmod_tripmine.shader` (`newmod/tripmineLaser`) remains
+  original NewMod work using the engine's built-in `$whiteimage`. Gameplay
+  remains the NewMod implementation, originally rewritten from half-ported
+  Jaymod code.
 - **`WP_LANDMINE_BBETTY` / `WP_LANDMINE_PGAS`** (entity IDs 66/67 since
   2026-12-05): no longer inventory weapons; they are landmine *types*
   (alt-fire or `/minetype`) and only appear as the `s.weapon` of a placed mine.

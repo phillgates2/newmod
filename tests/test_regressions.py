@@ -618,6 +618,9 @@ class NativeRegressionTests(unittest.TestCase):
     def test_cgame_team_packet_bounds(self):
         self.compile_and_run("cgame_packets.c", (MODULES[1],))
 
+    def test_throwing_knife_charge_speed_mapping(self):
+        self.compile_and_run("throwing_knife_speed.c")
+
     def test_experimental_share_weapon_in_game_and_prediction(self):
         # Compile separately: game/cgame have different pmoveExt_t layouts.
         game_defs = ["GAMEDLL"]

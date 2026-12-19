@@ -2056,7 +2056,7 @@ void G_RunItem( gentity_t *ent ) {
 		VectorNormalize( dir );
 		speed = VectorLength( delta );
 
-		if ( speed > 300 ){
+		if ( speed > 300 || ent->methodOfDeath == MOD_THROWKNIFE ){
 			gentity_t		*temp, *traceEnt;
 
 			traceEnt = &g_entities[tr.entityNum];
@@ -2064,7 +2064,21 @@ void G_RunItem( gentity_t *ent ) {
 			// do damage
 			// note that onSameTeam looks up for client so we dont have to worry about nonclients crashing/not being damaged
 			if ( traceEnt->takedamage && ( G_FRIENDLYFIRE || !OnSameTeam(ent->parent, traceEnt) )){
-				int	damage = ent->damage + ((speed-300)/20);
+				int damage;
+
+				if (ent->methodOfDeath == MOD_THROWKNIFE) {
+					/* NewMod, Arena.ai Agent Mode, 2026-12-11: adapt the
+					 * impact-speed / 20, 75-point cap from Jaymod 2.2.0,
+					 * commit bbe44e0cca806d6b51260d48d4c11eab2b85bfe9,
+					 * src/game/g_missile.cpp (G_MissileImpact), to this existing
+					 * ET_ITEM collision path. Jaymod source copyright 2005-2016
+					 * Bud Byrd and Mike Miscevic; see licenses/Jaymod-LICENSE.txt,
+					 * licenses/Apache-2.0.txt and licenses/id-ET-SDK-License.rtf.
+					 */
+					damage = BG_ThrowingKnifeDamageForImpactSpeed(speed);
+				} else {
+					damage = ent->damage + ((speed - 300) / 20);
+				}
 
 				G_Damage( traceEnt, ent, ent->parent, dir, tr.endpos, damage, 0, ent->methodOfDeath );
 			}

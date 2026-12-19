@@ -3629,6 +3629,9 @@ static void PM_HandleRecoil ( void ) {
 
 static qboolean PM_CheckGrenade() {
 	qboolean forcethrow = qfalse;
+	qboolean isThrowingKnife;
+
+	isThrowingKnife = (pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR);
 
 	if(pm->ps->weapon != WP_GRENADE_LAUNCHER &&
 		pm->ps->weapon != WP_GRENADE_PINEAPPLE &&
@@ -3641,12 +3644,30 @@ static qboolean PM_CheckGrenade() {
 
 	if( pm->ps->grenadeTimeLeft > 0 ) { // do we have time?
 
-		if( pm->ps->weapon == WP_KNIFE ||  pm->ps->weapon == WP_KNIFE_KABAR ) { // dynamite never run of time
-			pm->ps->grenadeTimeLeft += pml.msec;
+		/* NewMod, Arena.ai Agent Mode, 2026-12-11: cancel a knife charge
+		 * if its server-side disable flag changes while attack2 is held.
+		 * This keeps the existing weapon-disable policy authoritative and
+		 * avoids spending a knife. */
+		if (isThrowingKnife && (PM_WEAPONSOFF2 & WOF2_THROWING_KNIVES)) {
+			pm->ps->grenadeTimeLeft = 0;
+			pm->ps->holdable[1] = 0;
+			pm->ps->weaponDelay = 0;
+			pm->ps->weaponTime = 0;
+			pm->ps->weaponstate = WEAPON_READY;
+			PM_StartWeaponAnim(PM_IdleAnimForWeapon(pm->ps->weapon));
+			return qtrue;
+		}
 
-			if (pm->ps->grenadeTimeLeft > KNIFECHARGETIME)
-				pm->ps->grenadeTimeLeft = KNIFECHARGETIME;
-
+		if (isThrowingKnife) {
+			/* NewMod, Arena.ai Agent Mode, 2026-12-11: the initial
+			 * SERVER_FRAMETIME is a charge sentinel. Freeze elapsed time at
+			 * release so the event uses the same 100 ms band as Jaymod, not
+			 * the following throw-animation delay. */
+			if (!pm->ps->holdable[1]) {
+				pm->ps->grenadeTimeLeft += pml.msec;
+				if (pm->ps->grenadeTimeLeft > KNIFECHARGETIME)
+					pm->ps->grenadeTimeLeft = KNIFECHARGETIME;
+			}
 		}
 		else if( pm->ps->weapon == WP_DYNAMITE ) {
 			pm->ps->grenadeTimeLeft += pml.msec;
@@ -3667,6 +3688,22 @@ static qboolean PM_CheckGrenade() {
 		if ( pm->ps->holdable[1] ){
 			pm->cmd.buttons &= ~BUTTON_ATTACK;
 			pm->cmd.wbuttons &= ~WBUTTON_ATTACK2;
+		}
+
+		/* NewMod, Arena.ai Agent Mode, 2026-12-11: follow Jaymod's rule
+		 * against underwater throws. Cancel before normal weapon handling
+		 * can consume ammo or dispatch EV_THROWKNIFE. */
+		if (isThrowingKnife && pm->waterlevel == 3 &&
+			(!(pm->cmd.wbuttons & WBUTTON_ATTACK2) || pm->ps->holdable[1] ||
+			 (pm->ps->eFlags & EF_PRONE_MOVING))) {
+			PM_AddEvent(EV_NOFIRE_UNDERWATER);
+			pm->ps->grenadeTimeLeft = 0;
+			pm->ps->holdable[1] = 0;
+			pm->ps->weaponDelay = 0;
+			pm->ps->weaponTime = 0;
+			pm->ps->weaponstate = WEAPON_READY;
+			PM_StartWeaponAnim(PM_IdleAnimForWeapon(pm->ps->weapon));
+			return qtrue;
 		}
 
 		if ( (( pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR ) && !(pm->cmd.wbuttons & WBUTTON_ATTACK2 )) || pm->ps->eFlags & EF_PRONE_MOVING ) {
@@ -4410,8 +4447,9 @@ static void PM_Weapon( void ) {
 		case WP_KNIFE:
 		case WP_KNIFE_KABAR:
 			if(!delayedFire) {
-				// throw
-				if ( pm->cmd.wbuttons & WBUTTON_ATTACK2 && pm->skillBits[SK_LIGHT_WEAPONS] & (1<<8) && PM_WeaponAmmoAvailable(pm->ps->weapon) ) {
+				// NewMod, Arena.ai Agent Mode, 2026-12-11: keep the existing
+				// skill + weapon-disable gate authoritative for knife alt-fire.
+				if ( PM_AltFire() && PM_WeaponAmmoAvailable(pm->ps->weapon) ) {
 					if( pm->ps->eFlags & EF_PRONE )
 						 BG_AnimScriptEvent( pm->ps, pm->character->animModelInfo, ANIM_ET_FIREWEAPON3PRONE, qfalse, qtrue );
 					else
@@ -4791,7 +4829,13 @@ static void PM_Weapon( void ) {
 	}
 	else {
 		if ( ( pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR ) && pm->ps->weaponstate == WEAPON_FIRINGALT ){
-			PM_AddEvent( EV_THROWKNIFE );
+			int chargeTime = pm->ps->grenadeTimeLeft - SERVER_FRAMETIME;
+			int knifeSpeed = BG_ThrowingKnifeSpeedForCharge(chargeTime, pm->waterlevel);
+			if (knifeSpeed > 0) {
+				/* Pass the launch speed through the existing predictable knife
+				 * event; the server consumes it when building the projectile. */
+				PM_AddEventExt(EV_THROWKNIFE, knifeSpeed);
+			}
 		}
 		else if (pm->ps->weapon == WP_ADRENALINE_SHARE) {
 			/* NewMod: don't infer the weapon or refund from later player state.

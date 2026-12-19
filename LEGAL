@@ -1,4 +1,4 @@
-NewMod legal and packaging review — 2026-11-21
+NewMod legal and packaging review — 2026-12-11
 
 This is an engineering inventory, not legal advice or a declaration of
 license compliance. NewMod is derived from No Quarter by the No Quarter Mod
@@ -14,7 +14,9 @@ Retained texts and notices
 * licenses/NoQuarter-media-readme.txt — NQ's asset notice and credits.
 * licenses/Jaymod-LICENSE.txt and licenses/Apache-2.0.txt — Jaymod's Apache
   notice and the full Apache 2.0 text. Jaymod also requires the original id
-  terms, credit and bundling both licenses; see its upstream README.
+  terms, credit and bundling both licenses; see its upstream README. The
+  throwing-knife charge, launch and impact adaptations are identified in
+  `PROVENANCE.md`; no Jaymod knife media was imported for that implementation.
 * licenses/id-ET-SDK-License.rtf and licenses/ETPub-id-ET-SDK-License.rtf —
   the id SDK license texts retained from the inspected Jaymod and Oz trees.
 * licenses/Lua-5.1.txt — Lua.org/PUC-Rio permission notice, also in lua.h.
@@ -35,9 +37,19 @@ without consent." Its notice attributes original content to the No Quarter
 mod team (2005–2011) and suggests contacting the NQ community. Contact the
 rights holders and obtain appropriate permission before using or redistributing
 those files. Necessary base-game data, maps, models, sounds and textures also
-have their own rights/terms. No NQ pk3 or other game media is included here;
-the local synthetic server fixture was for testing only and is not a playable
+have their own rights/terms. No NQ pk3 archive or complete retail base-game
+dataset is included here, but this source does contain selected game-media
+assets listed in `pak/MEDIA-PROVENANCE.md`; each has its own source and terms.
+The local synthetic server fixture was for testing only and is not a playable
 asset package. Permission to use source does not itself clear the media.
+
+Separately, the project maintainer confirmed permission on 2026-12-11 to
+integrate the Silent tripmine models, skin, selected icon, and set sound listed
+in `pak/MEDIA-PROVENANCE.md`. The Silent credits menu attributes the tripmine
+model to Velocity from the ETPub forums, and that credit is retained in NewMod's
+in-game credits. This confirmation concerns only those assets; no permission
+for other Silent material is implied. Preserve any terms of the underlying
+grant in distributed packages and review them for the intended release scope.
 
 Outstanding deployment/distribution conditions
 -----------------------------------------------

@@ -1,6 +1,8 @@
 // NewMod, 2026-12-05: engineer laser tripmine (WP_TRIPMINE, slot 16).
-// Reuses the stock landmine models; the laser itself is drawn by cgame
-// with the newmod/tripmineLaser shader (pak/scripts/newmod_tripmine.shader).
+// NewMod, 2026-12-11: integrate Silent Mod tripmine model, skin, selected
+// icon and set sound with project-maintainer permission; Silent credits the
+// model to Velocity from the ETPub forums. See pak/MEDIA-PROVENANCE.md.
+// NewMod's gameplay and original newmod/tripmineLaser beam remain unchanged.
 weaponDef
 {
 	both {
@@ -20,19 +22,17 @@ weaponDef
 		handsModel				"models/multiplayer/landmine/v_landmine_hand.md3"
 
 		weaponIcon				"icons/iconw_landmine"
-		weaponSelectedIcon		"icons/iconw_landmine_1_select"
+		weaponSelectedIcon		"icons/iconw_tripmine_1_select.tga"
+		flashSound				"sound/weapons/tripmine/tripmine_set.wav"
 
-		alliedMissileModel		"models/multiplayer/landmine/landmine.md3"
-		axisMissileModel		"models/weapons2/smine/smine.md3"
+		missileModel			"models/multiplayer/tripmine/tripmine.md3"
 
 		firstPerson {
-			alliedModel			"models/multiplayer/landmine/v_landmine.md3"
-			axisModel			"models/weapons2/smine/v_smine.md3"
+			model				"models/multiplayer/tripmine/v_tripmine.md3"
 		}
 
 		thirdPerson {
-			alliedModel			"models/multiplayer/landmine/landmine.md3"
-			axisModel			"models/weapons2/smine/smine.md3"
+			model				"models/multiplayer/tripmine/tripmine.md3"
 		}
 	}
 }

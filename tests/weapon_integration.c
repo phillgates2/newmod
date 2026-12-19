@@ -51,7 +51,8 @@ static void (*events)(gentity_t *, int);
 static void (*to_entity)(playerState_t *, entityState_t *, int, qboolean);
 static trace_t injection_traces[2];
 static int trace_count, point_contents;
-static int command_argc, command_messages, follow_fixture;
+static int command_argc, command_messages, follow_fixture, knife_fixture, knife_item_impact;
+/* NewMod, Arena.ai Agent Mode, 2026-12-11: server throwing-knife fixture. */
 /* NewMod, 2026-12-05: laser tripmine fixture. Placement (MASK_SHOT) hits a
  * wall 48 units ahead (normal -X); the beam (MASK_SOLID) stops 300 units out;
  * the tripwire (CONTENTS_BODY) hits tripmine_victim (or nothing). */
@@ -150,10 +151,25 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case G_UNLINKENTITY:
         CHECK((follow_fixture || tripmine_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qfalse; return 0;
     case G_LINKENTITY:
-        CHECK(tripmine_fixture && n == 1); ((gentity_t *)a[0])->r.linked = qtrue; return 0;
-    case G_LOCATE_GAME_DATA: CHECK(tripmine_fixture && n == 5); return 0;
+        CHECK((tripmine_fixture || knife_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qtrue; return 0;
+    case G_LOCATE_GAME_DATA: CHECK((tripmine_fixture || knife_fixture) && n == 5); return 0;
     case G_ENTITIES_IN_BOX: CHECK(tripmine_fixture && n == 4); return 0;
-    case G_TRACE: if (tripmine_fixture) {
+    case G_TRACE: if (knife_fixture) {
+        trace_t *tr = (trace_t *)a[0];
+        const float *start = (const float *)a[1], *end = (const float *)a[4];
+        int i;
+        CHECK(n == 7);
+        memset(tr, 0, sizeof(*tr)); tr->fraction = 1.0f; tr->entityNum = ENTITYNUM_NONE;
+        if (knife_item_impact && a[6] == (CONTENTS_SOLID | MASK_MISSILESHOT)) {
+            tr->fraction = 0.5f; tr->entityNum = ENTITYNUM_WORLD;
+            tr->plane.normal[2] = 1.0f;
+            for (i = 0; i < 3; ++i) tr->endpos[i] = start[i] + 0.5f * (end[i] - start[i]);
+        } else {
+            CHECK(a[6] == MASK_SOLID || (knife_item_impact && a[6] == MASK_WATER));
+            memcpy(tr->endpos, end, sizeof(vec3_t));
+        }
+        return 0;
+    } else if (tripmine_fixture) {
         trace_t *tr = (trace_t *)a[0];
         const float *start = (const float *)a[1], *end = (const float *)a[4];
         float dx = end[0] - start[0], dy = end[1] - start[1], dz = end[2] - start[2];
@@ -449,6 +465,41 @@ static void test_prediction(void) {
     clear_bit(ps.weapons, WP_ADRENALINE_SHARE);
     run_move(&pm, 9950, 0, WBUTTON_ATTACK2);
     CHECK(ps.weapon == WP_MEDIC_ADRENALINE && ps.nextWeapon != WP_ADRENALINE_SHARE);
+
+    /* NewMod, Arena.ai Agent Mode, 2026-12-11: exercise the existing knife
+     * alt-fire charge through Pmove and verify the speed reaches the
+     * predictable event payload for both team-specific knife IDs. */
+    {
+        const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
+        size_t k;
+
+        for (k = 0; k < sizeof(knives) / sizeof(knives[0]); ++k) {
+            int i, throws = 0, speed = -1;
+            weapon_t weapon = knives[k];
+
+            init_move(&pm, &ps, &ext);
+            ps.weapon = pm.cmd.weapon = weapon;
+            ps.ammoclip[weapon] = 4;
+            set_bit(ps.weapons, weapon);
+            pm.skillBits[SK_LIGHT_WEAPONS] = 1 << 8;
+
+            run_move(&pm, 9950, 0, WBUTTON_ATTACK2);
+            run_move(&pm, 10000, 0, WBUTTON_ATTACK2);
+            run_move(&pm, 10050, 0, WBUTTON_ATTACK2);
+            run_move(&pm, 10100, 0, 0);
+
+            for (i = 0; i < ps.eventSequence && i < MAX_EVENTS; ++i) {
+                if (ps.events[i & (MAX_EVENTS - 1)] == EV_THROWKNIFE) {
+                    ++throws;
+                    speed = ps.eventParms[i & (MAX_EVENTS - 1)];
+                }
+            }
+            CHECK(throws == 1 && speed > 0);
+            CHECK(speed == BG_ThrowingKnifeSpeedForCharge(
+                ps.grenadeTimeLeft - SERVER_FRAMETIME, pm.waterlevel));
+            CHECK(ps.ammoclip[weapon] == 3);
+        }
+    }
 }
 
 #ifdef GAMEDLL
@@ -470,7 +521,7 @@ static void setup_server(void) {
     memset(injection_traces, 0, sizeof(injection_traces));
     injection_traces[0].fraction = injection_traces[1].fraction = 0.5f;
     injection_traces[0].entityNum = injection_traces[1].entityNum = 1;
-    trace_count = point_contents = follow_fixture = 0;
+    trace_count = point_contents = follow_fixture = knife_fixture = knife_item_impact = 0;
 }
 
 static void server_begin(pmove_t *pm) {
@@ -483,10 +534,94 @@ static void server_step(pmove_t *pm, int time, int buttons, qboolean dispatch) {
     to_entity(pm->ps, &ents[0].s, time, qtrue);
     if (dispatch) events(&ents[0], old);
 }
+static void server_knife_step(pmove_t *pm, int time, int wbuttons) {
+    int old = pm->ps->eventSequence;
+    lev->time = time; run_move(pm, time, 0, wbuttons);
+    to_entity(pm->ps, &ents[0].s, time, qtrue);
+    events(&ents[0], old);
+}
 static void server_shot(pmove_t *pm) {
     server_step(pm, 9950, BUTTON_ATTACK, qtrue);
     server_step(pm, 10000, BUTTON_ATTACK, qtrue);
     CHECK(count_fire(&clients[0].ps) == 1);
+}
+
+static void test_server_throwing_knife_launch(void) {
+    const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
+    gitem_t *(*find_item)(weapon_t) = sym("BG_FindItemForWeapon");
+    weaponStatsInfo_t *weapon_data = sym("BG_Weapons");
+    int k;
+
+    for (k = 0; k < (int)(sizeof(knives) / sizeof(knives[0])); ++k) {
+        pmove_t pm;
+        gentity_t *knife;
+        int i, throws = 0, speed = -1;
+        weapon_t weapon = knives[k];
+        int old_damage = weapon_data[weapon].damage;
+
+        setup_server();
+        weapon_data[weapon].damage = 10;
+        knife_fixture = 1;
+        ((void (*)(void))sym("G_InitFreeEntitiesChain"))();
+        server_begin(&pm);
+        clients[0].sess.skillBits[SK_LIGHT_WEAPONS] = 1 << 8;
+        pm.skillBits[SK_LIGHT_WEAPONS] = 1 << 8;
+        clients[0].ps.weapon = pm.cmd.weapon = weapon;
+        clients[0].ps.ammoclip[weapon] = 4;
+        set_bit(clients[0].ps.weapons, weapon);
+        ((vmCvar_t *)sym("g_weaponsOff"))->integer = 0;
+        ((vmCvar_t *)sym("g_weaponsOff2"))->integer = 0;
+
+        server_knife_step(&pm, 9950, WBUTTON_ATTACK2);
+        server_knife_step(&pm, 10000, WBUTTON_ATTACK2);
+        server_knife_step(&pm, 10050, WBUTTON_ATTACK2);
+        server_knife_step(&pm, 10100, 0);
+
+        for (i = 0; i < clients[0].ps.eventSequence && i < MAX_EVENTS; ++i) {
+            if (clients[0].ps.events[i & (MAX_EVENTS - 1)] == EV_THROWKNIFE) {
+                ++throws;
+                speed = clients[0].ps.eventParms[i & (MAX_EVENTS - 1)];
+            }
+        }
+        CHECK(throws == 1 && speed == 840);
+        CHECK(lev->num_entities == MAX_CLIENTS + 1);
+        knife = &ents[MAX_CLIENTS];
+        CHECK(knife->s.eType == ET_ITEM && knife->s.weapon == weapon);
+        CHECK(knife->item == find_item(weapon) && knife->methodOfDeath == MOD_THROWKNIFE);
+        CHECK(knife->damage == 10);
+        CHECK(knife->s.pos.trType == TR_GRAVITY && knife->s.pos.trDelta[0] == speed);
+        CHECK(knife->r.linked && knife->touch && knife->use && !knife->active);
+        CHECK(knife->nextthink == 10100 + SECONDS_30);
+        CHECK(clients[0].ps.ammoclip[weapon] == 3 && clients[0].ps.grenadeTimeLeft == 0);
+        CHECK(clients[0].sess.aWeaponStats[WS_KNIFE].atts == 1);
+
+        /* NewMod keeps the knife hot until existing item physics settles it;
+         * only then can activate return it through Touch_Item. */
+        {
+            void (*run_item)(gentity_t *) = sym("G_RunItem");
+            qboolean (*activate)(gentity_t *, gentity_t *) = sym("Do_Activate_f");
+
+            CHECK(activate(&ents[0], knife));
+            CHECK(clients[0].ps.ammoclip[weapon] == 3);
+            CHECK(!knife->freeAfterEvent && !(knife->flags & FL_NODRAW));
+
+            lev->previousTime = 10100;
+            lev->time = 10150;
+            knife->s.pos.trType = TR_GRAVITY;
+            knife->s.pos.trTime = 10100;
+            VectorSet(knife->s.pos.trDelta, 0, 0, 0);
+            knife_item_impact = 1;
+            run_item(knife);
+            knife_item_impact = 0;
+            CHECK(knife->s.pos.trType == TR_STATIONARY);
+            CHECK(clients[0].ps.ammoclip[weapon] == 3);
+            CHECK(activate(&ents[0], knife));
+            CHECK(clients[0].ps.ammoclip[weapon] == 4);
+            CHECK(knife->freeAfterEvent && (knife->flags & FL_NODRAW));
+        }
+        knife_fixture = 0;
+        weapon_data[weapon].damage = old_damage;
+    }
 }
 
 static void test_server_fire(void) {
@@ -1663,7 +1798,7 @@ int main(int argc, char **argv) {
     if (!module) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
-    test_server_fire(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
+    test_server_fire(); test_server_throwing_knife_launch(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
     test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
