@@ -46,6 +46,26 @@ static qboolean NM_ParseNumber(const char *text, int *value) {
 	return qtrue;
 }
 
+static const char *const nmSeasonNames[NM_SEASON_COUNT] = {
+	"off", "christmas", "easter", "halloween", "newyear"
+};
+static const char *const nmSeasonTwists[NM_SEASON_COUNT] = {
+	"normal gameplay",
+	"10% higher jumps",
+	"5% faster movement",
+	"10% lighter gravity",
+	"10% more ammunition from pickups"
+};
+
+int G_nm_season_from_name(const char *name) {
+	int season;
+	if (!name) return -1;
+	for (season = 0; season < NM_SEASON_COUNT; ++season) {
+		if (!Q_stricmp(name, nmSeasonNames[season])) return season;
+	}
+	return -1;
+}
+
 static qboolean NM_EligibleTarget(gentity_t *actor, gentity_t *victim) {
 	int team;
 	if (!victim || !victim->inuse || !victim->client ||
@@ -244,6 +264,47 @@ qboolean G_nm_crazygravity(gentity_t *ent, int skiparg) {
 		return qtrue;
 	}
 	SP("^dcrazygravity: ^9usage: !crazygravity [on|off]\n");
+	return qfalse;
+}
+
+qboolean G_nm_season(gentity_t *ent, int skiparg) {
+	char action[32];
+	qboolean fromConsole = (ent == NULL);
+	int argc = fromConsole ? trap_Argc() : Q_SayArgc() - skiparg;
+	int season, i;
+
+	if (argc == 1) {
+		season = (level.nmSeason >= NM_SEASON_OFF && level.nmSeason < NM_SEASON_COUNT)
+			? level.nmSeason : NM_SEASON_OFF;
+		SP(va("^dseason: ^9%s^7: %s\n", nmSeasonNames[season], nmSeasonTwists[season]));
+		return qtrue;
+	}
+	if (argc != 2) goto usage;
+	if (fromConsole) {
+		/* ConsoleCommand receives the raw engine argv; Q_SayArgv is for the
+		 * quoted/unquoted chat forms and must not be used to parse this route. */
+		trap_Argv(1, action, sizeof(action));
+		if (!action[0]) goto usage;
+	} else if (!Q_SayArgv(1 + skiparg, action, sizeof(action))) {
+		goto usage;
+	}
+	season = G_nm_season_from_name(action);
+	if (season < NM_SEASON_OFF || season >= NM_SEASON_COUNT) goto usage;
+
+	level.nmSeason = season;
+	trap_Cvar_Set("g_nmSeason", nmSeasonNames[season]);
+	trap_Cvar_Update(&g_nmSeason);
+	for (i = 0; i < level.maxclients && i < MAX_CLIENTS; ++i) {
+		if (g_entities[i].client && g_entities[i].inuse)
+			g_entities[i].client->ps.persistant[PERS_NM_SEASON] = season;
+	}
+
+	SP(va("^dseason: ^9%s^7: %s\n", nmSeasonNames[season], nmSeasonTwists[season]));
+	AP(va("chat \"^dSeason mode: ^9%s^7 (%s)\"", nmSeasonNames[season], nmSeasonTwists[season]));
+	return qtrue;
+
+usage:
+	SP("^dseason: ^9usage: !season <christmas|easter|halloween|newyear|off>\n");
 	return qfalse;
 }
 

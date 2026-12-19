@@ -594,6 +594,17 @@ typedef enum {
 #define AURABIT_ENGINEER		2
 #define AURABIT_FIELDOPS		4
 
+/* NewMod seasonal modes. These small effects are carried in an existing
+ * persistent playerState slot so shared prediction and the server agree. */
+typedef enum {
+	NM_SEASON_OFF,
+	NM_SEASON_CHRISTMAS,
+	NM_SEASON_EASTER,
+	NM_SEASON_HALLOWEEN,
+	NM_SEASON_NEWYEAR,
+	NM_SEASON_COUNT
+} nmSeason_t;
+
 // player_state->persistant[] indexes
 // these fields are the only part of player_state that isn't
 // cleared on respawn
@@ -622,6 +633,7 @@ typedef enum {
 	PERS_HWEAPON_USE,
 	PERS_KILLSPREE,					// killing spree as a nubmer
 	PERS_KILLS,						// total kills as a number
+	PERS_NM_SEASON = 15,				// NewMod: current seasonal mode for predicted gameplay (slot 15 of MAX_PERSISTANT)
 } persEnum_t;
 
 // jet Pilot - hijack these, convert to flags
@@ -2253,7 +2265,9 @@ typedef struct bg_character_s
 	animation_t			hudheadanimations[MAX_HD_ANIMATIONS];
 	qhandle_t			gibModels[MAX_GIB_MODELS];
 	qhandle_t			undressedCorpseModel;
-	qhandle_t			undressedCorpseSkin;
+	qhandle_t			undressedCorpseSkin;	/* original */
+	qhandle_t			seasonSkins[NM_SEASON_COUNT];
+	qhandle_t			seasonUndressedCorpseSkins[NM_SEASON_COUNT];
 #endif // USE_MDXFILE
 	animModelInfo_t*	animModelInfo;
 } bg_character_t;

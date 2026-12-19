@@ -1730,7 +1730,10 @@ qboolean ConsoleCommand( void )
 	trap_Argv( 0, cmd, sizeof( cmd ) );
 	if (G_DB_Console(cmd)) return qtrue;
 	if (G_OZ_ConsoleCommand(cmd)) return qtrue;
-
+	if (!Q_stricmp(cmd, "season") || !Q_stricmp(cmd, "!season")) {
+		G_nm_season(NULL, 0);
+		return qtrue;
+	}
 
 #ifdef ET_LUA
 	// *LUA*

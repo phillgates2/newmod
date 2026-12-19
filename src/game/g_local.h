@@ -1422,6 +1422,7 @@ typedef struct level_locals_s
 
 	/* NewMod, Arena.ai, 2026-11-21 (see CHANGES): Jaymod-style transient game modes. */
 	qboolean                nmCrazyGravity, nmGravityWarned;
+	int                     nmSeason;
 	char                    nmSavedGravity[MAX_CVAR_VALUE_STRING];
 	long long               nmGravityStart, nmNewsNext;
 
@@ -2083,6 +2084,7 @@ extern	vmCvar_t	g_password;
 extern	vmCvar_t	sv_privatepassword;
 extern	vmCvar_t	g_gravity;
 extern	vmCvar_t	g_speed;
+extern	vmCvar_t	g_nmSeason;
 extern	vmCvar_t	g_knockback;
 extern	vmCvar_t	g_forcerespawn;
 extern	vmCvar_t	g_inactivity;

@@ -204,6 +204,8 @@ qboolean G_shrubbot_war(gentity_t *ent, int skiparg);
 qboolean G_shrubbot_report(gentity_t *ent, int skiparg);
 /* NewMod, Arena.ai, 2026-11-21 (see CHANGES): additional Jaymod/Oz command adapters. */
 qboolean G_nm_crazygravity(gentity_t *ent, int skiparg);
+qboolean G_nm_season(gentity_t *ent, int skiparg);
+int G_nm_season_from_name(const char *name);
 qboolean G_nm_shake(gentity_t *ent, int skiparg);
 qboolean G_nm_spawn(gentity_t *ent, int skiparg);
 qboolean G_nm_splat(gentity_t *ent, int skiparg);

@@ -2560,11 +2560,15 @@ void CG_Player( centity_t *cent ) {
 		( cent->currentState.eFlags & EF_PANTSED ))
 	{
 		body.hModel		= character->undressedCorpseModel;
-		body.customSkin	= character->undressedCorpseSkin;
+		body.customSkin	= (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			character->seasonUndressedCorpseSkins[cgs.nmSeason])
+			? character->seasonUndressedCorpseSkins[cgs.nmSeason] : character->undressedCorpseSkin;
 	}
 	else {
 		body.hModel		= character->mesh;
-		body.customSkin	= character->skin;
+		body.customSkin	= (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			character->seasonSkins[cgs.nmSeason])
+			? character->seasonSkins[cgs.nmSeason] : character->skin;
 	}
 
 	// add dlight once

@@ -9,6 +9,20 @@
 NewMod change log
 =================
 
+2026-12-11 (seasonal gameplay modes) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Added the shrubbot `!season christmas|easter|halloween|newyear|off` command
+  with the `q` admin flag and matching `season` / `!season` server-console
+  entry points. A single `g_nmSeason` serverinfo value synchronizes gameplay
+  and appearances with cgame; `off` returns to normal immediately.
+* Kept each gameplay twist small: Christmas raises jump height by 10%, Easter
+  increases movement speed by 5%, Halloween lowers gravity by 10%, and New
+  Year grants 10% more ammunition on ammo pickups.
+* Added seasonal Allied and Axis player/corpse skin overrides for every class,
+  plus themed Thompson, MP40 and ammo-pack skins. The deterministic generator
+  is `tools/generate_seasonal_assets.py`; regression tests cover assets,
+  command paths, gameplay state and client rendering.
+
 2026-12-11 (Bouncing Betty and poison-gas mine fields) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * The Bouncing Betty now loads the standard landmine's 275 splash damage and

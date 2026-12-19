@@ -6,7 +6,7 @@
  * The first-boot guide lists every registered cvar. Writable settings appear
  * as "//set name value" with the compiled-in default; read-only and internal
  * ones appear as "// name" under a heading that says a set command will not
- * take. 265 entries in total.
+ * take. 266 entries in total.
  */
 #ifndef G_DEFAULTS_CFG_H
 #define G_DEFAULTS_CFG_H
@@ -121,6 +121,7 @@
 /*:g_multikillTime                 */ "//set g_multikillTime 1000\n" \
 /*:g_multiview                     */ "//set g_multiview 0\n" \
 /*:g_nextTimeLimit                 */ "//set g_nextTimeLimit 0\n" \
+/*:g_nmSeason                      */ "//set g_nmSeason off\n" \
 /*:g_noAttackInvul                 */ "//set g_noAttackInvul 0\n" \
 /*:g_noTeamSwitching               */ "//set g_noTeamSwitching 0\n" \
 /*:g_ozObserve                     */ "//set g_ozObserve 1\n" \

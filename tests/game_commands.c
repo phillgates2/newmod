@@ -63,7 +63,8 @@ static team_info *teams;
 static g_shrubbot_level_t **levels;
 static g_shrubbot_admin_t **admins;
 static g_shrubbot_ban_t **bans;
-static vmCvar_t *shrub, *tyranny, *reportfile, *viewlevel, *adminlog, *game_state, *warmup_damage;
+static vmCvar_t *shrub, *tyranny, *reportfile, *viewlevel, *adminlog, *game_state, *warmup_damage, *season_cvar;
+static char season_string[MAX_CVAR_VALUE_STRING] = "off";
 static qboolean (*check_command)(gentity_t *);
 static void (*say_command)(gentity_t *, int, qboolean);
 static void (*client_command)(int);
@@ -218,6 +219,11 @@ static intptr_t fake_syscall(intptr_t op, ...) {
             test_bot_difficulty->value = (float)test_bot_difficulty->integer;
         }
 #endif
+        if ((vmCvar_t *)args[0] == season_cvar && season_cvar) {
+            snprintf(season_cvar->string, sizeof(season_cvar->string), "%s", season_string);
+            season_cvar->integer = atoi(season_string);
+            season_cvar->value = (float)season_cvar->integer;
+        }
         return 0;
     case G_CVAR_SET:
         CHECK(n == 2);
@@ -238,6 +244,8 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         else if (!strcmp((char *)args[0], "g_gravity")) {
             snprintf(gravity_string, sizeof(gravity_string), "%s", (char *)args[1]);
             gravity_value = atoi(gravity_string); ++gravity_sets;
+        } else if (!strcmp((char *)args[0], "g_nmSeason")) {
+            snprintf(season_string, sizeof(season_string), "%s", (char *)args[1]);
         } else if (!strcmp((char *)args[0], "g_gametype")) {
             snprintf(campaign_gametype, sizeof(campaign_gametype), "%s", (char *)args[1]);
         } else if (!strcmp((char *)args[0], "session") || !strncmp((char *)args[0], "fireteam", 8)) {
@@ -284,6 +292,7 @@ static intptr_t fake_syscall(intptr_t op, ...) {
                  !strcmp((char *)args[0], "sv_pure") ? fake_sv_pure :
                  !strcmp((char *)args[0], "sv_pakNames") ? fake_sv_paknames :
                  !strcmp((char *)args[0], "g_gravity") ? gravity_string :
+                 !strcmp((char *)args[0], "g_nmSeason") ? season_string :
                  !strcmp((char *)args[0], "session0") ? fake_session :
                  !strcmp((char *)args[0], "g_ownerGUID") ? owner_guid : ".");
         return 0;
@@ -551,6 +560,11 @@ static void setup_clients(void) {
     warmup_damage->integer = 0;
     war_mask = 0; gravity_value = 800; gravity_sets = 0;
     snprintf(gravity_string, sizeof(gravity_string), "800");
+    snprintf(season_string, sizeof(season_string), "off");
+    if (season_cvar) {
+        snprintf(season_cvar->string, sizeof(season_cvar->string), "off");
+        season_cvar->integer = season_cvar->value = 0;
+    }
     snprintf(expected_sound, sizeof(expected_sound), "sound/vo/oasis/news_oasis.wav");
     sound_exists = sound_opens = links = 0;
     errors = expect_error = dropped = binary_sends = binary_length = 0;
@@ -2554,6 +2568,67 @@ static void test_crazy_gravity(void) {
     restore(); CHECK(gravity_value == 925 && gravity_sets == 3);
 }
 
+static void test_season_command(void) {
+    qboolean (*season)(gentity_t *, int) = sym("G_nm_season");
+    int (*season_from_name)(const char *) = sym("G_nm_season_from_name");
+    qboolean (*console_command)(void) = sym("ConsoleCommand");
+    setup_clients();
+
+    CHECK(season_from_name("off") == NM_SEASON_OFF);
+    CHECK(season_from_name("CHRISTMAS") == NM_SEASON_CHRISTMAS);
+    CHECK(season_from_name("easter") == NM_SEASON_EASTER);
+    CHECK(season_from_name("halloween") == NM_SEASON_HALLOWEEN);
+    CHECK(season_from_name("newyear") == NM_SEASON_NEWYEAR);
+    CHECK(season_from_name("winter") == -1);
+
+    setargs(2, "say", "!season christmas");
+    CHECK(!check_command(&ents[1])); /* the command has the q admin flag */
+    CHECK(check_command(&ents[0]));
+    CHECK(lev->nmSeason == NM_SEASON_CHRISTMAS && !strcmp(season_string, "christmas"));
+    CHECK(message_contains(-1, "10% higher jumps"));
+    for (int i = 0; i < 4; ++i)
+        CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS);
+
+    setargs(2, "say", "!season winter");
+    CHECK(!season(&ents[0], 1));
+    CHECK(lev->nmSeason == NM_SEASON_CHRISTMAS && !strcmp(season_string, "christmas"));
+
+    setargs(2, "season", "easter");
+    CHECK(console_command());
+    CHECK(lev->nmSeason == NM_SEASON_EASTER && !strcmp(season_string, "easter"));
+    CHECK(message_contains(-1, "5% faster movement"));
+
+    setargs(2, "season", "halloween");
+    CHECK(console_command());
+    CHECK(lev->nmSeason == NM_SEASON_HALLOWEEN && !strcmp(season_string, "halloween"));
+    CHECK(message_contains(-1, "10% lighter gravity"));
+
+    setargs(2, "season", "newyear");
+    CHECK(console_command());
+    CHECK(lev->nmSeason == NM_SEASON_NEWYEAR && !strcmp(season_string, "newyear"));
+    CHECK(message_contains(-1, "10% more ammunition from pickups"));
+
+    reset_messages();
+    setargs(1, "season");
+    CHECK(console_command()); /* no argument reports the active mode */
+    CHECK(strstr(console_output, "newyear") && strstr(console_output, "10% more ammunition"));
+
+    reset_messages();
+    setargs(3, "season", "christmas", "extra");
+    CHECK(console_command()); /* routed command is handled, but rejected */
+    CHECK(lev->nmSeason == NM_SEASON_NEWYEAR && !strcmp(season_string, "newyear"));
+    CHECK(strstr(console_output, "usage: !season") != NULL);
+
+    setargs(2, "!season", "off");
+    CHECK(console_command());
+    CHECK(lev->nmSeason == NM_SEASON_OFF && !strcmp(season_string, "off"));
+    for (int i = 0; i < 4; ++i)
+        CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_OFF);
+    CHECK(message_contains(-1, "normal gameplay"));
+    setargs(0); /* do not leave console tokens/messages for later native-module tests */
+    reset_messages();
+}
+
 static void test_shake(void) {
     void (*frame)(gentity_t *) = sym("G_nm_shake_frame");
     int i;
@@ -3943,6 +4018,7 @@ int main(int argc, char **argv) {
     shrub = sym("g_shrubbot"); tyranny = sym("g_tyranny");
     reportfile = sym("g_ReportFile"); viewlevel = sym("g_viewreport_level"); adminlog = sym("g_logAdmin");
     game_state = sym("g_gamestate"); warmup_damage = sym("match_warmupDamage");
+    season_cvar = sym("g_nmSeason");
 #ifdef OMNIBOTS
     test_omnibot_enable = sym("g_OmniBotEnable");
     test_omnibot_maxbots = sym("g_OmniBotMaxBots");
@@ -3969,7 +4045,7 @@ int main(int argc, char **argv) {
 #else
     test_bot_commands_without_omnibot();
 #endif
-    test_crazy_gravity(); test_shake(); test_splat_and_smite();
+    test_crazy_gravity(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
     test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();

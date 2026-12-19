@@ -507,10 +507,17 @@ CG_RegisterCharacter
 ====================
 */
 qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *character ) {
+	static const char *const seasonSuffix[NM_SEASON_COUNT] = {
+		"", "c", "e", "h", "n"
+	};
 	bg_characterDef_t	characterDef;
 	char *filename;
 	char buf[MAX_QPATH];
+	char skinPath[MAX_QPATH];
+	int season;
 
+	memset( character->seasonSkins, 0, sizeof(character->seasonSkins) );
+	memset( character->seasonUndressedCorpseSkins, 0, sizeof(character->seasonUndressedCorpseSkins) );
 	memset( &characterDef, 0, sizeof(characterDef) );
 
 	if( !BG_ParseCharacterFile( characterFile, &characterDef ) ) {
@@ -555,6 +562,15 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 	}
 
 	COM_StripExtensionSafe( characterDef.mesh, buf, sizeof(buf) );
+	for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+		Com_sprintf( skinPath, sizeof(skinPath), "%s_%s_%s.skin", buf,
+			characterDef.skin, seasonSuffix[season] );
+		character->seasonSkins[season] = trap_R_RegisterSkin( skinPath );
+		if( !character->seasonSkins[season] ) {
+			CG_Printf( S_COLOR_YELLOW "WARNING: failed to register seasonal character skin '%s' referenced from '%s'\n",
+				skinPath, characterFile );
+		}
+	}
 
 	// jaquboss - gib models
 	CG_ParseGibModels( buf, character ); // it is here so we can use modelpath from above
@@ -570,6 +586,15 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 		filename = va( "%s_%s.skin", buf, characterDef.undressedCorpseSkin );
 		if( !(character->undressedCorpseSkin = trap_R_RegisterSkin( filename )) )
 			CG_Printf( S_COLOR_YELLOW "WARNING: failed to register undressed corpse skin '%s' referenced from '%s'\n", filename, characterFile );
+		for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+			Com_sprintf( skinPath, sizeof(skinPath), "%s_%s_%s.skin", buf,
+				characterDef.undressedCorpseSkin, seasonSuffix[season] );
+			character->seasonUndressedCorpseSkins[season] = trap_R_RegisterSkin( skinPath );
+			if( !character->seasonUndressedCorpseSkins[season] ) {
+				CG_Printf( S_COLOR_YELLOW "WARNING: failed to register seasonal corpse skin '%s' referenced from '%s'\n",
+					skinPath, characterFile );
+			}
+		}
 	}
 
 	// Register the head for the hud

@@ -119,6 +119,7 @@ static const struct g_shrubbot_cmd g_shrubbot_cmds[] =
 	{"spawn",       G_nm_spawn,              '%', SCMDF_CHEAT, "reinforce eligible players in limbo", "(name|slot#|all)"},
 	{"report",      G_shrubbot_report,       'h', 0, "privately report a player to admins", "[name|slot#] [reason]"},
 	{"crazygravity",G_nm_crazygravity,       'q', 0, "change gravity randomly every 30 seconds", "(on|off)"},
+	{"season",      G_nm_season,              'q', 0, "activate seasonal gameplay and appearances", "(christmas|easter|halloween|newyear|off)"},
 	{"shake",       G_nm_shake,              'A', SCMDF_TYRANNY, "shake eligible players' cameras", "(name|slot#) (seconds)"},
 	/* NewMod, Arena.ai, 2026-12-11: Oz-style player console control. Narrow on
 	 * purpose: cvars only, from a fixed allowlist, never commands. */

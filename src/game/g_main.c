@@ -294,6 +294,7 @@ vmCvar_t		g_slashKillCombatTime;
 vmCvar_t		g_weaponsOff;		// NewMod, 2026-12-06: per-weapon off bits, guns (WOF_*)
 vmCvar_t		g_weaponsOff2;		// NewMod, 2026-12-06: per-weapon off bits, tools/explosives (WOF2_*)
 vmCvar_t		g_tripmines;		// NewMod, 2026-12-05: max armed laser tripmines per engineer (0 = off)
+vmCvar_t		g_nmSeason;		// NewMod: active seasonal mode, replicated to cgame through serverinfo
 
 // Michael
 vmCvar_t 		g_skillSoldier;
@@ -750,6 +751,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_weaponsOff,						"g_weaponsOff",							"0",									0 },	// NewMod: set bits switch guns off (WOF_*)
 	{ &g_weaponsOff2,						"g_weaponsOff2",						WOF2_DEFAULT,							0 },	// NewMod: set bits switch tools/explosives off (WOF2_*); default = molotov off
 	{ &g_tripmines,							"g_tripmines",							"2",									0 },	// NewMod: laser tripmines per engineer, 0 disables them
+	{ &g_nmSeason, "g_nmSeason", "off", CVAR_SERVERINFO, 0, qfalse, qfalse },	// NewMod: active seasonal mode
 	{ &g_fastBackStab,						"g_fastBackStab",						"0",									0 },
 	{ &g_weaponItems,						"g_weaponItems",						"1",									0 },
 	{ &jp_keepAwards,						"g_skills",								"0",									CVAR_SERVERINFO },
@@ -2623,6 +2625,15 @@ void G_UpdateCvars( void ) {
 				else if( cv->vmCvar == &g_filtercams ) {
 					trap_SetConfigstring( CS_FILTERCAMS, va( "%i", g_filtercams.integer ) );
 				}
+				else if( cv->vmCvar == &g_nmSeason ) {
+					int season = G_nm_season_from_name( g_nmSeason.string );
+					if( season < NM_SEASON_OFF || season >= NM_SEASON_COUNT ) {
+						trap_Cvar_Set( "g_nmSeason", "off" );
+						trap_Cvar_Update( &g_nmSeason );
+						season = NM_SEASON_OFF;
+					}
+					level.nmSeason = season;
+				}
 
 				else if( cv->vmCvar == &g_spawntimeMinPlayers ) {
 					CheckRespawnTimes( (g_spawntimeMinPlayers.integer == 0) );
@@ -3497,6 +3508,12 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 		memcpy( &level.voteInfo, &votedata, sizeof( voteInfo_t ) );
 		memcpy ( &level.config, &configBackup, sizeof( config_t ) );
 		level.spawning = oldspawning;
+		level.nmSeason = G_nm_season_from_name( g_nmSeason.string );
+		if( level.nmSeason < NM_SEASON_OFF || level.nmSeason >= NM_SEASON_COUNT ) {
+			level.nmSeason = NM_SEASON_OFF;
+			trap_Cvar_Set( "g_nmSeason", "off" );
+			trap_Cvar_Update( &g_nmSeason );
+		}
 
 		// core: indicator for installed client files..
 		level.clientFilesFound = CGAMEFileExists();

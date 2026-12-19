@@ -1761,9 +1761,16 @@ void ClientThink_doPmove ( gentity_t *ent, usercmd_t *ucmd ){
 
 	client->ps.aiState = AISTATE_COMBAT;
 	client->ps.gravity = g_gravity.value;
+	if( level.nmSeason == NM_SEASON_HALLOWEEN ) {
+		client->ps.gravity *= 0.90f;	// Halloween: a light 10% gravity reduction
+	}
+	client->ps.persistant[PERS_NM_SEASON] = level.nmSeason;
 
 	// set speed
 	client->ps.speed = g_speed.value;
+	if( level.nmSeason == NM_SEASON_EASTER ) {
+		client->ps.speed *= 1.05f;	// Easter: 5% faster movement
+	}
 
 	if( client->speedScale ) {				// Goalitem speed scale
 		client->ps.speed *= (client->speedScale * 0.01);
