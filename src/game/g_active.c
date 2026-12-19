@@ -1138,13 +1138,17 @@ extern "C" void ClientEvents( gentity_t *ent, int oldEventSequence )
 
 				Kick_Fire( ent );
 				break;
-			case EV_THROWKNIFE:
+			case EV_THROWKNIFE: {
+				/* NewMod, Arena.ai Agent Mode, 2026-12-11: forward the
+				 * predictable event's charge-derived speed to the legacy path. */
+				int speed = client->ps.eventParms[i & (MAX_EVENTS - 1)];
 
 				if ( g_noAttacklInvul.integer )
 					ent->client->ps.powerups[PW_INVULNERABLE] = 0;
 
-				ThrowKnife( ent );
+				ThrowKnife(ent, speed);
 				break;
+			}
 			default:
 				break;
 		}

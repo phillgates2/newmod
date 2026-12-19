@@ -5,6 +5,23 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.8
+
+This release adds charged throwing knives: hold attack2 to charge, then release
+to throw. Charge uses ten 100 ms speed bands; water reduces launch speed at
+levels 1 and 2, and a fully submerged throw is cancelled. Impact damage scales
+with impact speed and is capped. Thrown knives use NewMod's item path and can
+be recovered during the recovery window.
+
+The tripmine keeps NewMod's existing placement, arming, detection, damage and
+beam behavior, but now uses cleared Silent models, skin, selected icon and set
+sound. The exit credits retain required source acknowledgements and close with
+a visitor thank-you and the Overzealous Gamers Discord invite.
+
+`GAME_VERSION` and `mod_version` now advertise `Overzealous 0.8` and `0.8`.
+Update client and server modules together because their game-version handshake
+must match.
+
 ## What's new in 0.7.14
 
 Bot presence now follows Oz/ETOz's `omnibot_vote` policy, independently of

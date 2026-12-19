@@ -1873,7 +1873,8 @@ void G_UpdateSvCvars( void );
 // g_weapon.c
 void Kick_Fire( gentity_t *ent );
 void FireWeapon( gentity_t *ent );
-void ThrowKnife( gentity_t	*ent );
+void ThrowKnife( gentity_t *ent, int speed );
+qboolean G_PlayerCanBeSeenByOthers( gentity_t *ent );
 void G_BurnMeGood( gentity_t *self, gentity_t *body, gentity_t *chunk );
 
 // p_hud.c

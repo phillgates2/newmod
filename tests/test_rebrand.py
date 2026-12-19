@@ -685,6 +685,29 @@ class RebrandTest(unittest.TestCase):
                               "%r attribution was dropped from %s"
                               % (required, screen))
 
+    def test_exit_credits_keep_required_sources_and_close_with_discord(self):
+        """Keep required source acknowledgements, then end with the invite."""
+        text = read(UI / "credits_quit.menu")
+        required = (
+            "No Quarter team - inherited source base",
+            "Mxyzptlk",
+            "Muskoka",
+            "ETPub / ET: Legacy - source base",
+        )
+        thanks = "Thanks for visiting ^2Overzealous Gamers^7!"
+        invitation = "Feel free to jump into our Discord:"
+        link = "^3discord.gg/frHrYS38u5^7"
+
+        for line in required + (thanks, invitation, link):
+            self.assertIn(line, text)
+        self.assertLess(text.index(thanks), text.index(invitation))
+        self.assertLess(text.index(invitation), text.index(link))
+        for optional in ("S.S.jetPilot", "S.S.Meyerinchains", "Special Thanks To:",
+                         "Our playtesters", "SplashDamage"):
+            self.assertNotIn(optional, text)
+        self.assertNotIn("Visit www.overzealousgamers.com for more info", text)
+        self.assertIn('background\t"ui/assets/oz_bar"', text)
+
     def test_drop_messages_read_as_sentences(self):
         """Every trap_DropClient reason must be something a player can read.
 

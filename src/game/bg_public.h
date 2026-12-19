@@ -12,11 +12,13 @@
 #ifndef __BG_PUBLIC_H__
 #define __BG_PUBLIC_H__
 
+#include "bg_knife.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define	GAME_VERSION	"Overzealous 0.7.14" /* Overzealous, Arena.ai, 2026-12-11 (see CHANGES): Oz-style bot presence policy. */
+#define	GAME_VERSION	"Overzealous 0.8" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES. */
 
 #if defined(_DEBUG)
 	#define	GAME_VERSION_DATED	GAME_VERSION
@@ -33,7 +35,7 @@ extern "C" {
 
 #define USE_MDXFILE
 
-#define OVERZEALOUS_VERSION "0.7.14" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES */
+#define OVERZEALOUS_VERSION "0.8" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES */
 #define NQ_VERSION "1.3.0b" // compatibility reasons with Omni-Bots...
 #define NOQUARTER
 
@@ -49,8 +51,6 @@ extern "C" {
 #define	MAX_ITEMS					256
 #define MAX_FIRETEAM_MEMBERS		6
 #define MAX_SHOTGUN_PELLETS			10
-#define	KNIFECHARGETIME				500
-#define KNIFESPEED					1300
 
 // IRATA: whenever you change this make sure
 // Bullet_Endpos for scope weapons is in sync!
