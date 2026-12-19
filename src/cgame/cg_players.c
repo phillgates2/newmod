@@ -2723,7 +2723,9 @@ void CG_Player( centity_t *cent ) {
 	if( !(head.hModel = headCharacter->hudhead) ) {
 		return;
 	}
-	head.customSkin = headCharacter->hudheadskin;
+	head.customSkin = (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+		headCharacter->seasonHudheadSkins[cgs.nmSeason])
+		? headCharacter->seasonHudheadSkins[cgs.nmSeason] : headCharacter->hudheadskin;
 
 	CG_PositionRotatedEntityOnTag( &head, &body, "tag_head" );
 
@@ -2885,6 +2887,10 @@ void CG_Player( centity_t *cent ) {
 			}
 			acc.hModel = character->accModels[i];
 			acc.customSkin = character->accSkins[i];
+			if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+				(i == ACC_HAT || i == ACC_MOUTH2) && character->seasonAccSkins[cgs.nmSeason][i] ) {
+				acc.customSkin = character->seasonAccSkins[cgs.nmSeason][i];
+			}
 
 			// Gordon: looted corpses dont have any accsserories, evil looters :E
 			if( !(cent->currentState.eType == ET_CORPSE && cent->currentState.time2 == 1 )) {

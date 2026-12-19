@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic seasonal player, weapon, and ammo-pack skins.
+"""Generate deterministic seasonal player, head, helmet, weapon, and ammo skins.
 
 Run from any directory with:
     python3 tools/generate_seasonal_assets.py
@@ -9,6 +9,7 @@ Use --check to verify the generated media is current.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import re
 import struct
@@ -63,6 +64,29 @@ WEAPON_SKINS = (
 )
 
 MATERIAL_PATTERN = re.compile(r'^(\s*)(l_legs|u_body|u_rthand|u_lfthand)(\s*,\s*)"[^"]*"', re.IGNORECASE)
+SKIN_ENTRY_PATTERN = re.compile(r'^\s*([^,]+?)\s*,\s*(?:"([^"]+)"|([^,\s]+))')
+SKIN_REPLACE_PATTERN = re.compile(r'^(\s*([^,]+?)\s*,\s*)(?:"([^"]+)"|([^,\s]+))(.*)$')
+
+HELMET_STYLE = {
+    "christmas": {"tint": (45, 76, 51), "band": (117, 49, 43), "trim": (211, 205, 177), "accent": (187, 151, 66), "secondary": (37, 82, 56)},
+    "easter": {"tint": (130, 145, 119), "band": (144, 119, 157), "trim": (221, 211, 178), "accent": (192, 151, 178), "secondary": (111, 158, 149), "ear_outline": (36, 35, 31), "ear_fur": (234, 224, 204), "ear_inner": (205, 143, 176)},
+    "halloween": {"tint": (68, 47, 39), "band": (174, 84, 30), "trim": (202, 130, 53), "accent": (206, 111, 40), "secondary": (82, 58, 83)},
+    "newyear": {"tint": (42, 60, 78), "band": (31, 46, 65), "trim": (193, 201, 206), "accent": (203, 164, 76), "secondary": (102, 126, 147), "sparkler_shadow": (39, 41, 43), "sparkler_rod": (170, 178, 181), "sparkler_wrap": (117, 85, 43), "spark": (247, 176, 63), "spark_core": (255, 240, 184)}
+}
+HEAD_STYLE = {
+    "christmas": {"primary": (174, 68, 58), "secondary": (42, 94, 58), "highlight": (219, 205, 169)},
+    "easter": {"primary": (193, 143, 174), "secondary": (111, 163, 145), "highlight": (220, 206, 156)},
+    "halloween": {"primary": (204, 107, 39), "secondary": (91, 59, 82), "highlight": (218, 165, 86)},
+    "newyear": {"primary": (197, 159, 73), "secondary": (170, 189, 202), "highlight": (229, 225, 204)},
+}
+TEAM_FABRIC = {"allied": (66, 77, 52), "axis": (64, 69, 70)}
+CLASS_FABRIC = {
+    "cvops": (41, 55, 47),
+    "engineer": (114, 96, 61),
+    "fieldops": (68, 87, 96),
+    "medic": (113, 61, 52),
+    "soldier": (89, 91, 71),
+}
 
 
 def stable_seed(*parts: str) -> int:
@@ -187,6 +211,408 @@ def make_texture(season: str, *, team: str | None = None, part: str = "weapon") 
     return bytes(header + bgr)
 
 
+def read_tga_layers(path: Path) -> tuple[int, int, list[tuple[int, int, int]], list[int] | None]:
+    """Read an uncompressed 24/32-bit TGA, retaining any source alpha channel."""
+    data = path.read_bytes()
+    if len(data) < 18 or data[1] != 0 or data[2] != 2 or data[16] not in (24, 32):
+        raise ValueError(f"unsupported TGA source: {path}")
+    width, height = struct.unpack_from("<HH", data, 12)
+    bytes_per_pixel = data[16] // 8
+    start = 18 + data[0]
+    count = width * height
+    if width <= 0 or height <= 0 or len(data) < start + count * bytes_per_pixel:
+        raise ValueError(f"truncated TGA source: {path}")
+    top_origin = bool(data[17] & 0x20)
+    right_origin = bool(data[17] & 0x10)
+    pixels: list[tuple[int, int, int]] = [(0, 0, 0)] * count
+    alpha = [255] * count if bytes_per_pixel == 4 else None
+    for file_y in range(height):
+        y = file_y if top_origin else height - 1 - file_y
+        for file_x in range(width):
+            x = width - 1 - file_x if right_origin else file_x
+            index = y * width + x
+            offset = start + (file_y * width + file_x) * bytes_per_pixel
+            pixels[index] = (data[offset + 2], data[offset + 1], data[offset])
+            if alpha is not None:
+                alpha[index] = data[offset + 3]
+    return width, height, pixels, alpha
+
+
+def read_tga(path: Path) -> tuple[int, int, list[tuple[int, int, int]]]:
+    width, height, pixels, _alpha = read_tga_layers(path)
+    return width, height, pixels
+
+
+def encode_tga(width: int, height: int, pixels: list[tuple[int, int, int]],
+               alpha: list[int] | None = None) -> bytes:
+    """Write an uncompressed top-left TGA, preserving alpha when supplied."""
+    if len(pixels) != width * height or (alpha is not None and len(alpha) != len(pixels)):
+        raise ValueError("TGA pixel count does not match its dimensions")
+    header = bytearray(18)
+    header[2] = 2
+    struct.pack_into("<HH", header, 12, width, height)
+    header[16] = 32 if alpha is not None else 24
+    header[17] = 0x28 if alpha is not None else 0x20
+    bgr = bytearray()
+    for index, (red, green, blue) in enumerate(pixels):
+        bgr.extend((blue, green, red))
+        if alpha is not None:
+            bgr.append(alpha[index])
+    return bytes(header + bgr)
+
+
+def mix_color(source: tuple[int, int, int], target: tuple[int, int, int], amount: int) -> tuple[int, int, int]:
+    return tuple((source[channel] * (255 - amount) + target[channel] * amount + 127) // 255
+                 for channel in range(3))
+
+
+def paint_pixel(pixels: list[tuple[int, int, int]], width: int, height: int,
+                x: int, y: int, color: tuple[int, int, int], alpha: int = 255) -> None:
+    if 0 <= x < width and 0 <= y < height:
+        index = y * width + x
+        pixels[index] = mix_color(pixels[index], color, alpha)
+
+
+def draw_line(pixels: list[tuple[int, int, int]], width: int, height: int,
+              x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int],
+              thickness: int = 1, alpha: int = 255) -> None:
+    dx, dy = abs(x1 - x0), abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    error = dx - dy
+    radius = max(0, thickness // 2)
+    while True:
+        for oy in range(-radius, radius + 1):
+            for ox in range(-radius, radius + 1):
+                paint_pixel(pixels, width, height, x0 + ox, y0 + oy, color, alpha)
+        if x0 == x1 and y0 == y1:
+            break
+        doubled = 2 * error
+        if doubled > -dy:
+            error -= dy
+            x0 += sx
+        if doubled < dx:
+            error += dx
+            y0 += sy
+
+
+def draw_rect(pixels: list[tuple[int, int, int]], width: int, height: int,
+              x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int],
+              alpha: int = 255) -> None:
+    for y in range(max(0, min(y0, y1)), min(height, max(y0, y1) + 1)):
+        for x in range(max(0, min(x0, x1)), min(width, max(x0, x1) + 1)):
+            paint_pixel(pixels, width, height, x, y, color, alpha)
+
+
+def draw_ellipse(pixels: list[tuple[int, int, int]], width: int, height: int,
+                 cx: int, cy: int, rx: int, ry: int, color: tuple[int, int, int],
+                 *, fill: bool = True, alpha: int = 255) -> None:
+    if rx <= 0 or ry <= 0:
+        return
+    for y in range(max(0, cy - ry), min(height, cy + ry + 1)):
+        for x in range(max(0, cx - rx), min(width, cx + rx + 1)):
+            distance = ((x - cx) * (x - cx)) / (rx * rx) + ((y - cy) * (y - cy)) / (ry * ry)
+            if distance <= 1.0 and (fill or distance >= 0.65):
+                paint_pixel(pixels, width, height, x, y, color, alpha)
+
+
+def draw_star(pixels: list[tuple[int, int, int]], width: int, height: int,
+              cx: int, cy: int, radius: int, color: tuple[int, int, int]) -> None:
+    points = []
+    for index in range(10):
+        angle = -math.pi / 2 + index * math.pi / 5
+        distance = radius if index % 2 == 0 else max(1, radius // 2)
+        points.append((cx + round(math.cos(angle) * distance),
+                       cy + round(math.sin(angle) * distance)))
+    for index, start in enumerate(points):
+        end = points[(index + 1) % len(points)]
+        draw_line(pixels, width, height, start[0], start[1], end[0], end[1], color)
+
+
+def draw_class_emblem(pixels: list[tuple[int, int, int]], width: int, height: int,
+                      player_class: str, cx: int, cy: int,
+                      color: tuple[int, int, int], shadow: tuple[int, int, int],
+                      scale: int = 1) -> None:
+    """Team-neutral class symbols scale to fit either a badge or a helmet band."""
+    draw_ellipse(pixels, width, height, cx, cy, 8 * scale, 7 * scale, shadow, alpha=220)
+    if player_class == "cvops":
+        draw_ellipse(pixels, width, height, cx, cy, 5 * scale, 2 * scale, color, fill=False, alpha=245)
+        draw_ellipse(pixels, width, height, cx, cy, scale, scale, color)
+    elif player_class == "engineer":
+        for dx, dy in ((-5, 0), (5, 0), (0, -5), (0, 5)):
+            dx *= scale
+            dy *= scale
+            draw_line(pixels, width, height, cx + dx, cy + dy, cx - dx // 2, cy - dy // 2, color, thickness=2 * scale)
+        draw_rect(pixels, width, height, cx - scale, cy - scale, cx + scale, cy + scale, color)
+    elif player_class == "fieldops":
+        draw_line(pixels, width, height, cx, cy + 4 * scale, cx, cy - 3 * scale, color, thickness=2 * scale)
+        for radius in (3 * scale, 5 * scale):
+            draw_line(pixels, width, height, cx + scale, cy - radius, cx + radius, cy, color)
+            draw_line(pixels, width, height, cx + radius, cy, cx + scale, cy + radius, color)
+    elif player_class == "medic":
+        draw_rect(pixels, width, height, cx - scale, cy - 5 * scale, cx + scale, cy + 5 * scale, color)
+        draw_rect(pixels, width, height, cx - 5 * scale, cy - scale, cx + 5 * scale, cy + scale, color)
+    else:
+        draw_star(pixels, width, height, cx, cy, 6 * scale, color)
+
+
+def draw_bunny_ears(pixels: list[tuple[int, int, int]], width: int, height: int,
+                    style: dict[str, tuple[int, int, int]]) -> None:
+    """Paint a pair of padded, pink-lined bunny ears onto the helmet crown."""
+    for cx in (112, 144):
+        draw_ellipse(pixels, width, height, cx, 28, 9, 25, style["ear_outline"])
+        draw_ellipse(pixels, width, height, cx, 28, 7, 23, style["ear_fur"])
+        draw_ellipse(pixels, width, height, cx, 28, 4, 17, style["ear_inner"])
+    draw_line(pixels, width, height, 105, 51, 151, 51, style["accent"], thickness=4)
+    draw_ellipse(pixels, width, height, 128, 50, 5, 4, style["trim"])
+
+
+def draw_sparkler(pixels: list[tuple[int, int, int]], width: int, height: int,
+                  start: tuple[int, int], tip: tuple[int, int],
+                  style: dict[str, tuple[int, int, int]]) -> None:
+    """Draw a striped metal sparkler stick and its bright starburst tip."""
+    x0, y0 = start
+    x1, y1 = tip
+    dx, dy = x1 - x0, y1 - y0
+    length = math.hypot(dx, dy)
+    if not length:
+        return
+    draw_line(pixels, width, height, x0, y0, x1, y1, style["sparkler_shadow"], thickness=4)
+    draw_line(pixels, width, height, x0, y0, x1, y1, style["sparkler_rod"], thickness=2)
+    perpendicular = (-dy / length, dx / length)
+    for fraction in (0.22, 0.48, 0.74):
+        cx = round(x0 + dx * fraction)
+        cy = round(y0 + dy * fraction)
+        ox, oy = round(perpendicular[0] * 3), round(perpendicular[1] * 3)
+        draw_line(pixels, width, height, cx - ox, cy - oy, cx + ox, cy + oy,
+                  style["sparkler_wrap"], thickness=2)
+
+    for index in range(8):
+        angle = index * math.pi / 4
+        inner = 2
+        outer = 9 if index % 2 == 0 else 6
+        sx = x1 + round(math.cos(angle) * inner)
+        sy = y1 + round(math.sin(angle) * inner)
+        ex = x1 + round(math.cos(angle) * outer)
+        ey = y1 + round(math.sin(angle) * outer)
+        ray_color = style["spark_core"] if index % 2 == 0 else style["spark"]
+        draw_line(pixels, width, height, sx, sy, ex, ey, ray_color, thickness=2 if index % 2 == 0 else 1)
+    draw_ellipse(pixels, width, height, x1, y1, 3, 3, style["spark_core"])
+    for dx, dy in ((-11, -5), (10, -8), (7, 10), (-8, 9)):
+        draw_ellipse(pixels, width, height, x1 + dx, y1 + dy, 1, 1, style["spark"])
+
+
+def make_cap_texture(season: str, team: str, player_class: str) -> tuple[int, int, list[tuple[int, int, int]]]:
+    width, height = 256, 128
+    rng = random.Random(stable_seed("cap", season, team, player_class))
+    base = mix_color(TEAM_FABRIC[team], CLASS_FABRIC[player_class], 38)
+    base = mix_color(base, HELMET_STYLE[season]["tint"], 34)
+    pixels = []
+    for y in range(height):
+        for x in range(width):
+            shade = 226 + (y * 22 // height) + rng.randrange(-7, 8)
+            pixels.append(tuple(clamp(channel * shade // 255) for channel in base))
+    # Sewn crown panels and a visor seam give the CVOPS cloth cap its own base
+    # instead of borrowing the steel helmet texture (whose UVs do not match).
+    seam = mix_color(base, (15, 18, 17), 95)
+    highlight = mix_color(base, (210, 205, 184), 45)
+    for x in (38, 82, 128, 174, 218):
+        draw_line(pixels, width, height, 128, 8, x, 89, seam, alpha=180)
+    draw_line(pixels, width, height, 10, 91, 246, 91, highlight, thickness=2, alpha=190)
+    draw_line(pixels, width, height, 8, 96, 248, 96, seam, thickness=2, alpha=210)
+    return width, height, pixels
+
+
+def make_helmet_texture(season: str, team: str, player_class: str,
+                        base_path: Path | None) -> bytes:
+    if base_path is not None and base_path.is_file():
+        width, height, pixels, alpha = read_tga_layers(base_path)
+    else:
+        width, height, pixels = make_cap_texture(season, team, player_class)
+        alpha = None
+    if (width, height) != (256, 128):
+        raise ValueError(f"unexpected helmet texture dimensions in {base_path}: {width}x{height}")
+
+    style = HELMET_STYLE[season]
+    class_tint = CLASS_FABRIC[player_class]
+    tinted = []
+    for red, green, blue in pixels:
+        color = (red, green, blue)
+        # The Allied helmet source has medic crosses on its shared map. Repaint
+        # those red pixels for non-medics so the class-specific emblem is true.
+        if team == "allied" and player_class != "medic" and red > 40 and red > green * 1.28 and red > blue * 1.20:
+            color = mix_color(color, class_tint, 225)
+        color = mix_color(color, style["tint"], 30)
+        color = mix_color(color, class_tint, 18)
+        tinted.append(color)
+    pixels = tinted
+    shadow = (28, 31, 30) if team == "axis" else (25, 34, 27)
+    if team == "allied" and player_class != "medic":
+        # Allied source art has two circular medic-cross patches. Clone nearby
+        # shell pixels over them for other classes, then add their own insignia.
+        for cx, source_shift in ((8, 50), (204, -60)):
+            for y in range(max(0, 63 - 29), min(height, 63 + 30)):
+                for x in range(max(0, cx - 29), min(width, cx + 30)):
+                    if ((x - cx) * (x - cx)) / (29 * 29) + ((y - 63) * (y - 63)) / (29 * 29) <= 1.0:
+                        source_x = max(0, min(width - 1, x + source_shift))
+                        pixels[y * width + x] = pixels[y * width + source_x]
+            draw_class_emblem(pixels, width, height, player_class, cx, 63, style["accent"], shadow, scale=2)
+
+    # Seasonal woven band, with a dark lower seam and a narrow highlight.
+    draw_rect(pixels, width, height, 0, 101, width - 1, 113, style["band"])
+    draw_line(pixels, width, height, 0, 100, width - 1, 100, style["trim"], thickness=2, alpha=210)
+    draw_line(pixels, width, height, 0, 114, width - 1, 114, (21, 24, 23), thickness=2, alpha=230)
+    for x in range(4, width, 16):
+        stitch = style["trim"] if (x // 16) % 2 else style["secondary"]
+        draw_line(pixels, width, height, x, 105, x + 5, 109, stitch, alpha=210)
+
+    draw_class_emblem(pixels, width, height, player_class, 36, 107, style["accent"], shadow)
+    draw_class_emblem(pixels, width, height, player_class, 128, 107, style["trim"], shadow)
+    draw_class_emblem(pixels, width, height, player_class, 220, 107, style["accent"], shadow)
+
+    offset = CLASSES.index(player_class) * 7 + (0 if team == "allied" else 11)
+    if season == "christmas":
+        for x in (68 + offset, 188 - offset):
+            draw_line(pixels, width, height, x - 4, 58, x + 4, 66, style["trim"], thickness=2)
+            draw_line(pixels, width, height, x - 4, 66, x + 4, 58, style["trim"], thickness=2)
+            draw_line(pixels, width, height, x, 55, x, 69, style["secondary"])
+    elif season == "easter":
+        draw_bunny_ears(pixels, width, height, style)
+        for x in (72 + offset, 184 - offset):
+            draw_ellipse(pixels, width, height, x, 63, 5, 8, style["accent"])
+            draw_line(pixels, width, height, x - 4, 63, x + 4, 63, style["trim"], thickness=2)
+            draw_line(pixels, width, height, x - 3, 59, x + 3, 59, style["secondary"])
+    elif season == "halloween":
+        for x in (74 + offset, 182 - offset):
+            draw_ellipse(pixels, width, height, x, 63, 7, 6, style["accent"])
+            draw_rect(pixels, width, height, x - 4, 62, x - 2, 64, shadow)
+            draw_rect(pixels, width, height, x + 2, 62, x + 4, 64, shadow)
+            draw_line(pixels, width, height, x - 3, 68, x + 3, 68, shadow, thickness=2)
+    else:
+        draw_sparkler(pixels, width, height, (70, 80), (101, 37), style)
+        draw_sparkler(pixels, width, height, (186, 80), (155, 37), style)
+
+    return encode_tga(width, height, pixels, alpha)
+
+
+def draw_halloween_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                        width: int, height: int, style: dict[str, tuple[int, int, int]]) -> None:
+    """Paint a skull-like eye-and-mouth mask while leaving both eyes visible."""
+    center_x, center_y = 184, 121
+    mask = (34, 27, 38)
+    mouth = (17, 15, 20)
+    draw_ellipse(pixels, width, height, center_x, center_y, 43, 39, mask, alpha=242)
+    draw_ellipse(pixels, width, height, center_x, center_y, 43, 39,
+                 style["primary"], fill=False, alpha=245)
+
+    # Restore oval eye openings from the original face map, then rim each one
+    # in the seasonal orange and purple so this reads as a wearable mask.
+    for eye_x in (162, 206):
+        for y in range(96, 107):
+            for x in range(eye_x - 10, eye_x + 11):
+                if ((x - eye_x) * (x - eye_x)) / 100 + ((y - 101) * (y - 101)) / 25 <= 1.0:
+                    pixels[y * width + x] = source_pixels[y * width + x]
+        draw_ellipse(pixels, width, height, eye_x, 101, 12, 7,
+                     style["highlight"], fill=False, alpha=245)
+        draw_ellipse(pixels, width, height, eye_x, 101, 9, 4,
+                     style["secondary"], fill=False, alpha=240)
+
+    # A notched nose and barred grin turn the eye mask into a clear Halloween
+    # skull costume rather than ordinary goggles or face paint.
+    draw_line(pixels, width, height, 178, 117, 184, 126, mouth, thickness=3)
+    draw_line(pixels, width, height, 190, 117, 184, 126, mouth, thickness=3)
+    draw_ellipse(pixels, width, height, center_x, 145, 21, 9, mouth)
+    draw_ellipse(pixels, width, height, center_x, 145, 22, 10,
+                 style["primary"], fill=False, alpha=240)
+    draw_line(pixels, width, height, center_x - 17, 145, center_x + 17, 145,
+              style["highlight"], thickness=2)
+    for tooth_x in range(center_x - 15, center_x + 16, 6):
+        draw_line(pixels, width, height, tooth_x, 141, tooth_x, 150,
+                  style["highlight"], thickness=1)
+    draw_line(pixels, width, height, 145, 119, 155, 127, style["secondary"], thickness=2)
+    draw_line(pixels, width, height, 223, 119, 213, 127, style["secondary"], thickness=2)
+
+
+def make_head_texture(season: str, team: str, player_class: str, base_path: Path) -> bytes:
+    width, height, pixels = read_tga(base_path)
+    source_pixels = pixels.copy()
+    if (width, height) != (256, 256):
+        raise ValueError(f"unexpected HUD head texture dimensions in {base_path}: {width}x{height}")
+    style = HEAD_STYLE[season]
+    center = 132 if team == "allied" else 137
+    primary, secondary, highlight = style["primary"], style["secondary"], style["highlight"]
+
+    # Class-specific face paint sits on cheeks/temples, clear of the eyes and
+    # mouth. Each team keeps its original face texture and identity underneath.
+    if player_class == "cvops":
+        draw_line(pixels, width, height, center - 20, 105, center + 6, 109, secondary, thickness=4, alpha=170)
+        draw_line(pixels, width, height, center - 20, 103, center + 6, 107, highlight, thickness=1, alpha=160)
+    elif player_class == "engineer":
+        for offset in (0, 6, 12):
+            draw_line(pixels, width, height, center - 39 + offset, 130, center - 30 + offset, 145, primary, thickness=2, alpha=195)
+    elif player_class == "fieldops":
+        for offset in (0, 5, 10):
+            draw_line(pixels, width, height, center + 22 + offset, 124, center + 27 + offset, 129, primary, thickness=2, alpha=190)
+            draw_line(pixels, width, height, center + 27 + offset, 129, center + 22 + offset, 134, primary, thickness=2, alpha=190)
+    elif player_class == "medic":
+        draw_rect(pixels, width, height, center - 2, 77, center + 2, 89, primary, alpha=190)
+        draw_rect(pixels, width, height, center - 8, 81, center + 8, 85, primary, alpha=190)
+        draw_line(pixels, width, height, center - 7, 91, center + 7, 91, highlight, alpha=160)
+    else:  # soldier: paired diagonal cheek stripes
+        for cheek in (center - 31, center + 23):
+            draw_line(pixels, width, height, cheek, 133, cheek + 13, 146, primary, thickness=3, alpha=190)
+            draw_line(pixels, width, height, cheek + 4, 131, cheek + 17, 144, secondary, thickness=2, alpha=190)
+
+    # A small seasonal mark makes the face paint read as a holiday variant,
+    # rather than only a different class stripe.
+    temple = center + (31 if team == "allied" else -31)
+    if season == "christmas":
+        draw_line(pixels, width, height, temple - 5, 91, temple + 5, 91, secondary, thickness=2)
+        draw_line(pixels, width, height, temple - 2, 86, temple + 4, 95, secondary, thickness=2)
+        draw_ellipse(pixels, width, height, temple + 5, 89, 2, 2, primary)
+        draw_ellipse(pixels, width, height, temple + 7, 93, 2, 2, primary)
+    elif season == "easter":
+        draw_ellipse(pixels, width, height, temple, 137, 5, 8, primary, alpha=185)
+        draw_line(pixels, width, height, temple - 4, 137, temple + 4, 137, highlight, thickness=2)
+        draw_line(pixels, width, height, temple - 3, 133, temple + 3, 133, secondary, alpha=220)
+    elif season == "halloween":
+        draw_halloween_mask(pixels, source_pixels, width, height, style)
+    else:
+        draw_star(pixels, width, height, temple, 99, 6, primary)
+        draw_line(pixels, width, height, temple - 8, 99, temple + 8, 99, highlight, alpha=170)
+
+    return encode_tga(width, height, pixels)
+
+
+def skin_entries(path: Path) -> dict[str, str]:
+    entries = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = SKIN_ENTRY_PATTERN.match(line)
+        if match:
+            value = match.group(2) or match.group(3)
+            entries[match.group(1).strip().lower()] = value
+    return entries
+
+
+def replace_skin_surface(base_path: Path, output_path: Path, surface: str,
+                         texture: str, assets: dict[Path, bytes]) -> None:
+    lines = []
+    found = 0
+    for line in base_path.read_text(encoding="utf-8").splitlines(keepends=True):
+        match = SKIN_REPLACE_PATTERN.match(line)
+        if match and match.group(2).strip().lower() == surface.lower():
+            found += 1
+            line = f'{match.group(1)}"{texture}"{match.group(5)}' + line[match.end():]
+        lines.append(line)
+    if found != 1:
+        raise ValueError(f"{base_path} must define exactly one {surface!r} material, found {found}")
+    output_rel = output_path.relative_to(ROOT) if output_path.is_absolute() else output_path
+    assets[output_rel] = "".join(lines).encode("utf-8")
+
+
+def seasonal_skin_path(base_path: Path, suffix: str) -> Path:
+    return base_path.with_name(f"{base_path.stem}_{suffix}.skin")
+
+
 def replace_skin_materials(base_path: Path, output_path: Path, team: str, season: str, assets: dict[Path, bytes]) -> None:
     text = base_path.read_text(encoding="utf-8")
     found: set[str] = set()
@@ -206,6 +632,77 @@ def replace_skin_materials(base_path: Path, output_path: Path, team: str, season
         raise ValueError(f"{base_path} has unexpected seasonal material set: {sorted(found)}")
     generated = "".join(lines).rstrip("\r\n") + "\n"
     assets[output_path.relative_to(ROOT)] = generated.encode("utf-8")
+
+
+def character_values(path: Path) -> dict[str, str]:
+    entries = {}
+    pattern = re.compile(r'^\s*([A-Za-z][A-Za-z0-9_]*)\s+"([^"]+)"')
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = pattern.match(line)
+        if match:
+            entries[match.group(1).lower()] = match.group(2)
+    return entries
+
+
+def skin_texture_source(path: Path, surface: str) -> Path | None:
+    texture_name = skin_entries(path).get(surface.lower())
+    if not texture_name:
+        return None
+    source = PAK / texture_name
+    candidates = [source] if source.suffix else [source.with_suffix(ext) for ext in (".tga", ".jpg", ".jpeg", ".png")]
+    for candidate in candidates:
+        if candidate.is_file():
+            if candidate.suffix.lower() != ".tga":
+                raise ValueError(f"seasonal headgear source must be TGA, got {candidate}")
+            return candidate
+    return None
+
+
+def add_seasonal_heads_and_helmets(assets: dict[Path, bytes]) -> None:
+    """Create class/team-specific face paint and hat maps for all four modes."""
+    for team in TEAMS:
+        for player_class in CLASSES:
+            body_skin = PAK / f"models/players/temperate/{team}/{player_class}/body_{player_class}.skin"
+            body_entries = skin_entries(body_skin)
+            accessories = []
+            for accessory_key, label in (("md3_hat", "hat"), ("md3_hat2", "hat2")):
+                model_name = body_entries.get(accessory_key)
+                if not model_name:
+                    continue
+                model = Path(model_name)
+                accessory_skin = PAK / model.with_name(f"{model.stem}_{player_class}.skin")
+                surfaces = skin_entries(accessory_skin)
+                surface_key = next((name for name in ("helmet", "helmetarmor") if name in surfaces), None)
+                if not surface_key:
+                    raise ValueError(f"{accessory_skin} has no supported helmet material")
+                surface = "helmetArmor" if surface_key == "helmetarmor" else "helmet"
+                source = skin_texture_source(accessory_skin, surface)
+                accessories.append((label, accessory_skin, surface, source))
+
+            char_file = PAK / f"characters/temperate/{team}/{player_class}.char"
+            char = character_values(char_file)
+            base_head_skin = PAK / char["hudheadskin"]
+            head_texture = PAK / skin_entries(base_head_skin)["head"]
+
+            for season, suffix in SEASONS:
+                for label, accessory_skin, surface, source in accessories:
+                    texture_label = "helmet" if label == "hat" else "helmet2"
+                    texture_rel = Path("pak/models/players/temperate/seasonal") / team / f"{player_class}_{suffix}_{texture_label}.tga"
+                    texture_virtual = texture_rel.relative_to(Path("pak")).as_posix()
+                    assets[texture_rel] = make_helmet_texture(season, team, player_class, source)
+                    seasonal_skin = Path("pak/models/players/temperate/seasonal") / team / f"{player_class}_{suffix}_{label}.skin"
+                    replace_skin_surface(accessory_skin, seasonal_skin, surface, texture_virtual, assets)
+
+                head_texture_rel = Path("pak/models/players/hud/seasonal") / team / f"{player_class}_{suffix}.tga"
+                head_texture_virtual = head_texture_rel.relative_to(Path("pak")).as_posix()
+                assets[head_texture_rel] = make_head_texture(season, team, player_class, head_texture)
+                replace_skin_surface(
+                    base_head_skin,
+                    seasonal_skin_path(base_head_skin, suffix),
+                    "head",
+                    head_texture_virtual,
+                    assets,
+                )
 
 
 def generated_files() -> dict[Path, bytes]:
@@ -236,6 +733,7 @@ def generated_files() -> dict[Path, bytes]:
             skin_text = f'{surface},\t"{texture_virtual.as_posix()}"\n'
             assets[skin_rel] = skin_text.encode("utf-8")
 
+    add_seasonal_heads_and_helmets(assets)
     return assets
 
 
@@ -263,7 +761,7 @@ def main() -> int:
     if args.check:
         print(f"Seasonal assets are current ({len(assets)} generated files).")
     else:
-        print(f"Generated {len(assets)} seasonal player, weapon, and ammo-pack files.")
+        print(f"Generated {len(assets)} seasonal player, head, helmet, weapon, and ammo-pack files.")
     return 0
 
 

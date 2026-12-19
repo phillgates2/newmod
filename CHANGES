@@ -9,6 +9,14 @@
 NewMod change log
 =================
 
+2026-12-11 (0.9 release version) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* The game/client handshake now reports `Overzealous 0.9`, while the
+  read-only `mod_version` cvar reports `0.9`. Update client and server modules
+  together.
+* This release adds seasonal gameplay modes and class-specific seasonal player,
+  corpse, HUD-head, headgear and weapon/item appearances; details follow.
+
 2026-12-11 (seasonal gameplay modes) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * Added the shrubbot `!season christmas|easter|halloween|newyear|off` command
@@ -19,9 +27,11 @@ NewMod change log
   increases movement speed by 5%, Halloween lowers gravity by 10%, and New
   Year grants 10% more ammunition on ammo pickups.
 * Added seasonal Allied and Axis player/corpse skin overrides for every class,
-  plus themed Thompson, MP40 and ammo-pack skins. The deterministic generator
-  is `tools/generate_seasonal_assets.py`; regression tests cover assets,
-  command paths, gameplay state and client rendering.
+  with class-specific head textures, helmets and officer-cap variants for both
+  teams. Easter adds bunny ears, New Year adds sparklers, and Halloween adds
+  skull-style face masks. Thompson, MP40 and ammo-pack skins are themed as well.
+  The deterministic generator is `tools/generate_seasonal_assets.py`; regression
+  tests cover generated media, command paths, gameplay state and client rendering.
 
 2026-12-11 (Bouncing Betty and poison-gas mine fields) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
