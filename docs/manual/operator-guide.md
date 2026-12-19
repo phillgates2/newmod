@@ -5,6 +5,20 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.10
+
+Season changes now refresh players immediately: editing `g_nmSeason` updates
+connected players' predicted movement state, while the serverinfo configstring
+continues to drive client appearance changes. A real season transition sends
+living Axis and Allies players through the normal death-and-respawn flow once,
+even when `/kill` is locked; spectators and players already in limbo are left
+alone.
+
+Admin invisibility now persists across end-of-frame and spawn-state conversions,
+and Omni-Bot sensing ignores flagged hidden players. The game/client handshake
+reports `Overzealous 0.10` and `mod_version` reports `0.10`; update client and
+server modules together.
+
 ## What's new in 0.9
 
 This release adds charged throwing knives: hold attack2 to charge, then release
