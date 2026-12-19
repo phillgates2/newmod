@@ -593,7 +593,7 @@ struct gentity_s {
 	int poisonGasAlarm;      // when the next radius-damage pulse fires
 	int poisonGasDamage;     // damage per pulse
 	int poisonGasRadius;     // radius of the pulse
-	int poisonGasWeaponType; // only set when methodOfDeath == MOD_POISON_GAS
+	int poisonGasWeaponType; // source type: thrown gas or poison-gas mine
 
 	//core: a chain of free entities, for faster searches..
 	gentity_t *prev_free_entity;

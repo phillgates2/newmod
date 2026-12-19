@@ -9,6 +9,21 @@
 NewMod change log
 =================
 
+2026-12-11 (Bouncing Betty and poison-gas mine fields) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* The Bouncing Betty now loads the standard landmine's 275 splash damage and
+  275-unit blast radius, so its delayed leap-and-explode path can hurt players.
+* Increased only the poison-gas mine's pulse radius from 300 to 450 units and
+  its expanding cloud size from 640 to 900; thrown poison gas remains unchanged.
+
+2026-12-11 (tripmine placement detonation fix) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* A planted mine's bounding box overlaps its mounting wall. The missile runner
+  now ignores that collision while the tripmine is stationary instead of
+  routing it to `G_MissileImpact`; the four-second arming delay is unchanged.
+* Added a regression for the first server missile tick after placement, when
+  the mounted mine previously detonated immediately.
+
 2026-12-11 (0.8 release version) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * The game/client handshake now reports `Overzealous 0.8`, while the

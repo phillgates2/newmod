@@ -3533,6 +3533,10 @@ void Weapon_Artillery(gentity_t *ent) {
 #define SMOKEBOMB_GROWTIME 1000
 #define SMOKEBOMB_SMOKETIME 15000
 #define SMOKEBOMB_POSTSMOKETIME 2000
+#define SMOKEBOMB_CLOUD_SIZE 640
+#define POISON_GAS_MINE_DAMAGE 30
+#define POISON_GAS_MINE_DAMAGE_RADIUS 450
+#define POISON_GAS_MINE_CLOUD_SIZE 900
 // xkan, 11/25/2002 - increases postsmoke time from 2000->32000, this way, the entity
 // is still around while the smoke is around, so we can check if it blocks bot's vision
 // Arnout: eeeeeh this is wrong. 32 seconds is way too long. Also - we shouldn't be
@@ -3552,11 +3556,11 @@ void weapon_smokeBombExplode( gentity_t *ent ) {
 
 	if( lived < SMOKEBOMB_GROWTIME ) {
 		// Just been thrown, increase radius
-		ent->s.effect1Time = 16 + lived * ((640.f-16.f)/(float)SMOKEBOMB_GROWTIME);
+		ent->s.effect1Time = 16 + lived * ((SMOKEBOMB_CLOUD_SIZE-16.f)/(float)SMOKEBOMB_GROWTIME);
 	}
 	else if( lived < SMOKEBOMB_SMOKETIME + SMOKEBOMB_GROWTIME ) {
 		// Smoking
-		ent->s.effect1Time = 640;
+		ent->s.effect1Time = SMOKEBOMB_CLOUD_SIZE;
 	}
 	else if( lived < SMOKEBOMB_SMOKETIME + SMOKEBOMB_GROWTIME + SMOKEBOMB_POSTSMOKETIME ) {
 		// Dying out
@@ -3581,6 +3585,11 @@ every 1500ms during the smoking phase.
 */
 void G_PoisonGasExplode( gentity_t *ent ) {
 	int lived = 0;
+	int cloudSize = SMOKEBOMB_CLOUD_SIZE;
+
+	if( ent->poisonGasWeaponType == WP_LANDMINE_PGAS ) {
+		cloudSize = POISON_GAS_MINE_CLOUD_SIZE;
+	}
 
 	if( !ent->grenadeExplodeTime ) {
 		ent->grenadeExplodeTime = level.time;
@@ -3591,11 +3600,11 @@ void G_PoisonGasExplode( gentity_t *ent ) {
 
 	if( lived < SMOKEBOMB_GROWTIME ) {
 		// Just been thrown, increase radius
-		ent->s.effect1Time = 16 + lived * ((640.f-16.f)/(float)SMOKEBOMB_GROWTIME);
+		ent->s.effect1Time = 16 + lived * ((cloudSize-16.f)/(float)SMOKEBOMB_GROWTIME);
 	}
 	else if( lived < SMOKEBOMB_SMOKETIME + SMOKEBOMB_GROWTIME ) {
 		// Smoking — apply periodic radius damage
-		ent->s.effect1Time = 640;
+		ent->s.effect1Time = cloudSize;
 
 		if( level.time >= ent->poisonGasAlarm ) {
 			ent->poisonGasAlarm = level.time + 1500;
@@ -4363,9 +4372,10 @@ void G_PoisonGasTrip( gentity_t *ent ) {
 	landmine->methodOfDeath = MOD_POISON_GAS;
 	landmine->parent        = ent->parent;
 
-	landmine->poisonGasAlarm  = level.time + SMOKEBOMB_GROWTIME;
-	landmine->poisonGasDamage = 30;
-	landmine->poisonGasRadius = 300;
+	landmine->poisonGasAlarm      = level.time + SMOKEBOMB_GROWTIME;
+	landmine->poisonGasDamage     = POISON_GAS_MINE_DAMAGE;
+	landmine->poisonGasRadius     = POISON_GAS_MINE_DAMAGE_RADIUS;
+	landmine->poisonGasWeaponType = WP_LANDMINE_PGAS;
 
 	landmine->s.pos.trType = TR_GRAVITY;
 	landmine->s.pos.trTime = level.time;
