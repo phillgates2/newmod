@@ -994,6 +994,10 @@ void CG_RenderSmokeGrenadeSmoke( centity_t *cent, const weaponInfo_t *weapon )
 		int volume = 16 + ((cent->currentState.effect1Time/640.f)*(100-16));
 		int spritesNeeded = 0;
 
+		if ( volume > 100 ) {
+			volume = 100;
+		}
+
 		if( !cent->dl_atten ||
 			cent->currentState.pos.trType != TR_STATIONARY ||
 			( cent->currentState.groundEntityNum != ENTITYNUM_WORLD && !VectorCompare( cent->lastLerpOrigin, cent->lerpOrigin ) ) ) {

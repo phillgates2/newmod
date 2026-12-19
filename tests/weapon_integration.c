@@ -42,6 +42,13 @@ static char pc_file[MAX_QPATH];
 static const char *pc_tokens[] = {
     "weaponDef", "{", "both", "{", "name", "Revival Needle", "}", "client", "{", "}", "}"
 };
+static const char *betty_pc_tokens[] = {
+    "weaponDef", "{", "both", "{", "name", "Bouncing Betty", "statname", "BBTY",
+    "damage", "275", "splashdamage", "275", "splashdamage_radius", "275", "}",
+    "client", "{", "}", "}"
+};
+static const char **active_pc_tokens;
+static int active_pc_token_count;
 #ifdef GAMEDLL
 static level_locals_t *lev;
 static gentity_t *ents;
@@ -57,6 +64,8 @@ static int command_argc, command_messages, follow_fixture, knife_fixture, knife_
  * wall 48 units ahead (normal -X); the beam (MASK_SOLID) stops 300 units out;
  * the tripwire (CONTENTS_BODY) hits tripmine_victim (or nothing). */
 static int tripmine_fixture, tripmine_victim = ENTITYNUM_NONE, tripmine_place_fail;
+/* NewMod, 2026-12-11: explosive mine and poison-cloud integration fixture. */
+static int weapon_effect_fixture, weapon_effect_target = ENTITYNUM_NONE;
 static char command_reply[512];
 static const char *command_name = "adrenother", *command_argument = "extra";
 static float trace_lengths[2];
@@ -99,13 +108,27 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case PC_LOAD:
         CHECK(n == 1);
         snprintf(pc_file, sizeof(pc_file), "%s", (const char *)a[0]);
+        if (strstr(pc_file, "landmine_bbetty.weap")) {
+            active_pc_tokens = betty_pc_tokens;
+            active_pc_token_count = (int)(sizeof(betty_pc_tokens) / sizeof(betty_pc_tokens[0]));
+        } else {
+            active_pc_tokens = pc_tokens;
+            active_pc_token_count = (int)(sizeof(pc_tokens) / sizeof(pc_tokens[0]));
+        }
         pc_pos = 0; ++pc_loads; return 1;
     case PC_READ: {
         pc_token_t *token = (pc_token_t *)a[1];
+        char *end;
+        long value;
         CHECK(n == 2 && a[0] == 1);
-        if (pc_pos == (int)(sizeof(pc_tokens) / sizeof(pc_tokens[0]))) return 0;
+        if (pc_pos == active_pc_token_count) return 0;
         memset(token, 0, sizeof(*token));
-        snprintf(token->string, sizeof(token->string), "%s", pc_tokens[pc_pos++]);
+        snprintf(token->string, sizeof(token->string), "%s", active_pc_tokens[pc_pos++]);
+        value = strtol(token->string, &end, 10);
+        if (end != token->string && *end == '\0') {
+            token->type = TT_NUMBER;
+            token->intvalue = (int)value;
+        }
         return 1;
     }
     case PC_FREE: CHECK(n == 1 && a[0] == 1); ++pc_frees; return 0;
@@ -137,6 +160,11 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         CHECK((follow_fixture || tripmine_fixture) && n == 3 && a[2] > 0);
         snprintf((char *)a[1], (size_t)a[2], "%s", ""); return 0;
     case G_SET_CONFIGSTRING: CHECK((follow_fixture || tripmine_fixture) && n == 2); return 0;
+    case BOTLIB_PC_SOURCE_FILE_AND_LINE:
+        CHECK(n == 3 && a[0] == 1);
+        snprintf((char *)a[1], MAX_QPATH, "%s", pc_file);
+        *(int *)a[2] = pc_pos;
+        return 0;
     case G_GET_USERINFO:
         CHECK(follow_fixture && n == 3 && a[2] > 0);
         snprintf((char *)a[1], (size_t)a[2], "\\name\\Viewer\\rate\\25000\\ip\\10.0.0.2:27960");
@@ -151,9 +179,16 @@ static intptr_t fake_syscall(intptr_t op, ...) {
     case G_UNLINKENTITY:
         CHECK((follow_fixture || tripmine_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qfalse; return 0;
     case G_LINKENTITY:
-        CHECK((tripmine_fixture || knife_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qtrue; return 0;
-    case G_LOCATE_GAME_DATA: CHECK((tripmine_fixture || knife_fixture) && n == 5); return 0;
-    case G_ENTITIES_IN_BOX: CHECK(tripmine_fixture && n == 4); return 0;
+        CHECK((tripmine_fixture || knife_fixture || weapon_effect_fixture) && n == 1); ((gentity_t *)a[0])->r.linked = qtrue; return 0;
+    case G_LOCATE_GAME_DATA: CHECK((tripmine_fixture || knife_fixture || weapon_effect_fixture) && n == 5); return 0;
+    case G_ENTITIES_IN_BOX:
+        CHECK((tripmine_fixture || weapon_effect_fixture) && n == 4);
+        if (weapon_effect_fixture && weapon_effect_target != ENTITYNUM_NONE) {
+            CHECK(a[3] > 0);
+            ((int *)a[2])[0] = weapon_effect_target;
+            return 1;
+        }
+        return 0;
     case G_TRACE: if (knife_fixture) {
         trace_t *tr = (trace_t *)a[0];
         const float *start = (const float *)a[1], *end = (const float *)a[4];
@@ -175,19 +210,32 @@ static intptr_t fake_syscall(intptr_t op, ...) {
         float dx = end[0] - start[0], dy = end[1] - start[1], dz = end[2] - start[2];
         float len = sqrtf(dx * dx + dy * dy + dz * dz), frac = 1.0f;
         int i;
-        CHECK(n == 7 && a[2] == 0 && a[3] == 0);
+        CHECK(n == 7);
         memset(tr, 0, sizeof(*tr)); tr->entityNum = ENTITYNUM_NONE;
         if (a[6] == MASK_SHOT) {            /* placement: wall 48 units ahead */
+            CHECK(a[2] == 0 && a[3] == 0);
             if (!tripmine_place_fail && len > 48.f) { frac = 48.f / len; tr->entityNum = ENTITYNUM_WORLD; }
             tr->plane.normal[0] = -1.f;
+        } else if (a[6] == (MASK_MISSILESHOT & ~CONTENTS_BODY)) { /* placed mine: bounding box overlaps its wall */
+            CHECK(a[2] != 0 && a[3] != 0);
+            frac = 0.f; tr->startsolid = qtrue; tr->entityNum = ENTITYNUM_WORLD;
         } else if (a[6] == MASK_SOLID) {    /* beam: blocked 300 units out */
+            CHECK(a[2] == 0 && a[3] == 0);
             if (len > 300.f) { frac = 300.f / len; tr->entityNum = ENTITYNUM_WORLD; }
         } else {                            /* tripwire */
-            CHECK(a[6] == CONTENTS_BODY);
+            CHECK(a[2] == 0 && a[3] == 0 && a[6] == CONTENTS_BODY);
             if (tripmine_victim != ENTITYNUM_NONE && a[5] != tripmine_victim) { frac = 0.5f; tr->entityNum = tripmine_victim; }
         }
         tr->fraction = frac;
         for (i = 0; i < 3; ++i) tr->endpos[i] = start[i] + (end[i] - start[i]) * frac;
+        return 0;
+    } else if (weapon_effect_fixture) {
+        trace_t *tr = (trace_t *)a[0];
+        const float *end = (const float *)a[4];
+        CHECK(n == 7 && a[5] == ENTITYNUM_NONE &&
+              a[6] == (CONTENTS_SOLID | CONTENTS_BODY));
+        memset(tr, 0, sizeof(*tr)); tr->fraction = 1.0f; tr->entityNum = ENTITYNUM_NONE;
+        memcpy(tr->endpos, end, sizeof(vec3_t));
         return 0;
     } else {
         trace_t *tr = (trace_t *)a[0];
@@ -522,6 +570,7 @@ static void setup_server(void) {
     injection_traces[0].fraction = injection_traces[1].fraction = 0.5f;
     injection_traces[0].entityNum = injection_traces[1].entityNum = 1;
     trace_count = point_contents = follow_fixture = knife_fixture = knife_item_impact = 0;
+    weapon_effect_fixture = 0; weapon_effect_target = ENTITYNUM_NONE;
 }
 
 static void server_begin(pmove_t *pm) {
@@ -1330,6 +1379,7 @@ static void test_tripmines(void) {
     void (*fade)(gentity_t *) = sym("G_FadeTripmines");
     void (*prime)(gentity_t *) = sym("G_TripMinePrime");
     void (*think)(gentity_t *) = sym("G_TripMineThink");
+    void (*run_missile)(gentity_t *) = sym("G_RunMissile");
     weapon_t (*mine_weapon)(const gentity_t *) = sym("G_LandmineTypeWeapon");
     void (*cycle)(gentity_t *, int, qboolean) = sym("G_CycleLandmineType");
     void (*dispatch)(int) = sym("ClientCommand");
@@ -1387,8 +1437,15 @@ static void test_tripmines(void) {
     CHECK(!place(&ents[0]) && strstr(command_reply, "already have 2"));
     limit->integer = 3; CHECK(place(&ents[0]) && count(&ents[0]) == 3); limit->integer = 2;
 
-    /* Arming: the longer 4-second delay is scheduled before the laser appears. */
-    prime(mine);
+    /* The mounted box overlaps the wall. The first server missile tick must
+     * not treat the stationary mine as a moving impact and detonate it. */
+    run_missile(mine);
+    CHECK(mine->inuse && mine->s.eType == ET_MISSILE && mine->think == prime);
+    CHECK(mine->s.modelindex2 == 0 && mine->nextthink == lev->time + 4000);
+
+    /* The normal server missile tick arms it only after the full delay. */
+    lev->time = mine->nextthink;
+    run_missile(mine);
     CHECK(mine->s.modelindex2 == 1 && mine->think == think);
 
     /* Teammates and the owner can cross the beam. */
@@ -1442,6 +1499,88 @@ static void test_tripmines(void) {
     command_argument = "extra"; command_name = "adrenother";
 
     tripmine_fixture = 0;
+}
+
+/* NewMod, 2026-12-11: Betty damage stats and mine-only poison field size. */
+static void test_betty_and_poison_gas_mines(void) {
+    void (*register_weapon)(int, qboolean) = sym("BG_RegisterWeapon");
+    gentity_t *(*fire_grenade)(gentity_t *, vec3_t, vec3_t, int) = sym("fire_grenade");
+    gentity_t *(*spawn)(void) = sym("G_Spawn");
+    void (*betty_trip)(gentity_t *) = sym("G_BouncingBettyTrip");
+    void (*explode)(gentity_t *) = sym("G_ExplodeMissile");
+    void (*gas_trip)(gentity_t *) = sym("G_PoisonGasTrip");
+    void (*gas_explode)(gentity_t *) = sym("G_PoisonGasExplode");
+    gentity_t *betty, *target, *source, *gas_cloud;
+    gentity_t thrown_cloud;
+    vec3_t start = { 0.0f, 0.0f, 0.0f }, direction = { 0.0f, 0.0f, 0.0f };
+    int i;
+
+    setup_server();
+    lev->time = 50000;
+    weapon_effect_fixture = 1; weapon_effect_target = ENTITYNUM_NONE;
+    ((void (*)(void))sym("G_InitFreeEntitiesChain"))();
+
+    /* The actual weapon definition is parsed into BG_Weapons. fire_grenade
+     * copies its splash values onto the Betty, and the delayed detonation
+     * reaches the normal missile explosion path. */
+    register_weapon(WP_LANDMINE_BBETTY, qtrue);
+    CHECK(weapon_info[WP_LANDMINE_BBETTY].damage == 275);
+    CHECK(weapon_info[WP_LANDMINE_BBETTY].splashdamage == 275);
+    CHECK(weapon_info[WP_LANDMINE_BBETTY].splashdamage_radius == 275);
+    clients[0].sess.sessionTeam = TEAM_AXIS;
+    ents[0].s.groundEntityNum = ENTITYNUM_NONE;
+    betty = fire_grenade(&ents[0], start, direction, WP_LANDMINE_BBETTY);
+    CHECK(betty && betty->damage == 0 && betty->splashDamage == 275 && betty->splashRadius == 275);
+    betty_trip(betty);
+    CHECK(betty->think == explode && betty->nextthink == lev->time + 400);
+
+    /* A non-client damageable target keeps the fixture independent of player
+     * death/score hooks while proving the Betty blast really applies damage. */
+    target = &ents[2];
+    memset(target, 0, sizeof(*target));
+    target->inuse = qtrue; target->s.number = 2; target->s.eType = ET_GENERAL;
+    target->health = 500; target->takedamage = qtrue;
+    target->r.currentOrigin[0] = 100.0f;
+    weapon_effect_target = 2;
+    lev->time = betty->nextthink;
+    explode(betty);
+    CHECK(target->health < 500);
+
+    /* Trigger the gas-mine path and check both gameplay and visual size. */
+    source = spawn();
+    source->parent = &ents[0]; source->r.ownerNum = 0;
+    source->s.weapon = WP_LANDMINE_PGAS; source->s.teamNum = TEAM_AXIS;
+    VectorCopy(start, source->r.currentOrigin); VectorCopy(start, source->s.pos.trBase);
+    gas_trip(source);
+    CHECK(source->freeAfterEvent);
+    gas_cloud = NULL;
+    for (i = MAX_CLIENTS; i < lev->num_entities; ++i) {
+        if (ents[i].inuse && ents[i].s.weapon == WP_POISON_GAS && ents[i].think == gas_explode) {
+            gas_cloud = &ents[i]; break;
+        }
+    }
+    CHECK(gas_cloud && gas_cloud->poisonGasDamage == 30 && gas_cloud->poisonGasRadius == 450);
+    CHECK(gas_cloud->poisonGasWeaponType == WP_LANDMINE_PGAS);
+    weapon_effect_target = ENTITYNUM_NONE;
+    lev->time = 50400; gas_explode(gas_cloud);
+    CHECK(gas_cloud->s.effect1Time == 16);
+    lev->time = 50900; gas_explode(gas_cloud);
+    CHECK(gas_cloud->s.effect1Time == 458);
+    lev->time = 51400; gas_explode(gas_cloud);
+    CHECK(gas_cloud->s.effect1Time == 900);
+
+    /* Thrown poison gas keeps its original gameplay and cloud dimensions. */
+    memset(&thrown_cloud, 0, sizeof(thrown_cloud));
+    thrown_cloud.s.weapon = WP_POISON_GAS;
+    thrown_cloud.poisonGasWeaponType = WP_POISON_GAS;
+    thrown_cloud.poisonGasDamage = 30; thrown_cloud.poisonGasRadius = 300;
+    thrown_cloud.grenadeExplodeTime = 50400; thrown_cloud.poisonGasAlarm = 100000;
+    lev->time = 50900; gas_explode(&thrown_cloud);
+    CHECK(thrown_cloud.s.effect1Time == 328 && thrown_cloud.poisonGasRadius == 300);
+    lev->time = 51400; gas_explode(&thrown_cloud);
+    CHECK(thrown_cloud.s.effect1Time == 640);
+
+    weapon_effect_fixture = 0; weapon_effect_target = ENTITYNUM_NONE;
 }
 
 /* g_weapons 64 (WPF_UNDERWATER_LANDMINES): sunken mines on solid floor count as mine ground. */
@@ -1799,7 +1938,7 @@ int main(int argc, char **argv) {
     common_init(); test_registration(); test_prediction();
 #ifdef GAMEDLL
     test_server_fire(); test_server_throwing_knife_launch(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
-    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_underwater_landmines(); test_weapons_off();
+    test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_betty_and_poison_gas_mines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
 #else

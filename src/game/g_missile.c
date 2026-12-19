@@ -840,7 +840,11 @@ void G_RunMissile( gentity_t *ent ) {
 		else
 			impactDamage = 20;	// "grenade"/"dynamite"		// probably adjust this based on velocity
 
-	if( ent->s.weapon == WP_DYNAMITE || ent->s.weapon == WP_LANDMINE || ent->s.weapon == WP_LANDMINE_BBETTY || ent->s.weapon == WP_LANDMINE_PGAS || ent->s.weapon == WP_SATCHEL ) {
+	/* A planted tripmine's bounds overlap its mounting wall. Like the other
+	 * stationary explosives below, it must not impact until it is moving. */
+	if( ent->s.weapon == WP_DYNAMITE || ent->s.weapon == WP_LANDMINE ||
+		ent->s.weapon == WP_LANDMINE_BBETTY || ent->s.weapon == WP_LANDMINE_PGAS ||
+		ent->s.weapon == WP_SATCHEL || ent->s.weapon == WP_TRIPMINE ) {
 		if( ent->s.pos.trType != TR_STATIONARY )
 			G_MissileImpact( ent, &tr, impactDamage );
 	}

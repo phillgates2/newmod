@@ -1,5 +1,13 @@
 weaponDef
 {
+    both {
+        name                    "Bouncing Betty"
+        statname                "BBTY"
+        damage                  275
+        splashdamage            275
+        splashdamage_radius     275
+    }
+
     client {
         weaponConfig        "models/multiplayer/landmine/weapon.cfg"
         handsModel          "models/multiplayer/landmine/v_landmine_hand.md3"

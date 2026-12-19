@@ -440,6 +440,51 @@ class RebrandTest(unittest.TestCase):
         self.assertRegex(weapon_loader, r'case\s+WP_POISON_GAS:\s*filename = "poison_gas\.weap";')
         self.assertIn("weapon->missileTrailFunc( cent, weapon );", missile_renderer)
 
+    def test_betty_damage_and_poison_gas_mine_field_are_configured(self):
+        def stats(weapon_file):
+            content = read(ROOT / "pak" / "weapons" / weapon_file)
+            both = re.search(r"\bboth\s*\{([^{}]*)\}", content, re.S)
+            self.assertIsNotNone(both, "%s must define shared weapon stats" % weapon_file)
+            values = {}
+            for key in ("damage", "splashdamage", "splashdamage_radius"):
+                match = re.search(r"^\s*%s\s+(\d+)\s*$" % key, both.group(1), re.M)
+                if match:
+                    values[key] = int(match.group(1))
+            return values
+
+        standard = stats("landmine.weap")
+        betty = stats("landmine_bbetty.weap")
+        self.assertEqual(standard["damage"], 275)
+        self.assertEqual(standard["splashdamage"], 275)
+        self.assertEqual(standard["splashdamage_radius"], 275)
+        self.assertEqual(betty["damage"], standard["damage"])
+        self.assertEqual(betty["splashdamage"], standard["splashdamage"])
+        self.assertEqual(betty["splashdamage_radius"], standard["splashdamage_radius"])
+
+        game_weapon = read(ROOT / "src" / "game" / "g_weapon.c")
+        gas_mine_start = game_weapon.index("void G_PoisonGasTrip")
+        gas_mine_end = game_weapon.index("gentity_t *LaunchItem", gas_mine_start)
+        gas_mine = game_weapon[gas_mine_start:gas_mine_end]
+        self.assertIn("#define POISON_GAS_MINE_DAMAGE_RADIUS 450", game_weapon)
+        self.assertIn("#define POISON_GAS_MINE_CLOUD_SIZE 900", game_weapon)
+        self.assertIn("landmine->poisonGasRadius     = POISON_GAS_MINE_DAMAGE_RADIUS;", gas_mine)
+        self.assertIn("landmine->poisonGasWeaponType = WP_LANDMINE_PGAS;", gas_mine)
+
+        grenade_start = game_weapon.index("gentity_t *weapon_grenadelauncher_fire")
+        grenade_start = game_weapon.index(
+            "m = fire_grenade (ent, tosspos, forward, grenType);", grenade_start
+        )
+        poison_case = game_weapon.index("case WP_POISON_GAS:", grenade_start)
+        molotov_case = game_weapon.index("case WP_MOLOTOV:", poison_case)
+        self.assertIn("m->poisonGasDamage = 30;", game_weapon[poison_case:molotov_case])
+        self.assertIn("m->poisonGasRadius = 300;", game_weapon[poison_case:molotov_case])
+
+        gas_explode_start = game_weapon.index("void G_PoisonGasExplode")
+        gas_explode_end = game_weapon.index("void G_MolotovExplode", gas_explode_start)
+        gas_explode = game_weapon[gas_explode_start:gas_explode_end]
+        self.assertIn("ent->poisonGasWeaponType == WP_LANDMINE_PGAS", gas_explode)
+        self.assertIn("cloudSize = POISON_GAS_MINE_CLOUD_SIZE;", gas_explode)
+
     def test_betty_and_poison_mines_apply_their_skin_to_deployed_models(self):
         shader = read(ROOT / "pak" / "scripts" / "jaymod.shader")
         marker_models = (ROOT / "pak" / "models" / "multiplayer" /
