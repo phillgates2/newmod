@@ -13,10 +13,14 @@ levels 1 and 2, and a fully submerged throw is cancelled. Impact damage scales
 with impact speed and is capped. Thrown knives use NewMod's item path and can
 be recovered during the recovery window.
 
-The tripmine keeps NewMod's existing placement, arming, detection, damage and
-beam behavior, but now uses cleared Silent models, skin, selected icon and set
-sound. The exit credits retain required source acknowledgements and close with
-a visitor thank-you and the Overzealous Gamers Discord invite.
+The tripmine keeps its established arming, detection, damage and beam behavior,
+but its mounting-wall overlap no longer detonates it on the first server tick;
+the four-second arming delay is unchanged. It now uses cleared Silent models,
+skin, selected icon and set sound. Bouncing Betty uses 275 splash damage and a
+275-unit radius. Poison-gas mines now have a 450-unit pulse radius and a
+900-unit expanding cloud; thrown poison gas is unchanged. The exit credits
+retain required source acknowledgements and close with a visitor thank-you and
+the Overzealous Gamers Discord invite.
 
 `GAME_VERSION` and `mod_version` now advertise `Overzealous 0.8` and `0.8`.
 Update client and server modules together because their game-version handshake
