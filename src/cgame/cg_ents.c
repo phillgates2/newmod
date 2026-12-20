@@ -679,10 +679,22 @@ static void CG_Item( centity_t *cent ) {
 				}
 
 				if( item->giTag == WP_AMMO ) {
+					int seasonBox = -1;
 					if( cent->currentState.density == 3 ) {
-						ent.customShader = cg_weapons[item->giTag].modModels[1];
+						seasonBox = 1;
 					} else if( cent->currentState.density == 2 ) {
-						ent.customShader = cg_weapons[item->giTag].modModels[0];
+						seasonBox = 0;
+					}
+					if( seasonBox >= 0 ) {
+						/* NewMod: the stacked-box shaders would otherwise paint
+						 * over the seasonal pack skin, so season them too. */
+						if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+							cg_weapons[item->giTag].seasonBoxShaders[cgs.nmSeason][seasonBox] ) {
+							ent.customShader = cg_weapons[item->giTag].seasonBoxShaders[cgs.nmSeason][seasonBox];
+						}
+						else {
+							ent.customShader = cg_weapons[item->giTag].modModels[seasonBox];
+						}
 					}
 				}
 			}
@@ -694,6 +706,13 @@ static void CG_Item( centity_t *cent ) {
 				else {
 					ent.hModel = cg_items[es->modelindex].models[0];
 				}
+				/* NewMod: map-placed health packs (item_health_large) share the
+				 * medpack pickup model, so they follow the season as well. */
+				if ( item->giType == IT_HEALTH && cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+					ent.hModel && ent.hModel == cg_weapons[WP_MEDKIT].weaponModel[W_PU_MODEL].model[0] &&
+					cg_weapons[WP_MEDKIT].weaponModel[W_PU_MODEL].seasonSkins[cgs.nmSeason] ) {
+					ent.customSkin = cg_weapons[WP_MEDKIT].weaponModel[W_PU_MODEL].seasonSkins[cgs.nmSeason];
+				}
 			}
 			else if ( item->giType == IT_POWERUP ) {
 				if ( item->giTag == PW_HELMETSHIELD || item->giTag == PW_HELMET ) {
@@ -702,6 +721,12 @@ static void CG_Item( centity_t *cent ) {
 					if ( character ) {
 						ent.hModel = item->giTag == PW_HELMETSHIELD ? character->accModels[ACC_SHIELD] : character->accModels[ACC_HAT];
 						ent.customSkin = item->giTag == PW_HELMETSHIELD ? character->accSkins[ACC_SHIELD] : character->accSkins[ACC_HAT];
+						/* NewMod: the ground helmet pickup wears the season's
+						 * helmet skin (bunny ears, sparklers, and so on). */
+						if( item->giTag == PW_HELMET && cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+							character->seasonAccSkins[cgs.nmSeason][ACC_HAT] ) {
+							ent.customSkin = character->seasonAccSkins[cgs.nmSeason][ACC_HAT];
+						}
 						VectorMA(ent.origin, -4.0f, ent.axis[2], ent.origin );
 					}
 					else {
@@ -825,6 +850,13 @@ static void CG_DrawMineMarkerFlag( centity_t *cent, refEntity_t *ent, const weap
 	entityState_t		*s1 = &cent->currentState;
 
 	ent->hModel = cent->currentState.otherEntityNum2 ? weapon->modModels[1] : weapon->modModels[0];
+
+	/* NewMod: the flag surface follows the season; the pole keeps the marker
+	 * model's own shader because the seasonal skin only lists Plane01. */
+	if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+		cgs.media.mineFlagSeasonSkins[cgs.nmSeason][s1->otherEntityNum2 ? 1 : 0] ) {
+		ent->customSkin = cgs.media.mineFlagSeasonSkins[cgs.nmSeason][s1->otherEntityNum2 ? 1 : 0];
+	}
 
 	ent->origin[2] += 8;
 	ent->oldorigin[2] += 8;
@@ -1817,6 +1849,7 @@ typedef struct cabinetTag_s {
 
 	const char* modelName;
 	qhandle_t	model;
+	qhandle_t	seasonShaders[NM_SEASON_COUNT];	// NewMod: seasonal box skins for the stacked supplies
 } cabinetTag_t;
 
 cabinetTag_t cabinetInfo[CT_MAX] = {
@@ -1917,6 +1950,14 @@ void CG_Cabinet( centity_t* cent, cabinetType_t type ) {
 		VectorCopy( mini_me.origin, mini_me.lightingOrigin );
 		mini_me.renderfx |= RF_MINLIGHT;
 
+		/* NewMod: seasonal supply-cabinet boxes; the shader replaces the
+		 * model's built-in box texture for the active season only. */
+		mini_me.customShader = 0;
+		if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			cabinetInfo[type].seasonShaders[cgs.nmSeason] ) {
+			mini_me.customShader = cabinetInfo[type].seasonShaders[cgs.nmSeason];
+		}
+
 		trap_R_AddRefEntityToScene( &mini_me );
 	}
 
@@ -1924,11 +1965,19 @@ void CG_Cabinet( centity_t* cent, cabinetType_t type ) {
 }
 
 void CG_SetupCabinets( void ) {
-	int i, j;
+	static const char *const nmSeasonNames[NM_SEASON_COUNT] = {
+		"off", "christmas", "easter", "halloween", "newyear"
+	};
+	static const char *const cabinetBoxNames[CT_MAX] = { "ammo", "health" };
+	int i, j, season;
 	for( i = 0; i < CT_MAX; ++i ) {
 		cabinetInfo[i].model = trap_R_RegisterModel( cabinetInfo[i].modelName );
 		for( j = 0; j < MAX_CABINET_TAGS; ++j ) {
 			cabinetInfo[i].itemmodels[j] = trap_R_RegisterModel( cabinetInfo[i].itemnames[j] );
+		}
+		for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+			cabinetInfo[i].seasonShaders[season] = trap_R_RegisterShader(
+				va( "models/multiplayer/seasonal/cabinet_%s_%s", cabinetBoxNames[i], nmSeasonNames[season] ) );
 		}
 	}
 }

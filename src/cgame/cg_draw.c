@@ -5260,7 +5260,16 @@ int CG_DrawActivePowerups() { // int x, int y, int blockHeight )
 	// Equipment Icons
 	// Helmet
 	if ( !(ps->eFlags & EF_HEADSHOT) ) {
-		CG_DrawPic( offsetX[icons], offsetY[icons], iconSize, iconSize, cgs.media.hudHelmet[ps->persistant[PERS_TEAM]-1] );
+		int helmetIndex = ps->persistant[PERS_TEAM] - 1;
+		qhandle_t helmetShader = cgs.media.hudHelmet[helmetIndex];
+
+		/* NewMod: the HUD helmet icon follows the active season. */
+		if ( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			helmetIndex >= 0 && helmetIndex < 2 &&
+			cgs.media.hudHelmetSeason[cgs.nmSeason][helmetIndex] ) {
+			helmetShader = cgs.media.hudHelmetSeason[cgs.nmSeason][helmetIndex];
+		}
+		CG_DrawPic( offsetX[icons], offsetY[icons], iconSize, iconSize, helmetShader );
 		icons++;
 	}
 	// Binoculars

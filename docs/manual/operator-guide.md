@@ -46,6 +46,13 @@ Easter bunny ears and New Year sparklers. Halloween adds skull-style face masks;
 officer-cap variants, Thompson, MP40 and ammo-pack appearances are seasonal too.
 `off` immediately restores normal gameplay and appearances.
 
+Seasonal media now extends to the whole supply picture: health packs, ammo
+packs and their stacked box variants, supply-cabinet boxes and landmine marker
+flags match the active mode — Easter decorates the pack family with painted
+eggs — and the ground helmet pickup item and HUD helmet icon follow the season
+as well. `off` restores every one of these appearances along with the player,
+weapon and item skins.
+
 `GAME_VERSION` and `mod_version` now advertise `Overzealous 0.9` and `0.9`.
 Update client and server modules together because their game-version handshake
 must match.

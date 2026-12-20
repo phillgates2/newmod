@@ -1323,9 +1323,10 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 	} seasonalMedia[] = {
 		{ WP_THOMPSON, "models/weapons2/thompson/seasonal_%s.skin" },
 		{ WP_MP40, "models/weapons2/mp40/seasonal_%s.skin" },
-		{ WP_AMMO, "models/multiplayer/ammopack/seasonal_%s.skin" }
+		{ WP_AMMO, "models/multiplayer/ammopack/seasonal_%s.skin" },
+		{ WP_MEDKIT, "models/multiplayer/medpack/seasonal_%s.skin" }
 	};
-	int i, season, viewType;
+	int i, season, team, viewType;
 
 	for( i = 0; i < (int)(sizeof(seasonalMedia) / sizeof(seasonalMedia[0])); ++i ) {
 		weaponInfo_t *weapon = &cg_weapons[seasonalMedia[i].weapon];
@@ -1339,6 +1340,28 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 			for( viewType = 0; viewType < W_NUM_TYPES; ++viewType ) {
 				weapon->weaponModel[viewType].seasonSkins[season] = skin;
 			}
+		}
+	}
+
+	/* NewMod: seasonal landmine marker flags (allies/axis per season) and the
+	 * stacked ammo-box shaders that would otherwise override the pack skin. */
+	for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+		for( team = 0; team < 2; ++team ) {
+			const char *flagPath = va( "models/multiplayer/mine_marker/seasonal_%s_%s.skin",
+				seasonNames[season], team ? "axis" : "allies" );
+			qhandle_t skin = trap_R_RegisterSkin( flagPath );
+			if( !skin ) {
+				CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal skin '%s'\n", flagPath );
+			}
+			cgs.media.mineFlagSeasonSkins[season][team] = skin;
+		}
+		for( team = 0; team < 2; ++team ) {
+			const char *boxPath = va( "models/multiplayer/seasonal/ammobox_%d_%s", team + 2, seasonNames[season] );
+			qhandle_t shader = trap_R_RegisterShader( boxPath );
+			if( !shader ) {
+				CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal shader '%s'\n", boxPath );
+			}
+			cg_weapons[WP_AMMO].seasonBoxShaders[season][team] = shader;
 		}
 	}
 }

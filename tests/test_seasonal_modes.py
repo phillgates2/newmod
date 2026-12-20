@@ -339,6 +339,154 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn(": character->undressedCorpseSkin;", players)
         self.assertIn("seasonSkins[cgs.nmSeason]", weapons)
 
+    @staticmethod
+    def _egg_pixel_count(path: Path) -> int:
+        """Count pixels painted with the generator's Easter egg palette."""
+        egg_colors = {(198, 151, 177), (194, 174, 115), (122, 166, 157), (201, 193, 157)}
+        data = path.read_bytes()
+        width, height = struct.unpack_from("<HH", data, 12)
+        bytes_per_pixel = data[16] // 8
+        count = 0
+        for index in range(width * height):
+            offset = 18 + data[0] + index * bytes_per_pixel
+            blue, green, red = data[offset], data[offset + 1], data[offset + 2]
+            if (red, green, blue) in egg_colors:
+                count += 1
+        return count
+
+    def test_health_packs_and_supply_boxes_follow_the_season(self):
+        """The pack family (health, ammo, cabinets) all carries season art."""
+        weapons = (ROOT / "src/cgame/cg_weapons.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        local = (ROOT / "src/cgame/cg_local.h").read_text()
+        shaders = (ROOT / "pak/scripts/meyer.shader").read_text()
+
+        self.assertIn('{ WP_MEDKIT, "models/multiplayer/medpack/seasonal_%s.skin" }', weapons)
+        self.assertIn("seasonBoxShaders[NM_SEASON_COUNT][2]", local)
+        self.assertIn("cg_weapons[item->giTag].seasonBoxShaders[cgs.nmSeason][seasonBox]", ents)
+        self.assertIn("cabinetInfo[type].seasonShaders[cgs.nmSeason]", ents)
+        self.assertIn("seasonShaders[NM_SEASON_COUNT]", ents)
+        # item_health_large renders through cg_items but must still pick up the
+        # medpack seasonal skin when its model matches the medpack pickup.
+        self.assertIn("ent.hModel == cg_weapons[WP_MEDKIT].weaponModel[W_PU_MODEL].model[0]", ents)
+
+        textures = set()
+        for season in SEASONS:
+            with self.subTest(season=season, media="medpack skin"):
+                skin = PAK / f"models/multiplayer/medpack/seasonal_{season}.skin"
+                self.assertTrue(skin.is_file(), skin)
+                # The base-game medpack models are resolved from the runtime
+                # pk3, so the skin lists the known pickup/view/world surfaces.
+                skin_text = skin.read_text(encoding="utf-8")
+                self.assertIn("MediKit_WM", skin_text)
+                self.assertIn("medikit_wm", skin_text)
+                self.assertIn("medikit_vm", skin_text)
+                entries = skin_entries(skin)
+                texture = PAK / entries["medikit_wm"]
+                self.assertTrue(texture.is_file(), texture)
+                self.assertEqual(entries["medikit_vm"], entries["medikit_wm"])
+                assert_valid_tga(self, texture)
+                textures.add(texture.read_bytes())
+
+            for part in ("medpack", "cabinet_health", "cabinet_ammo", "ammobox_2", "ammobox_3"):
+                with self.subTest(season=season, media=part):
+                    texture = PAK / f"models/multiplayer/seasonal/{part}_{season}.tga"
+                    assert_valid_tga(self, texture)
+                    textures.add(texture.read_bytes())
+
+            for shader in (
+                f"models/multiplayer/seasonal/ammobox_2_{season}",
+                f"models/multiplayer/seasonal/ammobox_3_{season}",
+                f"models/multiplayer/seasonal/cabinet_ammo_{season}",
+                f"models/multiplayer/seasonal/cabinet_health_{season}",
+            ):
+                with self.subTest(season=season, media=shader):
+                    self.assertIn(shader, shaders)
+
+        self.assertEqual(len(textures), len(SEASONS) * 5)
+
+    def test_mine_marker_flags_follow_the_season(self):
+        """Each season reskins only the flag surface of the mine marker."""
+        weapons = (ROOT / "src/cgame/cg_weapons.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        local = (ROOT / "src/cgame/cg_local.h").read_text()
+
+        self.assertIn("mineFlagSeasonSkins[NM_SEASON_COUNT][2]", local)
+        self.assertIn("mineFlagSeasonSkins[season][team] = skin", weapons)
+        self.assertIn("mine_marker/seasonal_%s_%s.skin", weapons)
+        self.assertIn("cgs.media.mineFlagSeasonSkins[cgs.nmSeason][s1->otherEntityNum2 ? 1 : 0]", ents)
+
+        materials = md3_surface_materials(PAK / "models/multiplayer/mine_marker/allied_marker.md3")
+        self.assertIn("Plane01", materials)
+        materials = md3_surface_materials(PAK / "models/multiplayer/mine_marker/axis_marker.md3")
+        self.assertIn("Plane01", materials)
+
+        textures = set()
+        for season in SEASONS:
+            for team in TEAMS:
+                with self.subTest(season=season, team=team):
+                    skin = PAK / f"models/multiplayer/mine_marker/seasonal_{season}_{team}.skin"
+                    self.assertTrue(skin.is_file(), skin)
+                    entries = skin_entries(skin)
+                    self.assertIn("Plane01", entries)
+                    texture = PAK / entries["Plane01"]
+                    self.assertTrue(texture.is_file(), texture)
+                    assert_valid_tga(self, texture)
+                    textures.add(texture.read_bytes())
+        self.assertEqual(len(textures), len(SEASONS) * len(TEAMS))
+
+    def test_helmet_pickup_and_hud_icon_follow_the_season(self):
+        """The ground helmet and the HUD helmet icon are seasonal too."""
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        draw = (ROOT / "src/cgame/cg_draw.c").read_text()
+        local = (ROOT / "src/cgame/cg_local.h").read_text()
+        shaders = (ROOT / "pak/scripts/meyer.shader").read_text()
+
+        self.assertIn("character->seasonAccSkins[cgs.nmSeason][ACC_HAT]", ents)
+        self.assertIn("item->giTag == PW_HELMET && cgs.nmSeason", ents)
+        self.assertIn("hudHelmetSeason[NM_SEASON_COUNT][2]", local)
+        self.assertIn("cgs.media.hudHelmetSeason[season][team] = trap_R_RegisterShaderNoMip", main)
+        self.assertIn("cgs.media.hudHelmetSeason[cgs.nmSeason][helmetIndex]", draw)
+
+        for team in ("axis", "allies"):
+            for season in SEASONS:
+                with self.subTest(team=team, season=season):
+                    icon = PAK / f"gfx/hud/noquarter/helmet_{team}_{season}.tga"
+                    assert_valid_tga(self, icon, (32, 32))
+                    self.assertNotEqual(
+                        icon.read_bytes(),
+                        (PAK / f"gfx/hud/noquarter/helmet_{team}.tga").read_bytes(),
+                    )
+                    self.assertIn(f"gfx/hud/noquarter/helmet_{team}_{season}", shaders)
+
+    def test_easter_packs_and_flags_carry_egg_motifs(self):
+        """Easter turns the pack family and the mine flags into decorated eggs."""
+        cases = {
+            "models/multiplayer/seasonal/medpack_easter.tga": 1500,
+            "models/multiplayer/seasonal/cabinet_health_easter.tga": 1500,
+            "models/multiplayer/seasonal/cabinet_ammo_easter.tga": 1500,
+            "models/multiplayer/seasonal/ammobox_2_easter.tga": 1500,
+            "models/multiplayer/seasonal/ammobox_3_easter.tga": 1500,
+            "models/multiplayer/seasonal/ammobox_easter.tga": 300,
+            "models/multiplayer/seasonal/mineflag_allied_easter.tga": 400,
+            "models/multiplayer/seasonal/mineflag_axis_easter.tga": 400,
+        }
+        for relative, minimum in cases.items():
+            with self.subTest(media=relative):
+                count = self._egg_pixel_count(PAK / relative)
+                self.assertGreater(count, minimum, f"{relative} has only {count} egg pixels")
+
+    def test_seasonal_shader_wiring_is_registered_on_map_load(self):
+        """Seasonal media registers at init and again on a season change."""
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        servercmds = (ROOT / "src/cgame/cg_servercmds.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        self.assertIn("CG_RegisterSeasonalWeaponSkins();", main)
+        self.assertIn("CG_SetupCabinets();", main)
+        self.assertIn("CG_RegisterSeasonalWeaponSkins();", servercmds)
+        self.assertIn('va( "models/multiplayer/seasonal/cabinet_%s_%s"', ents)
+
 
 if __name__ == "__main__":
     unittest.main()

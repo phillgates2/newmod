@@ -663,6 +663,7 @@ typedef struct weaponInfo_s {
 	partModel_t		partModels[W_NUM_TYPES][W_MAX_PARTS];
 	qhandle_t		flashModel[W_NUM_TYPES];
 	qhandle_t		modModels[6];		// like the scope for the rifles
+	qhandle_t		seasonBoxShaders[NM_SEASON_COUNT][2];	// NewMod: seasonal stacked ammo-box shaders [season][box 2/box 3]
 
 	vec3_t			flashDlightColor;
 	sfxHandle_t		flashSound[4];		// fast firing weapons randomly choose
@@ -1777,6 +1778,8 @@ typedef struct {
 
 	qhandle_t		hudFlakJacket[2];
 	qhandle_t		hudHelmet[2];
+	qhandle_t		hudHelmetSeason[NM_SEASON_COUNT][2];	// NewMod: seasonal HUD helmet icons [season][axis/allies]
+	qhandle_t		mineFlagSeasonSkins[NM_SEASON_COUNT][2];	// NewMod: seasonal landmine marker flags [season][allies/axis]
 	qhandle_t		hudAdrenaline;
 	qhandle_t		hudBinoculars;
 	qhandle_t		hudMorale[2];			// Morale Icon (axis/allies)

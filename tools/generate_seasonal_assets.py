@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic seasonal player, head, helmet, weapon, and ammo skins.
+"""Generate deterministic seasonal player, head, helmet, weapon, pack, flag, and HUD skins.
 
 Run from any directory with:
     python3 tools/generate_seasonal_assets.py
@@ -114,7 +114,8 @@ def draw_cross(pixels: list[tuple[int, int, int]], x: int, y: int, color: tuple[
             add_pixel(pixels, x + offset, y - offset, color)
 
 
-def add_seasonal_motifs(pixels: list[tuple[int, int, int]], rng: random.Random, season: str, weapon: bool) -> None:
+def add_seasonal_motifs(pixels: list[tuple[int, int, int]], rng: random.Random, season: str, weapon: bool,
+                        egg_scale: float = 1.0) -> None:
     if season == "christmas":
         snow = (201, 208, 189) if weapon else (207, 211, 187)
         gold = (181, 137, 61)
@@ -127,9 +128,10 @@ def add_seasonal_motifs(pixels: list[tuple[int, int, int]], rng: random.Random, 
                 draw_cross(pixels, x, y, gold, radius=1)
     elif season == "easter":
         egg_colors = ((198, 151, 177), (194, 174, 115), (122, 166, 157), (201, 193, 157))
+        margin = int(12 * egg_scale)
         for _ in range(13 if weapon else 19):
-            cx, cy = rng.randrange(12, SIZE - 12), rng.randrange(12, SIZE - 12)
-            rx, ry = rng.randrange(3, 6), rng.randrange(5, 9)
+            cx, cy = rng.randrange(margin, SIZE - margin), rng.randrange(margin, SIZE - margin)
+            rx, ry = max(3, int(rng.randrange(3, 6) * egg_scale)), max(5, int(rng.randrange(5, 9) * egg_scale))
             color = rng.choice(egg_colors)
             for dy in range(-ry, ry + 1):
                 for dx in range(-rx, rx + 1):
@@ -155,7 +157,8 @@ def add_seasonal_motifs(pixels: list[tuple[int, int, int]], rng: random.Random, 
             draw_cross(pixels, x, y, silver if rng.random() < 0.6 else gold, radius=2)
 
 
-def make_texture(season: str, *, team: str | None = None, part: str = "weapon") -> bytes:
+def make_texture_pixels(season: str, *, team: str | None = None, part: str = "weapon",
+                        egg_scale: float = 1.0) -> list[tuple[int, int, int]]:
     weapon = team is None
     palette = WEAPON_PALETTES[season] if weapon else PLAYER_PALETTES[season][team]
     rng = random.Random(stable_seed(season, team or "weapon", part))
@@ -197,7 +200,13 @@ def make_texture(season: str, *, team: str | None = None, part: str = "weapon") 
                 red, green, blue = int(red * 0.83), int(green * 0.83), int(blue * 0.83)
             pixels.append((clamp(red + noise), clamp(green + noise), clamp(blue + noise)))
 
-    add_seasonal_motifs(pixels, rng, season, weapon)
+    add_seasonal_motifs(pixels, rng, season, weapon, egg_scale)
+    return pixels
+
+
+def make_texture(season: str, *, team: str | None = None, part: str = "weapon",
+                 egg_scale: float = 1.0) -> bytes:
+    pixels = make_texture_pixels(season, team=team, part=part, egg_scale=egg_scale)
 
     # TGA type 2, 24-bit BGR, top-left origin. All dimensions are powers of two.
     header = bytearray(18)
@@ -211,30 +220,153 @@ def make_texture(season: str, *, team: str | None = None, part: str = "weapon") 
     return bytes(header + bgr)
 
 
+def make_flag_texture(season: str, team: str) -> bytes:
+    """Seasonal landmine marker flag: camo cloth, framed edge, team emblem."""
+    pixels = make_texture_pixels(season, team=team, part=f"mineflag_{team}")
+    style = HELMET_STYLE[season]
+    frame = style["trim"]
+    for inset in range(3):
+        draw_line(pixels, SIZE, SIZE, inset, inset, SIZE - 1 - inset, inset, frame, alpha=225)
+        draw_line(pixels, SIZE, SIZE, inset, SIZE - 1 - inset, SIZE - 1 - inset, SIZE - 1 - inset, frame, alpha=225)
+        draw_line(pixels, SIZE, SIZE, inset, inset, inset, SIZE - 1 - inset, frame, alpha=225)
+        draw_line(pixels, SIZE, SIZE, SIZE - 1 - inset, inset, SIZE - 1 - inset, SIZE - 1 - inset, frame, alpha=225)
+
+    emblem = (236, 231, 214)
+    shadow = (32, 34, 33)
+    if team == "allied":
+        draw_star(pixels, SIZE, SIZE, 128, 126, 46, emblem)
+        draw_star(pixels, SIZE, SIZE, 128, 126, 30, style["band"])
+        draw_star(pixels, SIZE, SIZE, 128, 126, 16, emblem)
+    else:
+        # Balkenkreuz-style cross: light bars with a dark inner core.
+        draw_rect(pixels, SIZE, SIZE, 116, 52, 140, 204, emblem, alpha=245)
+        draw_rect(pixels, SIZE, SIZE, 52, 116, 204, 140, emblem, alpha=245)
+        draw_rect(pixels, SIZE, SIZE, 122, 64, 134, 192, shadow, alpha=245)
+        draw_rect(pixels, SIZE, SIZE, 64, 122, 192, 134, shadow, alpha=245)
+    return encode_tga(SIZE, SIZE, pixels)
+
+
+def make_helmet_icon_texture(season: str, team: str) -> bytes:
+    """Seasonal recolor of the 32x32 HUD helmet icon with a ribbon and motif."""
+    base_path = PAK / f"gfx/hud/noquarter/helmet_{team}.tga"
+    width, height, pixels, alpha = read_tga_layers(base_path)
+    if (width, height) != (32, 32) or alpha is None:
+        raise ValueError(f"unexpected HUD helmet icon source: {base_path}")
+    style = HELMET_STYLE[season]
+
+    tinted = []
+    for index, (red, green, blue) in enumerate(pixels):
+        color = (red, green, blue)
+        if alpha[index] > 0:
+            color = mix_color(color, style["tint"], 46)
+            color = mix_color(color, style["secondary"], 14)
+        tinted.append(color)
+    pixels = tinted
+
+    # A solid seasonal ribbon crosses the icon's lower edge with a highlight
+    # and dark seam, matching the helmet-band language of the player skins.
+    ribbon_rows = range(height - 9, height - 4)
+    for y in ribbon_rows:
+        for x in range(width):
+            pixels[y * width + x] = style["band"]
+            alpha[y * width + x] = 240
+    for x in range(width):
+        pixels[(height - 10) * width + x] = style["trim"]
+        alpha[(height - 10) * width + x] = 240
+        pixels[(height - 3) * width + x] = (21, 24, 23)
+        alpha[(height - 3) * width + x] = 240
+
+    if season == "christmas":
+        snow = (201, 208, 189)
+        gold = (181, 137, 61)
+        for x, y in ((8, 7), (23, 10), (15, 5)):
+            for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                pixels[(y + dy) * width + (x + dx)] = snow
+            pixels[(y + 3) * width + x] = gold
+    elif season == "easter":
+        # A painted egg in the top corner marks Easter at a glance.
+        egg = (198, 151, 177)
+        for dy in range(-5, 6):
+            for dx in range(-3, 4):
+                if (dx * dx) / 9 + (dy * dy) / 25 <= 1.0:
+                    pixels[(7 + dy) * width + (24 + dx)] = egg
+        for dx in range(-2, 3):
+            pixels[7 * width + 24 + dx] = (225, 213, 170)
+    elif season == "halloween":
+        ember = (190, 107, 39)
+        purple = (86, 61, 76)
+        for step in range(-4, 5):
+            pixels[(7 + step) * width + 24 + step] = ember
+            pixels[(7 + step) * width + 24 - step] = purple
+    else:
+        draw_star(pixels, width, height, 24, 7, 5, (203, 164, 76))
+        draw_star(pixels, width, height, 8, 9, 3, (195, 201, 197))
+    return encode_tga(width, height, pixels, alpha)
+
+
 def read_tga_layers(path: Path) -> tuple[int, int, list[tuple[int, int, int]], list[int] | None]:
-    """Read an uncompressed 24/32-bit TGA, retaining any source alpha channel."""
+    """Read a raw or RLE 24/32-bit TGA, retaining any source alpha channel."""
     data = path.read_bytes()
-    if len(data) < 18 or data[1] != 0 or data[2] != 2 or data[16] not in (24, 32):
+    if len(data) < 18 or data[1] != 0 or data[2] not in (2, 10) or data[16] not in (24, 32):
         raise ValueError(f"unsupported TGA source: {path}")
     width, height = struct.unpack_from("<HH", data, 12)
     bytes_per_pixel = data[16] // 8
     start = 18 + data[0]
     count = width * height
-    if width <= 0 or height <= 0 or len(data) < start + count * bytes_per_pixel:
-        raise ValueError(f"truncated TGA source: {path}")
+    if width <= 0 or height <= 0:
+        raise ValueError(f"invalid TGA dimensions in {path}")
     top_origin = bool(data[17] & 0x20)
     right_origin = bool(data[17] & 0x10)
     pixels: list[tuple[int, int, int]] = [(0, 0, 0)] * count
     alpha = [255] * count if bytes_per_pixel == 4 else None
-    for file_y in range(height):
+
+    def store(file_index: int, blue: int, green: int, red: int, extra: int) -> None:
+        file_y, file_x = divmod(file_index, width)
         y = file_y if top_origin else height - 1 - file_y
-        for file_x in range(width):
-            x = width - 1 - file_x if right_origin else file_x
-            index = y * width + x
-            offset = start + (file_y * width + file_x) * bytes_per_pixel
-            pixels[index] = (data[offset + 2], data[offset + 1], data[offset])
-            if alpha is not None:
-                alpha[index] = data[offset + 3]
+        x = width - 1 - file_x if right_origin else file_x
+        index = y * width + x
+        pixels[index] = (red, green, blue)
+        if alpha is not None:
+            alpha[index] = extra
+
+    if data[2] == 2:
+        if len(data) < start + count * bytes_per_pixel:
+            raise ValueError(f"truncated TGA source: {path}")
+        for file_index in range(count):
+            offset = start + file_index * bytes_per_pixel
+            extra = data[offset + 3] if bytes_per_pixel == 4 else 255
+            store(file_index, data[offset], data[offset + 1], data[offset + 2], extra)
+        return width, height, pixels, alpha
+
+    # Type 10: RLE-compressed true color. The HUD helmet icons ship this way.
+    pos = start
+    file_index = 0
+    while file_index < count:
+        if pos >= len(data):
+            raise ValueError(f"truncated RLE TGA source: {path}")
+        packet = data[pos]
+        pos += 1
+        run_length = (packet & 0x7F) + 1
+        if packet & 0x80:
+            if pos + bytes_per_pixel > len(data):
+                raise ValueError(f"truncated RLE TGA source: {path}")
+            blue, green, red = data[pos], data[pos + 1], data[pos + 2]
+            extra = data[pos + 3] if bytes_per_pixel == 4 else 255
+            pos += bytes_per_pixel
+            for _ in range(run_length):
+                if file_index >= count:
+                    raise ValueError(f"overlong RLE TGA source: {path}")
+                store(file_index, blue, green, red, extra)
+                file_index += 1
+        else:
+            for _ in range(run_length):
+                if pos + bytes_per_pixel > len(data) or file_index >= count:
+                    raise ValueError(f"truncated RLE TGA source: {path}")
+                blue, green, red = data[pos], data[pos + 1], data[pos + 2]
+                extra = data[pos + 3] if bytes_per_pixel == 4 else 255
+                pos += bytes_per_pixel
+                store(file_index, blue, green, red, extra)
+                file_index += 1
     return width, height, pixels, alpha
 
 
@@ -733,6 +865,34 @@ def generated_files() -> dict[Path, bytes]:
             skin_text = f'{surface},\t"{texture_virtual.as_posix()}"\n'
             assets[skin_rel] = skin_text.encode("utf-8")
 
+        # Health and ammo packs, supply-cabinet boxes: the pack family gets
+        # larger Easter eggs so the season reads on small ground items.
+        for part in ("medpack", "cabinet_health", "cabinet_ammo", "ammobox_2", "ammobox_3"):
+            assets[Path(f"pak/models/multiplayer/seasonal/{part}_{season}.tga")] = make_texture(
+                season, part=part, egg_scale=2.0
+            )
+
+        # The health pack skins cover the pickup, third-person and first-person
+        # medpack surfaces (base-game models are not shipped for inspection).
+        medpack_texture = f"models/multiplayer/seasonal/medpack_{season}.tga"
+        medpack_skin = "".join(
+            f'{surface},\t"{medpack_texture}"\n'
+            for surface in ("MediKit_WM", "medikit_wm", "medikit_vm")
+        )
+        assets[Path(f"pak/models/multiplayer/medpack/seasonal_{season}.skin")] = medpack_skin.encode("utf-8")
+
+        # Landmine marker flags: only the flag surface (Plane01) is replaced,
+        # so the pole keeps the marker model's own metal shader.
+        for team in TEAMS:
+            flag_texture = f"models/multiplayer/seasonal/mineflag_{team}_{season}.tga"
+            assets[Path("pak") / flag_texture] = make_flag_texture(season, team)
+            flag_skin = f'Plane01,\t"{flag_texture}"\n'
+            assets[Path(f"pak/models/multiplayer/mine_marker/seasonal_{season}_{team}.skin")] = flag_skin.encode("utf-8")
+
+        # HUD helmet icons for the equipment row.
+        for team in ("axis", "allies"):
+            assets[Path(f"pak/gfx/hud/noquarter/helmet_{team}_{season}.tga")] = make_helmet_icon_texture(season, team)
+
     add_seasonal_heads_and_helmets(assets)
     return assets
 
@@ -761,7 +921,7 @@ def main() -> int:
     if args.check:
         print(f"Seasonal assets are current ({len(assets)} generated files).")
     else:
-        print(f"Generated {len(assets)} seasonal player, head, helmet, weapon, and ammo-pack files.")
+        print(f"Generated {len(assets)} seasonal player, head, helmet, weapon, pack, flag, and HUD files.")
     return 0
 
 
