@@ -106,6 +106,10 @@ class SeasonalModeTests(unittest.TestCase):
                         self.assertTrue(required_materials.issubset(entries), variant)
                         body = f"models/players/temperate/seasonal/{team}/{season}_body.tga"
                         legs = f"models/players/temperate/seasonal/{team}/{season}_legs.tga"
+                        if player_class == "cvops" and season == "halloween":
+                            # Halloween covert ops swap their uniform for
+                            # near-black phantom cloth (eyes and pants only).
+                            body = f"models/players/temperate/seasonal/{team}/halloween_cvops_body.tga"
                         self.assertEqual(entries["u_body"], body)
                         self.assertEqual(entries["u_rthand"], body)
                         self.assertEqual(entries["u_lfthand"], body)
@@ -246,6 +250,86 @@ class SeasonalModeTests(unittest.TestCase):
                 )
                 with self.subTest(team=team, player_class=player_class):
                     self.assertGreater(changed_pixels, 1500)
+
+    def test_halloween_masks_are_class_specific(self):
+        """Five classes wear five different Halloween masks per team: soldier
+        skull, medic ghost, engineer pumpkin, field ops clown, covert ops
+        phantom."""
+        face_bounds = (141, 80, 228, 164)
+        for team in TEAMS:
+            faces = {}
+            for player_class in CLASSES:
+                path = PAK / f"models/players/hud/seasonal/{team}/{player_class}_h.tga"
+                faces[player_class] = tuple(tga_region(path, face_bounds))
+            for first in CLASSES:
+                for second in CLASSES:
+                    if first < second:
+                        with self.subTest(team=team, first=first, second=second):
+                            self.assertNotEqual(faces[first], faces[second])
+
+    def test_halloween_cvops_phantom_renders_eyes_and_pants(self):
+        """Covert ops render as a phantom: near-black uniform, the face sunk
+        into shadow with only the eye glow, and the seasonal pants kept."""
+        for team in TEAMS:
+            with self.subTest(team=team, media="body"):
+                body = PAK / f"models/players/temperate/seasonal/{team}/halloween_cvops_body.tga"
+                assert_valid_tga(self, body)
+                brightest = max(max(pixel[:3]) for pixel in tga_region(body, (0, 0, 256, 256)))
+                self.assertLess(brightest, 40, "phantom cloth must read as black")
+            with self.subTest(team=team, media="legs"):
+                legs = skin_entries(PAK / f"models/players/temperate/{team}/cvops/body_cvops_h.skin")["l_legs"]
+                self.assertEqual(legs, f"models/players/temperate/seasonal/{team}/halloween_legs.tga")
+            with self.subTest(team=team, media="head"):
+                head = skin_entries(PAK / f"models/players/hud/{team}_cvops_h.skin")["head"]
+                face = tga_region(PAK / head, (141, 80, 228, 164))
+                dark = sum(1 for pixel in face if max(pixel[:3]) < 45)
+                glow = sum(1 for pixel in face
+                           if pixel[0] > 180 and 80 < pixel[1] < 180 and pixel[2] < 160)
+                self.assertGreater(dark, 6000, "the face must sink into shadow")
+                self.assertGreater(glow, 60, "both eyes must keep their amber glow")
+        self.assertNotEqual(
+            (PAK / "models/players/temperate/seasonal/allied/halloween_cvops_body.tga").read_bytes(),
+            (PAK / "models/players/temperate/seasonal/axis/halloween_cvops_body.tga").read_bytes(),
+        )
+        players = (ROOT / "src/cgame/cg_players.c").read_text()
+        self.assertIn("NM_SEASON_HALLOWEEN && ci->cls == PC_COVERTOPS", players)
+        self.assertIn("i != ACC_WEAPON && i != ACC_WEAPON2", players)
+
+    def test_christmas_hat_replaces_helmets(self):
+        """Christmas swaps the helmet and the officer's cap for a santa hat,
+        on players and on the ground pickup alike."""
+        hat_md3 = PAK / "models/players/temperate/seasonal/xmas_hat.md3"
+        surfaces = md3_surface_materials(hat_md3)
+        self.assertEqual(set(surfaces), {"helmet"})
+        self.assertEqual(surfaces["helmet"], {"models/players/temperate/seasonal/xmas_hat.tga"})
+        self.assertEqual(struct.unpack_from("<i", hat_md3.read_bytes(), 76)[0], 1)  # single frame
+
+        skin = PAK / "models/players/temperate/seasonal/xmas_hat.skin"
+        self.assertEqual(skin_entries(skin)["helmet"], "models/players/temperate/seasonal/xmas_hat.tga")
+        texture = PAK / "models/players/temperate/seasonal/xmas_hat.tga"
+        assert_valid_tga(self, texture, (64, 64))
+        felt = tga_region(texture, (8, 8, 9, 9))[0]   # red felt at the top
+        fur = tga_region(texture, (8, 55, 9, 56))[0]  # white fur band at the bottom
+        self.assertGreater(felt[0], 150)
+        self.assertLess(felt[1], 90)
+        self.assertGreater(fur[0], 200)
+        self.assertGreater(fur[1], 200)
+
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        players = (ROOT / "src/cgame/cg_players.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        local = (ROOT / "src/cgame/cg_local.h").read_text()
+        self.assertIn('"models/players/temperate/seasonal/xmas_hat.md3"', main)
+        self.assertIn('"models/players/temperate/seasonal/xmas_hat.skin"', main)
+        self.assertIn("xmasHatModel", local)
+        self.assertIn("NM_SEASON_CHRISTMAS && ( i == ACC_HAT || i == ACC_MOUTH2 )", players)
+        self.assertIn("cgs.media.xmasHatModel", players)
+        self.assertIn("PW_HELMET && cgs.nmSeason == NM_SEASON_CHRISTMAS", ents)
+
+        icon = PAK / "gfx/hud/noquarter/helmet_axis_christmas.tga"
+        red = sum(1 for pixel in tga_region(icon, (0, 0, 32, 32))
+                  if pixel[0] > 150 and pixel[1] < 90 and pixel[2] < 90)
+        self.assertGreater(red, 120, "the Christmas HUD icon must draw the red hat")
 
     def test_renderer_selects_seasonal_hud_heads_and_helmets(self):
         character = (ROOT / "src/game/bg_public.h").read_text()

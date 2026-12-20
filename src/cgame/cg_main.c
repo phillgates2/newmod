@@ -1778,6 +1778,11 @@ static void CG_RegisterGraphics( void ) {
 	}
 	CG_RegisterSeasonalWeaponSkins();
 
+	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas replaces every
+	 * helmet and officer's cap with this santa hat. */
+	cgs.media.xmasHatModel = trap_R_RegisterModel( "models/players/temperate/seasonal/xmas_hat.md3" );
+	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
+
 	CG_LoadingString( ":items:" );
 	for ( i = 1 ; i < bg_numItems ; ++i ) {
 		CG_RegisterItemVisuals( i );

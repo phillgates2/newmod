@@ -2885,11 +2885,26 @@ void CG_Player( centity_t *cent ) {
 			if( !(character->accModels[i]) ) {
 				continue;
 			}
+			/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Halloween covert
+			 * ops render as a phantom - only the eyes and the pants - so
+			 * every wearable accessory is dropped while the attached
+			 * weapon stays. */
+			if( cgs.nmSeason == NM_SEASON_HALLOWEEN && ci->cls == PC_COVERTOPS &&
+				i != ACC_WEAPON && i != ACC_WEAPON2 ) {
+				continue;
+			}
 			acc.hModel = character->accModels[i];
 			acc.customSkin = character->accSkins[i];
 			if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
 				(i == ACC_HAT || i == ACC_MOUTH2) && character->seasonAccSkins[cgs.nmSeason][i] ) {
 				acc.customSkin = character->seasonAccSkins[cgs.nmSeason][i];
+			}
+			/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas swaps the
+			 * helmet and the officer's cap for a santa hat. */
+			if( cgs.nmSeason == NM_SEASON_CHRISTMAS && ( i == ACC_HAT || i == ACC_MOUTH2 ) &&
+				cgs.media.xmasHatModel ) {
+				acc.hModel = cgs.media.xmasHatModel;
+				acc.customSkin = cgs.media.xmasHatSkin;
 			}
 
 			// Gordon: looted corpses dont have any accsserories, evil looters :E

@@ -277,6 +277,25 @@ def make_helmet_icon_texture(season: str, team: str) -> bytes:
         alpha[(height - 3) * width + x] = 240
 
     if season == "christmas":
+        # Christmas replaces the helmet with a santa hat: red felt over the
+        # dome, a white fur brim meeting the ribbon, and a pom-pom on top.
+        felt, fur = (198, 46, 46), (240, 238, 232)
+        for y in range(1, 17):
+            spread = min(1.0, (y - 1) / 5)
+            left = round(16 - 14 * spread)
+            right = round(16 + 13 * spread)
+            for x in range(max(0, left), min(width, right + 1)):
+                pixels[y * width + x] = felt
+                alpha[y * width + x] = 240
+        for y in range(16, 23):
+            for x in range(1, min(width, 30)):
+                pixels[y * width + x] = fur
+                alpha[y * width + x] = 240
+        for y in range(0, 6):
+            for x in range(13, 20):
+                if (x - 16) ** 2 + (y - 2) ** 2 <= 9:
+                    pixels[y * width + x] = fur
+                    alpha[y * width + x] = 240
         snow = (201, 208, 189)
         gold = (181, 137, 61)
         for x, y in ((8, 7), (23, 10), (15, 5)):
@@ -664,6 +683,138 @@ def draw_halloween_mask(pixels: list[tuple[int, int, int]], source_pixels: list[
     draw_line(pixels, width, height, 223, 119, 213, 127, style["secondary"], thickness=2)
 
 
+# The hudhead face occupies this box on every team texture; the eye centres
+# match the head mesh's separate eye surfaces (see the skull mask above).
+FACE_CENTER = (184, 124)
+FACE_RADIUS = (47, 70)
+MASK_EYES = (162, 206)
+
+
+def fill_polygon(pixels: list[tuple[int, int, int]], width: int, height: int,
+                 points: list[tuple[int, int]], color: tuple[int, int, int]) -> None:
+    """Scanline-fill a closed polygon given as (x, y) vertices."""
+    lowest, highest = min(y for _, y in points), max(y for _, y in points)
+    for y in range(max(0, lowest), min(height, highest + 1)):
+        crossings = []
+        for index in range(len(points)):
+            x0, y0 = points[index]
+            x1, y1 = points[(index + 1) % len(points)]
+            if (y0 <= y < y1) or (y1 <= y < y0):
+                crossings.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        crossings.sort()
+        for index in range(0, len(crossings) - 1, 2):
+            for x in range(max(0, math.ceil(crossings[index])), min(width, math.floor(crossings[index + 1]) + 1)):
+                paint_pixel(pixels, width, height, x, y, color)
+
+
+def shade_ellipse(pixels: list[tuple[int, int, int]], width: int, height: int,
+                  cx: int, cy: int, rx: int, ry: int, color: tuple[int, int, int],
+                  alpha: int, match: tuple[int, int, int]) -> None:
+    """Blend shading only over pixels already painted with `match`."""
+    for y in range(max(0, cy - ry), min(height, cy + ry + 1)):
+        for x in range(max(0, cx - rx), min(width, cx + rx + 1)):
+            if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0 and pixels[y * width + x] == match:
+                paint_pixel(pixels, width, height, x, y, color, alpha)
+
+
+def draw_ghost_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                    width: int, height: int, style: dict[str, tuple[int, int, int]]) -> None:
+    """Medic: a white sheet ghost with a scalloped hem and hollow eyes."""
+    cx, cy = FACE_CENTER
+    rx, ry = FACE_RADIUS
+    sheet, shade, hole = (234, 233, 227), (201, 202, 199), (25, 24, 29)
+    draw_ellipse(pixels, width, height, cx, cy, rx, ry, sheet)
+    shade_ellipse(pixels, width, height, cx + 28, cy + 6, 12, 48, shade, 130, sheet)
+    # Bites out of the hem let the original chin and neck show below the sheet.
+    for bite in range(5):
+        bx = cx - 36 + bite * 18
+        t = max(-1.0, min(1.0, (bx - cx) / rx))
+        by = cy + int(ry * math.sqrt(1.0 - t * t))
+        for y in range(max(0, by - 11), min(height, by + 5)):
+            for x in range(max(0, bx - 9), min(width, bx + 10)):
+                if ((x - bx) / 9) ** 2 + ((y - by) / 9) ** 2 <= 1.0:
+                    pixels[y * width + x] = source_pixels[y * width + x]
+    for eye_x in MASK_EYES:
+        draw_ellipse(pixels, width, height, eye_x, 101, 9, 13, hole)
+    draw_ellipse(pixels, width, height, cx, 158, 5, 8, hole)
+
+
+def draw_pumpkin_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                      width: int, height: int, style: dict[str, tuple[int, int, int]]) -> None:
+    """Engineer: a ridged jack-o'-lantern with carved triangle eyes and grin."""
+    cx, cy = FACE_CENTER
+    rx, ry = 46, 66
+    rind, ridge, carve = (206, 104, 30), (166, 76, 20), (34, 20, 10)
+    draw_ellipse(pixels, width, height, cx, cy, rx, ry, rind)
+    for step in range(-3, 4):
+        dx = step * 12
+        t = max(-1.0, min(1.0, dx / rx))
+        half = ry * math.sqrt(1.0 - t * t)
+        draw_line(pixels, width, height, cx + dx, int(cy - half) + 5, cx + dx, int(cy + half) - 5,
+                  ridge, thickness=2, alpha=150)
+    fill_polygon(pixels, width, height, [(147, 86), (177, 86), (162, 113)], carve)
+    fill_polygon(pixels, width, height, [(191, 86), (221, 86), (206, 113)], carve)
+    fill_polygon(pixels, width, height, [(184, 117), (173, 135), (195, 135)], carve)
+    fill_polygon(pixels, width, height, [
+        (147, 154), (159, 146), (171, 156), (184, 146), (197, 156), (209, 146), (221, 154),
+        (221, 165), (209, 160), (197, 168), (184, 160), (171, 168), (159, 160), (147, 165)], carve)
+
+
+def draw_clown_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                    width: int, height: int, style: dict[str, tuple[int, int, int]]) -> None:
+    """Field ops: white greasepaint, dark eye patches, red nose and grin."""
+    cx, cy = FACE_CENTER
+    rx, ry = FACE_RADIUS
+    grease, shade, patch, red, glint = (237, 235, 230), (205, 204, 200), (31, 30, 35), (192, 40, 44), (246, 244, 238)
+    draw_ellipse(pixels, width, height, cx, cy, rx, ry, grease)
+    shade_ellipse(pixels, width, height, cx + 28, cy + 6, 12, 48, shade, 120, grease)
+    for eye_x in MASK_EYES:
+        draw_ellipse(pixels, width, height, eye_x, 101, 14, 11, patch)
+        draw_ellipse(pixels, width, height, eye_x + 4, 98, 3, 3, glint)
+    draw_ellipse(pixels, width, height, cx, 127, 9, 8, red)
+    draw_ellipse(pixels, width, height, cx - 3, 124, 3, 2, (226, 122, 112))
+    # A painted smile bowing down across the cheeks, clipped to the paint.
+    for x in range(149, 220):
+        y = 150 + int(24 * math.sin(math.pi * (x - 149) / 71))
+        for dy in range(-4, 5):
+            yy = y + dy
+            if ((x - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 0.94:
+                paint_pixel(pixels, width, height, x, yy, red)
+
+
+def draw_phantom_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                      width: int, height: int, style: dict[str, tuple[int, int, int]]) -> None:
+    """Covert ops: the face sinks into shadow and only an amber eye-glow
+    marks where the head's separate eye meshes sit. The rendered player keeps
+    just those eyes and the pants (see CG_Player's Halloween exception)."""
+    for index, (red, green, blue) in enumerate(pixels):
+        pixels[index] = ((red * 15 + 10 * 240) // 255,
+                         (green * 15 + 9 * 240) // 255,
+                         (blue * 15 + 11 * 240) // 255)
+    for eye_x in MASK_EYES:
+        draw_ellipse(pixels, width, height, eye_x, 101, 15, 9, (112, 42, 12), alpha=200)
+        draw_ellipse(pixels, width, height, eye_x, 101, 10, 5, (226, 120, 38), alpha=230)
+        draw_ellipse(pixels, width, height, eye_x, 101, 5, 2, (255, 210, 128), alpha=245)
+
+
+def draw_class_halloween_mask(pixels: list[tuple[int, int, int]], source_pixels: list[tuple[int, int, int]],
+                              width: int, height: int, style: dict[str, tuple[int, int, int]],
+                              player_class: str) -> None:
+    """Halloween masks are class-specific so squads stay readable at a glance:
+    soldier skull, medic ghost, engineer pumpkin, field ops clown, and covert
+    ops a phantom that renders as eyes only."""
+    if player_class == "medic":
+        draw_ghost_mask(pixels, source_pixels, width, height, style)
+    elif player_class == "engineer":
+        draw_pumpkin_mask(pixels, source_pixels, width, height, style)
+    elif player_class == "fieldops":
+        draw_clown_mask(pixels, source_pixels, width, height, style)
+    elif player_class == "cvops":
+        draw_phantom_mask(pixels, source_pixels, width, height, style)
+    else:
+        draw_halloween_mask(pixels, source_pixels, width, height, style)
+
+
 def make_head_texture(season: str, team: str, player_class: str, base_path: Path) -> bytes:
     width, height, pixels = read_tga(base_path)
     source_pixels = pixels.copy()
@@ -675,24 +826,26 @@ def make_head_texture(season: str, team: str, player_class: str, base_path: Path
 
     # Class-specific face paint sits on cheeks/temples, clear of the eyes and
     # mouth. Each team keeps its original face texture and identity underneath.
-    if player_class == "cvops":
-        draw_line(pixels, width, height, center - 20, 105, center + 6, 109, secondary, thickness=4, alpha=170)
-        draw_line(pixels, width, height, center - 20, 103, center + 6, 107, highlight, thickness=1, alpha=160)
-    elif player_class == "engineer":
-        for offset in (0, 6, 12):
-            draw_line(pixels, width, height, center - 39 + offset, 130, center - 30 + offset, 145, primary, thickness=2, alpha=195)
-    elif player_class == "fieldops":
-        for offset in (0, 5, 10):
-            draw_line(pixels, width, height, center + 22 + offset, 124, center + 27 + offset, 129, primary, thickness=2, alpha=190)
-            draw_line(pixels, width, height, center + 27 + offset, 129, center + 22 + offset, 134, primary, thickness=2, alpha=190)
-    elif player_class == "medic":
-        draw_rect(pixels, width, height, center - 2, 77, center + 2, 89, primary, alpha=190)
-        draw_rect(pixels, width, height, center - 8, 81, center + 8, 85, primary, alpha=190)
-        draw_line(pixels, width, height, center - 7, 91, center + 7, 91, highlight, alpha=160)
-    else:  # soldier: paired diagonal cheek stripes
-        for cheek in (center - 31, center + 23):
-            draw_line(pixels, width, height, cheek, 133, cheek + 13, 146, primary, thickness=3, alpha=190)
-            draw_line(pixels, width, height, cheek + 4, 131, cheek + 17, 144, secondary, thickness=2, alpha=190)
+    # Halloween replaces the paint outright with a class costume mask.
+    if season != "halloween":
+        if player_class == "cvops":
+            draw_line(pixels, width, height, center - 20, 105, center + 6, 109, secondary, thickness=4, alpha=170)
+            draw_line(pixels, width, height, center - 20, 103, center + 6, 107, highlight, thickness=1, alpha=160)
+        elif player_class == "engineer":
+            for offset in (0, 6, 12):
+                draw_line(pixels, width, height, center - 39 + offset, 130, center - 30 + offset, 145, primary, thickness=2, alpha=195)
+        elif player_class == "fieldops":
+            for offset in (0, 5, 10):
+                draw_line(pixels, width, height, center + 22 + offset, 124, center + 27 + offset, 129, primary, thickness=2, alpha=190)
+                draw_line(pixels, width, height, center + 27 + offset, 129, center + 22 + offset, 134, primary, thickness=2, alpha=190)
+        elif player_class == "medic":
+            draw_rect(pixels, width, height, center - 2, 77, center + 2, 89, primary, alpha=190)
+            draw_rect(pixels, width, height, center - 8, 81, center + 8, 85, primary, alpha=190)
+            draw_line(pixels, width, height, center - 7, 91, center + 7, 91, highlight, alpha=160)
+        else:  # soldier: paired diagonal cheek stripes
+            for cheek in (center - 31, center + 23):
+                draw_line(pixels, width, height, cheek, 133, cheek + 13, 146, primary, thickness=3, alpha=190)
+                draw_line(pixels, width, height, cheek + 4, 131, cheek + 17, 144, secondary, thickness=2, alpha=190)
 
     # A small seasonal mark makes the face paint read as a holiday variant,
     # rather than only a different class stripe.
@@ -707,7 +860,7 @@ def make_head_texture(season: str, team: str, player_class: str, base_path: Path
         draw_line(pixels, width, height, temple - 4, 137, temple + 4, 137, highlight, thickness=2)
         draw_line(pixels, width, height, temple - 3, 133, temple + 3, 133, secondary, alpha=220)
     elif season == "halloween":
-        draw_halloween_mask(pixels, source_pixels, width, height, style)
+        draw_class_halloween_mask(pixels, source_pixels, width, height, style, player_class)
     else:
         draw_star(pixels, width, height, temple, 99, 6, primary)
         draw_line(pixels, width, height, temple - 8, 99, temple + 8, 99, highlight, alpha=170)
@@ -745,10 +898,15 @@ def seasonal_skin_path(base_path: Path, suffix: str) -> Path:
     return base_path.with_name(f"{base_path.stem}_{suffix}.skin")
 
 
-def replace_skin_materials(base_path: Path, output_path: Path, team: str, season: str, assets: dict[Path, bytes]) -> None:
+def replace_skin_materials(base_path: Path, output_path: Path, team: str, season: str, assets: dict[Path, bytes],
+                           player_class: str = "") -> None:
     text = base_path.read_text(encoding="utf-8")
     found: set[str] = set()
     body_texture = f"models/players/temperate/seasonal/{team}/{season}_body.tga"
+    if player_class == "cvops" and season == "halloween":
+        # Halloween covert ops render as a phantom: a near-black uniform so
+        # only the head's eyes and the seasonal pants read on the player.
+        body_texture = f"models/players/temperate/seasonal/{team}/halloween_cvops_body.tga"
     legs_texture = f"models/players/temperate/seasonal/{team}/{season}_legs.tga"
     lines = []
     for line in text.splitlines(keepends=True):
@@ -837,6 +995,170 @@ def add_seasonal_heads_and_helmets(assets: dict[Path, bytes]) -> None:
                 )
 
 
+def make_halloween_cvops_body(team: str) -> list[tuple[int, int, int]]:
+    """Phantom uniform for Halloween covert ops: the seasonal camouflage is
+    crushed towards black so the player reads as eyes and pants only, while
+    a faint tint of each team's palette survives to tell the sides apart."""
+    pixels = make_texture_pixels("halloween", team=team, part=f"cvops_phantom_{team}")
+    return [((red * 15 + 10 * 240) // 255, (green * 15 + 9 * 240) // 255, (blue * 15 + 11 * 240) // 255)
+            for red, green, blue in pixels]
+
+
+def make_santa_hat_texture() -> bytes:
+    """Santa hat felt and fur on a 64x64 map: the white fur band fills the
+    bottom rows (the brim and pom UVs are pinned there) and red woven felt
+    fills the rest that the cone unwrap samples."""
+    width = height = 64
+    rng = random.Random(0x5A17)
+    pixels = []
+    for y in range(height):
+        for x in range(width):
+            if y >= 46:
+                value = 233 + rng.randint(0, 14)  # white fur with a faint fleck
+                pixels.append((value, value - 2, value - 8))
+            else:
+                noise = rng.randint(-9, 9)  # woven red felt
+                pixels.append((min(255, 184 + noise), max(0, 36 + noise // 2), max(0, 40 + noise // 2)))
+    return encode_tga(width, height, pixels)
+
+
+def _hat_normal_bytes(normal: tuple[float, float, float]) -> tuple[int, int]:
+    """Pack a normal the way the shipped md3s do: z in the first byte,
+    the atan2(y, x) azimuth in the second (fitted from helmet.md3)."""
+    nx, ny, nz = normal
+    length = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if length < 1e-9:
+        return 128, 0
+    z = max(-1.0, min(1.0, nz / length))
+    first = int(round((1.0 - z) * 127.5)) & 255
+    azimuth = math.atan2(ny / length, nx / length)
+    second = int(round(azimuth / (2.0 * math.pi) * 255)) & 255
+    return first, second
+
+
+def _hat_surface(u_count: int, v_count: int, position, st) -> tuple[list, list]:
+    """Sample a parametric hat surface into (pos, normal, st) vertices with a
+    duplicated seam column, plus grid triangles wound the way id Tech 3
+    expects (clockwise seen from outside). Returns (vertices, triangles)."""
+    eps = 1e-4
+
+    def at(u: float, v: float) -> tuple[float, float, float]:
+        return position(max(0.0, min(1.0, u)), max(0.0, min(1.0, v)))
+
+    vertices = []
+    for v_index in range(v_count):
+        v = v_index / (v_count - 1)
+        for u_index in range(u_count):
+            u = u_index / (u_count - 1)
+            x, y, z = at(u, v)
+            # One-sided finite differences on the borders and at the poles.
+            tu = tuple(at(u + eps, v)[k] - (x, y, z)[k] for k in range(3)) if u < 1.0 else \
+                tuple((x, y, z)[k] - at(u - eps, v)[k] for k in range(3))
+            tv = tuple(at(u, v + eps)[k] - (x, y, z)[k] for k in range(3)) if v < 1.0 else \
+                tuple((x, y, z)[k] - at(u, v - eps)[k] for k in range(3))
+            normal = (tu[1] * tv[2] - tu[2] * tv[1],
+                      tu[2] * tv[0] - tu[0] * tv[2],
+                      tu[0] * tv[1] - tu[1] * tv[0])
+            if sum(c * c for c in normal) < 1e-12:
+                # Degenerate pole column: fall back to the sphere's axis.
+                normal = (0.0, 0.0, 1.0 if v >= 0.5 else -1.0)
+            vertices.append(((x, y, z), normal, st(u, v)))
+    triangles = []
+    for v_index in range(v_count - 1):
+        for u_index in range(u_count - 1):
+            a = v_index * u_count + u_index
+            b, c, d = a + 1, a + u_count, a + u_count + 1
+            triangles.append((a, d, b))
+            triangles.append((a, c, d))
+    return vertices, triangles
+
+
+def make_santa_hat_md3() -> bytes:
+    """Author the Christmas helmet replacement as one md3 (v15, one frame,
+    one 'helmet' surface) in the tag_mouth accessory frame the shipped
+    helmets use: a white fur brim ring, a red felt cone drooping backwards,
+    and a fur pom-pom on the tip."""
+    brim_R, brim_r, brim_z = 4.95, 1.02, 3.35
+
+    def brim_position(u: float, v: float) -> tuple[float, float, float]:
+        theta = 2.0 * math.pi * u
+        phi = 2.0 * math.pi * v
+        radius = brim_R + brim_r * math.cos(phi)
+        return (radius * math.cos(theta), radius * math.sin(theta), brim_z + brim_r * math.sin(phi))
+
+    def cone_position(u: float, v: float) -> tuple[float, float, float]:
+        theta = 2.0 * math.pi * u
+        center_x = -3.6 * (v ** 1.7)  # the tip droops backwards off the crown
+        center_z = 3.7 + 8.8 * v - 1.4 * v * v
+        radius = 4.6 * (1.0 - v) ** 1.12 + 0.32
+        return (center_x + radius * math.cos(theta), radius * math.sin(theta), center_z)
+
+    pom_center = (-3.6, 0.0, 12.15)
+
+    def pom_position(u: float, v: float) -> tuple[float, float, float]:
+        theta = 2.0 * math.pi * u
+        phi = -math.pi / 2 + math.pi * v
+        return (pom_center[0] + 1.35 * math.cos(phi) * math.cos(theta),
+                pom_center[1] + 1.35 * math.cos(phi) * math.sin(theta),
+                pom_center[2] + 1.35 * math.sin(phi))
+
+    # Fur UVs sit in the texture's bottom band; the cone unwraps into the felt.
+    fur_st = lambda u, v: (0.5, 0.13)
+    cone_st = lambda u, v: (u, 0.36 + 0.56 * v)
+
+    vertices: list = []
+    triangles: list = []
+    for sample_vertices, sample_triangles in (
+        _hat_surface(25, 9, brim_position, fur_st),
+        _hat_surface(23, 11, cone_position, cone_st),
+        _hat_surface(13, 9, pom_position, fur_st),
+    ):
+        base = len(vertices)
+        vertices.extend(sample_vertices)
+        triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
+
+    xs = [v[0][0] for v in vertices]
+    ys = [v[0][1] for v in vertices]
+    zs = [v[0][2] for v in vertices]
+    mins = (min(xs), min(ys), min(zs))
+    maxs = (max(xs), max(ys), max(zs))
+    radius = max(math.sqrt(x * x + y * y + z * z) for x, y, z in zip(xs, ys, zs))
+
+    num_verts, num_tris = len(vertices), len(triangles)
+    shader_name = b"models/players/temperate/seasonal/xmas_hat.tga"
+    ofs_tris = 108 + 64
+    ofs_st = ofs_tris + 12 * num_tris
+    ofs_xyz = ofs_st + 8 * num_verts
+    ofs_end = ofs_xyz + 8 * num_verts
+    surface = bytearray(ofs_end)
+    surface[0:4] = b"IDP3"
+    surface[4:10] = b"helmet"  # matches the surface line in xmas_hat.skin
+    struct.pack_into("<iiii", surface, 72, 1, 1, num_verts, num_tris)
+    struct.pack_into("<iiii", surface, 88, ofs_tris, 108, ofs_st, ofs_xyz)
+    struct.pack_into("<i", surface, 104, ofs_end)
+    surface[108:108 + len(shader_name)] = shader_name
+    for index, (a, b, c) in enumerate(triangles):
+        struct.pack_into("<3i", surface, ofs_tris + index * 12, a, b, c)
+    for index, (pos, normal, (s, t)) in enumerate(vertices):
+        struct.pack_into("<2f", surface, ofs_st + index * 8, s, t)
+        first, second = _hat_normal_bytes(normal)
+        struct.pack_into("<hhhBB", surface, ofs_xyz + index * 8,
+                         int(round(pos[0] * 64)), int(round(pos[1] * 64)), int(round(pos[2] * 64)),
+                         first, second)
+
+    frame = struct.pack("<10f", *mins, *maxs, 0.0, 0.0, 0.0, radius) + bytes(16)
+    ofs_frames = 108
+    ofs_surfaces = ofs_frames + len(frame)
+    ofs_file_end = ofs_surfaces + len(surface)
+    header = bytearray(108)
+    header[0:4] = b"IDP3"
+    struct.pack_into("<i", header, 4, 15)
+    header[8:17] = b"xmas_hat\x00"
+    struct.pack_into("<iiii", header, 76, 1, 0, 1, 0)
+    struct.pack_into("<iiii", header, 92, ofs_frames, ofs_surfaces, ofs_surfaces, ofs_file_end)
+    return bytes(header) + frame + bytes(surface)
+
+
 def generated_files() -> dict[Path, bytes]:
     assets: dict[Path, bytes] = {}
 
@@ -846,16 +1168,20 @@ def generated_files() -> dict[Path, bytes]:
             for part in ("body", "legs"):
                 rel = Path(f"pak/models/players/temperate/seasonal/{team}/{season}_{part}.tga")
                 assets[rel] = make_texture(season, team=team, part=part)
+            if season == "halloween":
+                # Halloween covert ops swap their uniform for phantom cloth.
+                assets[Path(f"pak/models/players/temperate/seasonal/{team}/halloween_cvops_body.tga")] = \
+                    encode_tga(SIZE, SIZE, make_halloween_cvops_body(team))
 
         for team in TEAMS:
             for player_class in CLASSES:
                 base = PAK / f"models/players/temperate/{team}/{player_class}/body_{player_class}.skin"
                 output = base.with_name(f"body_{player_class}_{dict(SEASONS)[season]}.skin")
-                replace_skin_materials(base, output, team, season, assets)
+                replace_skin_materials(base, output, team, season, assets, player_class)
 
                 corpse = PAK / f"models/players/temperate/common/naked_{team}_{player_class}.skin"
                 corpse_output = corpse.with_name(f"naked_{team}_{player_class}_{dict(SEASONS)[season]}.skin")
-                replace_skin_materials(corpse, corpse_output, team, season, assets)
+                replace_skin_materials(corpse, corpse_output, team, season, assets, player_class)
 
         for directory, skin_template, surface, texture_template in WEAPON_SKINS:
             skin_rel = Path("pak") / directory / skin_template.format(season=season)
@@ -892,6 +1218,14 @@ def generated_files() -> dict[Path, bytes]:
         # HUD helmet icons for the equipment row.
         for team in ("axis", "allies"):
             assets[Path(f"pak/gfx/hud/noquarter/helmet_{team}_{season}.tga")] = make_helmet_icon_texture(season, team)
+
+    # Christmas swaps the helmet for a santa hat: one shared accessory mesh
+    # with its felt-and-fur texture and companion skin.
+    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.md3")] = make_santa_hat_md3()
+    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
+    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
+        b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
+    )
 
     add_seasonal_heads_and_helmets(assets)
     return assets

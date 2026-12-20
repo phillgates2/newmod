@@ -727,6 +727,13 @@ static void CG_Item( centity_t *cent ) {
 							character->seasonAccSkins[cgs.nmSeason][ACC_HAT] ) {
 							ent.customSkin = character->seasonAccSkins[cgs.nmSeason][ACC_HAT];
 						}
+						/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): the
+						 * Christmas helmet pickup is a santa hat instead. */
+						if( item->giTag == PW_HELMET && cgs.nmSeason == NM_SEASON_CHRISTMAS &&
+							cgs.media.xmasHatModel ) {
+							ent.hModel = cgs.media.xmasHatModel;
+							ent.customSkin = cgs.media.xmasHatSkin;
+						}
 						VectorMA(ent.origin, -4.0f, ent.axis[2], ent.origin );
 					}
 					else {

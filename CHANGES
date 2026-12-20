@@ -9,6 +9,21 @@
 NewMod change log
 =================
 
+2026-12-20 (Halloween masks, covert-ops phantom and Christmas hats) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Halloween now gives every class its own hudhead mask: soldier skull, medic
+  ghost, engineer pumpkin, field ops clown, and a covert-ops phantom whose
+  face renders as glowing eyes only. Halloween covert ops additionally wear a
+  near-black uniform and drop every wearable accessory (the attached weapon
+  stays), leaving just the eyes and the seasonal pants visible on players and
+  corpses.
+* Christmas replaces the helmet and the officer's cap with a generated santa
+  hat (fur brim, red felt cone, pom-pom) on players and on the ground helmet
+  pickup; the HUD helmet icon draws the same hat. The generator authors the
+  masks, the phantom cloth, the hat mesh/texture/skin and the icon (413
+  generated files in total), and tests cover per-class mask distinctness, the
+  phantom rendering and the hat wiring.
+
 2026-12-20 (seasonal packs, landmine flags and helmets) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * Seasonal media now covers the whole supply picture. Health packs (medpack),

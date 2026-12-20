@@ -1780,6 +1780,8 @@ typedef struct {
 	qhandle_t		hudHelmet[2];
 	qhandle_t		hudHelmetSeason[NM_SEASON_COUNT][2];	// NewMod: seasonal HUD helmet icons [season][axis/allies]
 	qhandle_t		mineFlagSeasonSkins[NM_SEASON_COUNT][2];	// NewMod: seasonal landmine marker flags [season][allies/axis]
+	qhandle_t		xmasHatModel;				// NewMod: santa hat mesh that replaces the helmet at Christmas
+	qhandle_t		xmasHatSkin;				// NewMod: felt-and-fur skin for the santa hat
 	qhandle_t		hudAdrenaline;
 	qhandle_t		hudBinoculars;
 	qhandle_t		hudMorale[2];			// Morale Icon (axis/allies)

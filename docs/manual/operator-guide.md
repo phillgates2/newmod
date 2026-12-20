@@ -42,7 +42,7 @@ Seasonal modes are available through the shrubbot `q` flag:
 10% higher jumps, Easter 5% faster movement, Halloween 10% lighter gravity,
 and New Year 10% more ammunition from pickups. Each mode also supplies Allied
 and Axis player/corpse skins, class-specific HUD heads, and helmets with
-Easter bunny ears and New Year sparklers. Halloween adds skull-style face masks;
+Easter bunny ears and New Year sparklers. Halloween adds class-specific face masks;
 officer-cap variants, Thompson, MP40 and ammo-pack appearances are seasonal too.
 `off` immediately restores normal gameplay and appearances.
 
@@ -52,6 +52,16 @@ flags match the active mode — Easter decorates the pack family with painted
 eggs — and the ground helmet pickup item and HUD helmet icon follow the season
 as well. `off` restores every one of these appearances along with the player,
 weapon and item skins.
+
+Halloween deepens the costume: each class wears its own face mask (soldier
+skull, medic ghost, engineer pumpkin, field ops clown), and Halloween covert
+ops render as a phantom — only their glowing eyes and the seasonal pants are
+visible, with the uniform crushed to black and every wearable accessory
+dropped. Christmas swaps helmets for a santa hat everywhere they appear, on
+players and on the ground pickup, and the HUD helmet icon draws the same hat.
+`tools/generate_seasonal_assets.py` authors the masks, the phantom cloth and
+the hat mesh (413 generated files in total), with `tests/test_seasonal_modes.py`
+covering the wiring.
 
 `GAME_VERSION` and `mod_version` now advertise `Overzealous 0.9` and `0.9`.
 Update client and server modules together because their game-version handshake
