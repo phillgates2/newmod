@@ -4469,7 +4469,7 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 	int				i, team, rank;
 	int				cls = 0;
 	refdef_t		refdef;
-	refEntity_t		head, hat, marmor, mrank;
+	refEntity_t		head, hat, marmor, mrank, ears;
 	vec3_t			origin, mins, maxs, angles;
 	float			len, x, y, w, h;
 	int				hatIndex = ACC_HAT;
@@ -4593,6 +4593,7 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 		memset( &mrank, 0, sizeof( mrank ) );
 		memset( &hat, 0, sizeof( hat ) );
 		memset( &marmor, 0, sizeof( marmor ) );
+		memset( &ears, 0, sizeof( ears ) );
 
 		hat.hModel = character->accModels[hatIndex];
 		hat.customSkin = character->accSkins[hatIndex];
@@ -4600,6 +4601,15 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 		hat.renderfx = RF_NOSHADOW | RF_FORCENOLOD | RF_MINLIGHT;		// no stencil shadows
 
 		CG_PositionEntityOnTag( &hat, &head, "tag_mouth", 0, NULL);
+
+		/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Easter keeps the
+		 * helmet and adds a pair of tall bunny ears above it. */
+		if ( cgs.nmSeason == NM_SEASON_EASTER && cgs.media.easterEarsModel ) {
+			ears.hModel = cgs.media.easterEarsModel;
+			ears.customSkin = cgs.media.easterEarsSkin;
+			ears.renderfx = hat.renderfx;
+			CG_PositionEntityOnTag( &ears, &head, "tag_mouth", 0, NULL);
+		}
 
 		if ( cg.snap->ps.powerups[PW_HELMETSHIELD] ) {
 			marmor.hModel = character->accModels[ACC_SHIELD];
@@ -4620,6 +4630,10 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) ) {
 		trap_R_AddRefEntityToScene( &hat );
+
+		if ( ears.hModel ) {
+			trap_R_AddRefEntityToScene( &ears );
+		}
 
 		if ( cg.snap->ps.powerups[PW_HELMETSHIELD] ) {
 			trap_R_AddRefEntityToScene( &marmor );

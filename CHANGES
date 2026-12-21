@@ -9,6 +9,17 @@
 NewMod change log
 =================
 
+2026-12-20 (Easter bunny ears) — Arena.ai Agent Mode
+----------------------------------------------------
+* Easter now adds a pair of tall, splayed bunny ears above the helmet on
+  players and on the HUD face portrait: the generator authors the easter_ears
+  md3/tga/skin (cream fur, pink inner ear, near-black outline) in the
+  tag_mouth accessory frame, and cgame draws it over the crown alongside the
+  seasonal helmet skin. The worn-helmet textures drop their painted crown
+  ears so the mesh is the only pair, and the HUD helmet icon draws the ears
+  in place of the old painted egg. Tests cover the mesh bounds, skin, icon
+  and the portrait/player wiring (416 generated files in total).
+
 2026-12-20 (Halloween masks, covert-ops phantom and Christmas hats) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * Halloween now gives every class its own hudhead mask: soldier skull, medic

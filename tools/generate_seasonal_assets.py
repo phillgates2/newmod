@@ -303,14 +303,24 @@ def make_helmet_icon_texture(season: str, team: str) -> bytes:
                 pixels[(y + dy) * width + (x + dx)] = snow
             pixels[(y + 3) * width + x] = gold
     elif season == "easter":
-        # A painted egg in the top corner marks Easter at a glance.
-        egg = (198, 151, 177)
-        for dy in range(-5, 6):
-            for dx in range(-3, 4):
-                if (dx * dx) / 9 + (dy * dy) / 25 <= 1.0:
-                    pixels[(7 + dy) * width + (24 + dx)] = egg
-        for dx in range(-2, 3):
-            pixels[7 * width + 24 + dx] = (225, 213, 170)
+        # Two tall bunny ears splay outward from the crown: tips near the
+        # icon's top edge, bases buried in the dome, cream fur between a
+        # near-black outline with a pink inner-ear stripe.
+        outline, fur, inner = style["ear_outline"], style["ear_fur"], style["ear_inner"]
+        for side in (-1, 1):
+            for y in range(1, 13):
+                fraction = (y - 1) / 11.0  # 0 at the tip, 1 at the base
+                center = 16 + side * round(5.0 - 2.0 * fraction)
+                half = 1 if fraction < 0.4 else 2
+                for x in range(center - half, center + half + 1):
+                    if x == center - half or x == center + half or y == 1:
+                        color = outline
+                    elif x == center and 3 <= y <= 10:
+                        color = inner
+                    else:
+                        color = fur
+                    pixels[y * width + x] = color
+                    alpha[y * width + x] = 240
     elif season == "halloween":
         ember = (190, 107, 39)
         purple = (86, 61, 76)
@@ -506,17 +516,6 @@ def draw_class_emblem(pixels: list[tuple[int, int, int]], width: int, height: in
         draw_star(pixels, width, height, cx, cy, 6 * scale, color)
 
 
-def draw_bunny_ears(pixels: list[tuple[int, int, int]], width: int, height: int,
-                    style: dict[str, tuple[int, int, int]]) -> None:
-    """Paint a pair of padded, pink-lined bunny ears onto the helmet crown."""
-    for cx in (112, 144):
-        draw_ellipse(pixels, width, height, cx, 28, 9, 25, style["ear_outline"])
-        draw_ellipse(pixels, width, height, cx, 28, 7, 23, style["ear_fur"])
-        draw_ellipse(pixels, width, height, cx, 28, 4, 17, style["ear_inner"])
-    draw_line(pixels, width, height, 105, 51, 151, 51, style["accent"], thickness=4)
-    draw_ellipse(pixels, width, height, 128, 50, 5, 4, style["trim"])
-
-
 def draw_sparkler(pixels: list[tuple[int, int, int]], width: int, height: int,
                   start: tuple[int, int], tip: tuple[int, int],
                   style: dict[str, tuple[int, int, int]]) -> None:
@@ -627,7 +626,8 @@ def make_helmet_texture(season: str, team: str, player_class: str,
             draw_line(pixels, width, height, x - 4, 66, x + 4, 58, style["trim"], thickness=2)
             draw_line(pixels, width, height, x, 55, x, 69, style["secondary"])
     elif season == "easter":
-        draw_bunny_ears(pixels, width, height, style)
+        # The crown stays clean: the ears ride above it as the easter_ears
+        # accessory mesh, so only the painted egg motifs remain here.
         for x in (72 + offset, 184 - offset):
             draw_ellipse(pixels, width, height, x, 63, 5, 8, style["accent"])
             draw_line(pixels, width, height, x - 4, 63, x + 4, 63, style["trim"], thickness=2)
@@ -1159,6 +1159,107 @@ def make_santa_hat_md3() -> bytes:
     return bytes(header) + frame + bytes(surface)
 
 
+def make_easter_ears_texture() -> bytes:
+    """Cream fur with a pink inner-ear stripe on a 64x64 map: the ear's
+    side edges unwrap to the dark outline bands, and the wide front face
+    (u = 0.25) lands on the pink oval."""
+    width = height = 64
+    outline = HELMET_STYLE["easter"]["ear_outline"]
+    fur = HELMET_STYLE["easter"]["ear_fur"]
+    inner = HELMET_STYLE["easter"]["ear_inner"]
+    pixels = []
+    for _y in range(height):
+        for x in range(width):
+            if x <= 3 or 29 <= x <= 35 or x >= 60:
+                pixels.append(outline)
+            else:
+                pixels.append(fur)
+    for y in range(height):
+        for x in range(width):
+            if ((x - 16) ** 2) / 81 + ((y - 32) ** 2) / 676 <= 1.0:
+                pixels[y * width + x] = inner
+    return encode_tga(width, height, pixels)
+
+
+def make_easter_ears_md3() -> bytes:
+    """Author the Easter helmet add-on as one md3 (v15, one frame, one
+    'helmet' surface): two tall bunny ears splayed outward from the crown
+    in the tag_mouth accessory frame the shipped helmets use. The bases
+    start inside the dome (z = 8.4, under the crown at z = 10.7) and the
+    tips rise to z = 20, about a helmet-height above it."""
+    def ear_half_width(v: float) -> float:
+        shaft = 0.95 + 0.45 * math.sin(math.pi * v)
+        taper = 1.0 if v <= 0.86 else math.cos((v - 0.86) / 0.14 * math.pi / 2)
+        return shaft * taper
+
+    def ear_half_thick(v: float) -> float:
+        shaft = 0.40 + 0.14 * math.sin(math.pi * v)
+        taper = 1.0 if v <= 0.86 else math.cos((v - 0.86) / 0.14 * math.pi / 2)
+        return shaft * taper
+
+    def ear_position(sign: float):
+        def at(u: float, v: float) -> tuple[float, float, float]:
+            theta = 2.0 * math.pi * u
+            center_x = 0.3 - 0.9 * v  # a slight backward lean as it rises
+            center_y = sign * (1.9 + 4.5 * (v ** 1.25))
+            center_z = 8.4 + 13.2 * v - 1.6 * v * v
+            return (center_x + ear_half_thick(v) * math.sin(theta),
+                    center_y + ear_half_width(v) * math.cos(theta),
+                    center_z)
+        return at
+
+    ear_st = lambda u, v: (u, v)
+
+    vertices: list = []
+    triangles: list = []
+    for sign in (1.0, -1.0):
+        sample_vertices, sample_triangles = _hat_surface(17, 15, ear_position(sign), ear_st)
+        base = len(vertices)
+        vertices.extend(sample_vertices)
+        triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
+
+    xs = [v[0][0] for v in vertices]
+    ys = [v[0][1] for v in vertices]
+    zs = [v[0][2] for v in vertices]
+    mins = (min(xs), min(ys), min(zs))
+    maxs = (max(xs), max(ys), max(zs))
+    radius = max(math.sqrt(x * x + y * y + z * z) for x, y, z in zip(xs, ys, zs))
+
+    num_verts, num_tris = len(vertices), len(triangles)
+    shader_name = b"models/players/temperate/seasonal/easter_ears.tga"
+    ofs_tris = 108 + 64
+    ofs_st = ofs_tris + 12 * num_tris
+    ofs_xyz = ofs_st + 8 * num_verts
+    ofs_end = ofs_xyz + 8 * num_verts
+    surface = bytearray(ofs_end)
+    surface[0:4] = b"IDP3"
+    surface[4:10] = b"helmet"  # matches the surface line in easter_ears.skin
+    struct.pack_into("<iiii", surface, 72, 1, 1, num_verts, num_tris)
+    struct.pack_into("<iiii", surface, 88, ofs_tris, 108, ofs_st, ofs_xyz)
+    struct.pack_into("<i", surface, 104, ofs_end)
+    surface[108:108 + len(shader_name)] = shader_name
+    for index, (a, b, c) in enumerate(triangles):
+        struct.pack_into("<3i", surface, ofs_tris + index * 12, a, b, c)
+    for index, (pos, normal, (s, t)) in enumerate(vertices):
+        struct.pack_into("<2f", surface, ofs_st + index * 8, s, t)
+        first, second = _hat_normal_bytes(normal)
+        struct.pack_into("<hhhBB", surface, ofs_xyz + index * 8,
+                         int(round(pos[0] * 64)), int(round(pos[1] * 64)), int(round(pos[2] * 64)),
+                         first, second)
+
+    frame = struct.pack("<10f", *mins, *maxs, 0.0, 0.0, 0.0, radius) + bytes(16)
+    ofs_frames = 108
+    ofs_surfaces = ofs_frames + len(frame)
+    ofs_file_end = ofs_surfaces + len(surface)
+    header = bytearray(108)
+    header[0:4] = b"IDP3"
+    struct.pack_into("<i", header, 4, 15)
+    header[8:20] = b"easter_ears\x00"
+    struct.pack_into("<iiii", header, 76, 1, 0, 1, 0)
+    struct.pack_into("<iiii", header, 92, ofs_frames, ofs_surfaces, ofs_surfaces, ofs_file_end)
+    return bytes(header) + frame + bytes(surface)
+
+
 def generated_files() -> dict[Path, bytes]:
     assets: dict[Path, bytes] = {}
 
@@ -1225,6 +1326,15 @@ def generated_files() -> dict[Path, bytes]:
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
         b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
+    )
+
+    # Easter keeps the helmet and adds a pair of tall bunny ears above it:
+    # one shared accessory mesh with its cream-and-pink fur texture and
+    # companion skin, drawn over the crown on players and the HUD portrait.
+    assets[Path("pak/models/players/temperate/seasonal/easter_ears.md3")] = make_easter_ears_md3()
+    assets[Path("pak/models/players/temperate/seasonal/easter_ears.tga")] = make_easter_ears_texture()
+    assets[Path("pak/models/players/temperate/seasonal/easter_ears.skin")] = (
+        b'helmet, "models/players/temperate/seasonal/easter_ears.tga"\n'
     )
 
     add_seasonal_heads_and_helmets(assets)

@@ -2960,6 +2960,18 @@ void CG_Player( centity_t *cent ) {
 						}
 
 						CG_PositionEntityOnTag( &acc,	&head,	"tag_mouth", 0, NULL);
+						/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Easter keeps
+						 * the helmet and adds a pair of tall bunny ears above it. */
+						if( cgs.nmSeason == NM_SEASON_EASTER && ( i == ACC_HAT || i == ACC_MOUTH2 ) &&
+							cgs.media.easterEarsModel ) {
+							refEntity_t ears;
+							memset( &ears, 0, sizeof( ears ) );
+							ears.hModel = cgs.media.easterEarsModel;
+							ears.customSkin = cgs.media.easterEarsSkin;
+							ears.renderfx = acc.renderfx;
+							CG_PositionEntityOnTag( &ears,	&head,	"tag_mouth", 0, NULL);
+							CG_AddRefEntityWithPowerups( &ears, cent->currentState.powerups, ci->team, &cent->currentState, cent->fireRiseDir );
+						}
 						break;
 
 					case ACC_MOUTH3:		// jP - eyeglasses

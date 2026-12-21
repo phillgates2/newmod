@@ -207,7 +207,10 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertEqual(len(helmet_textures), combinations)
         self.assertEqual(len(helmet2_textures), combinations)
 
-    def test_easter_helmets_get_bunny_ears_and_newyear_helmets_get_sparklers(self):
+    def test_easter_helmets_drop_painted_ears_and_newyear_helmets_get_sparklers(self):
+        """Easter ears ride above the crown as the easter_ears accessory
+        mesh, so the helmet dome stays clean of painted inner ears; New
+        Year helmets keep their painted sparklers."""
         ear_inner = (205, 143, 176)
         spark_core = (255, 240, 184)
         for team in TEAMS:
@@ -219,7 +222,9 @@ class SeasonalModeTests(unittest.TestCase):
                     )
                     bunny_crop = tga_region(easter, (100, 2, 156, 55))
                     with self.subTest(team=team, player_class=player_class, season="easter", accessory=label):
-                        self.assertGreater(sum(pixel[:3] == ear_inner and pixel[3] > 0 for pixel in bunny_crop), 150)
+                        self.assertEqual(
+                            sum(pixel[:3] == ear_inner and pixel[3] > 0 for pixel in bunny_crop), 0,
+                            "the easter dome must not double the easter_ears mesh with paint")
 
                     newyear = PAK / (
                         f"models/players/temperate/seasonal/{team}/"
@@ -228,6 +233,44 @@ class SeasonalModeTests(unittest.TestCase):
                     spark_crop = tga_region(newyear, (90, 26, 166, 51))
                     with self.subTest(team=team, player_class=player_class, season="newyear", accessory=label):
                         self.assertGreater(sum(pixel[:3] == spark_core and pixel[3] > 0 for pixel in spark_crop), 50)
+
+    def test_easter_bunny_ears_model_and_wiring(self):
+        """Easter adds a tall, splayed bunny-ears mesh above the helmet on
+        players and on the HUD portrait, with cream-and-pink fur."""
+        ears_md3 = PAK / "models/players/temperate/seasonal/easter_ears.md3"
+        surfaces = md3_surface_materials(ears_md3)
+        self.assertEqual(set(surfaces), {"helmet"})
+        self.assertEqual(surfaces["helmet"], {"models/players/temperate/seasonal/easter_ears.tga"})
+        data = ears_md3.read_bytes()
+        self.assertEqual(struct.unpack_from("<i", data, 4)[0], 15)  # shipped md3 version
+        self.assertEqual(struct.unpack_from("<i", data, 76)[0], 1)  # single frame
+        frame = struct.unpack_from("<10f", data, 108)
+        self.assertGreater(frame[4], 5.5, "the ears must splay wide of the crown")
+        self.assertGreater(frame[5], 18.0, "the tips must rise a helmet-height above the crown")
+
+        skin = PAK / "models/players/temperate/seasonal/easter_ears.skin"
+        self.assertEqual(skin_entries(skin)["helmet"], "models/players/temperate/seasonal/easter_ears.tga")
+        texture = PAK / "models/players/temperate/seasonal/easter_ears.tga"
+        assert_valid_tga(self, texture, (64, 64))
+        self.assertEqual(tga_region(texture, (16, 32, 17, 33))[0][:3], (205, 143, 176))
+
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        players = (ROOT / "src/cgame/cg_players.c").read_text()
+        draw = (ROOT / "src/cgame/cg_draw.c").read_text()
+        local = (ROOT / "src/cgame/cg_local.h").read_text()
+        self.assertIn('"models/players/temperate/seasonal/easter_ears.md3"', main)
+        self.assertIn('"models/players/temperate/seasonal/easter_ears.skin"', main)
+        self.assertIn("easterEarsModel", local)
+        self.assertIn("NM_SEASON_EASTER && ( i == ACC_HAT || i == ACC_MOUTH2 )", players)
+        self.assertIn("cgs.media.easterEarsModel", players)
+        self.assertIn("cgs.media.easterEarsModel", draw)
+
+        for team in ("allies", "axis"):
+            icon = PAK / f"gfx/hud/noquarter/helmet_{team}_easter.tga"
+            pixels = tga_region(icon, (0, 0, 32, 32))
+            with self.subTest(team=team):
+                self.assertGreater(sum(pixel[:3] == (205, 143, 176) for pixel in pixels), 8,
+                                   "the Easter HUD icon must draw the bunny ears")
 
     def test_every_halloween_head_has_a_visible_face_mask(self):
         for team in TEAMS:

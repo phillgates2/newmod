@@ -326,7 +326,7 @@ value the module registers when the cvar is not set anywhere.
 | `g_moverScale` | 1.0 | — | Multiplier on the speed of moving map objects (lifts, doors); 1 = map script speed. |
 | `g_movespeed` | 76 | cheat | Movement speed reported to Omni-bots for path planning (cheat). |
 | `g_multiview` | 0 | — | 1 = allow multiview, where one client renders several players. |
-| `g_nmSeason` | off | serverinfo | Active server-wide seasonal mode set by !season: off restores normal gameplay and appearances; christmas, easter, halloween and newyear enable their matching light gameplay twist and client skins for players (including per-class Halloween masks, the Halloween covert-ops phantom and the Christmas santa hat), HUD heads, helmets, weapons, health/ammo packs, supply cabinets, landmine marker flags and the HUD helmet icon. |
+| `g_nmSeason` | off | serverinfo | Active server-wide seasonal mode set by !season: off restores normal gameplay and appearances; christmas, easter, halloween and newyear enable their matching light gameplay twist and client skins for players (including per-class Halloween masks, the Halloween covert-ops phantom, the Christmas santa hat and the Easter bunny ears), HUD heads, helmets, weapons, health/ammo packs, supply cabinets, landmine marker flags and the HUD helmet icon. |
 | `g_noAttackInvul` | 0 | — | 1 = a player leaving spawn protection cannot attack until it expires. |
 | `g_ozDeviceRecord` | 1 | archive | 1 = ask each client for its server-scoped device (MAC) hash on connect and record it against the player (default); 0 = never ask. |
 | `g_playDead` | 0 | — | 1 = allow /playdead. |

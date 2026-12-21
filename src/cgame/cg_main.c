@@ -1782,6 +1782,8 @@ static void CG_RegisterGraphics( void ) {
 	 * helmet and officer's cap with this santa hat. */
 	cgs.media.xmasHatModel = trap_R_RegisterModel( "models/players/temperate/seasonal/xmas_hat.md3" );
 	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
+	cgs.media.easterEarsModel = trap_R_RegisterModel( "models/players/temperate/seasonal/easter_ears.md3" );
+	cgs.media.easterEarsSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/easter_ears.skin" );
 
 	CG_LoadingString( ":items:" );
 	for ( i = 1 ; i < bg_numItems ; ++i ) {
