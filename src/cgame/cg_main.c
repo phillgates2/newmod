@@ -1778,6 +1778,13 @@ static void CG_RegisterGraphics( void ) {
 	}
 	CG_RegisterSeasonalWeaponSkins();
 
+	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas replaces every
+	 * helmet and officer's cap with this santa hat. */
+	cgs.media.xmasHatModel = trap_R_RegisterModel( "models/players/temperate/seasonal/xmas_hat.md3" );
+	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
+	cgs.media.easterEarsModel = trap_R_RegisterModel( "models/players/temperate/seasonal/easter_ears.md3" );
+	cgs.media.easterEarsSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/easter_ears.skin" );
+
 	CG_LoadingString( ":items:" );
 	for ( i = 1 ; i < bg_numItems ; ++i ) {
 		CG_RegisterItemVisuals( i );
@@ -1959,8 +1966,22 @@ static void CG_RegisterGraphics( void ) {
 	// jP - new HUD shaders
 	cgs.media.hudFlakJacket[0] 			= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/flakjacket_axis"	);
 	cgs.media.hudFlakJacket[1]			= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/flakjacket_allies"	);
-	cgs.media.hudHelmet[0]				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/helmet_axis"		);
-	cgs.media.hudHelmet[1]				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/helmet_allies"		);
+	cgs.media.hudHelmet[0]				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/helmet_axis"	);
+	cgs.media.hudHelmet[1]				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/helmet_allies"	);
+	{
+		/* NewMod: seasonal HUD helmet icons; index order matches hudHelmet. */
+		static const char *const nmSeasonNames[NM_SEASON_COUNT] = {
+			"off", "christmas", "easter", "halloween", "newyear"
+		};
+		static const char *const hudHelmetTeams[2] = { "axis", "allies" };
+		int season, team;
+		for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
+			for( team = 0; team < 2; ++team ) {
+				cgs.media.hudHelmetSeason[season][team] = trap_R_RegisterShaderNoMip(
+					va( "gfx/hud/noquarter/helmet_%s_%s", hudHelmetTeams[team], nmSeasonNames[season] ) );
+			}
+		}
+	}
 	cgs.media.hudAdrenaline				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/adrenaline"		);
 	cgs.media.hudBinoculars				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/binoculars"		);
 	cgs.media.hudMorale[0]				= trap_R_RegisterShaderNoMip( "gfx/hud/noquarter/morale_axis"		);

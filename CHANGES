@@ -9,6 +9,47 @@
 NewMod change log
 =================
 
+2026-12-20 (Easter bunny ears) — Arena.ai Agent Mode
+----------------------------------------------------
+* Easter now adds a pair of tall, splayed bunny ears above the helmet on
+  players and on the HUD face portrait: the generator authors the easter_ears
+  md3/tga/skin (cream fur, pink inner ear, near-black outline) in the
+  tag_mouth accessory frame, and cgame draws it over the crown alongside the
+  seasonal helmet skin. The worn-helmet textures drop their painted crown
+  ears so the mesh is the only pair, and the HUD helmet icon draws the ears
+  in place of the old painted egg. Tests cover the mesh bounds, skin, icon
+  and the portrait/player wiring (416 generated files in total).
+
+2026-12-20 (Halloween masks, covert-ops phantom and Christmas hats) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Halloween now gives every class its own hudhead mask: soldier skull, medic
+  ghost, engineer pumpkin, field ops clown, and a covert-ops phantom whose
+  face renders as glowing eyes only. Halloween covert ops additionally wear a
+  near-black uniform and drop every wearable accessory (the attached weapon
+  stays), leaving just the eyes and the seasonal pants visible on players and
+  corpses.
+* Christmas replaces the helmet and the officer's cap with a generated santa
+  hat (fur brim, red felt cone, pom-pom) on players and on the ground helmet
+  pickup; the HUD helmet icon draws the same hat. The generator authors the
+  masks, the phantom cloth, the hat mesh/texture/skin and the icon (413
+  generated files in total), and tests cover per-class mask distinctness, the
+  phantom rendering and the hat wiring.
+
+2026-12-20 (seasonal packs, landmine flags and helmets) — Arena.ai Agent Mode
+--------------------------------------------------------------------------------
+* Seasonal media now covers the whole supply picture. Health packs (medpack),
+  the stacked ammo-box variants and supply-cabinet boxes carry per-season
+  textures; Easter decorates the pack family with painted eggs. Landmine
+  marker flags reskin their flag surface for every mode while the pole keeps
+  the marker model's own metal shader.
+* The ground helmet pickup item and the HUD helmet icon follow the active
+  season as well, joining the worn helmets, player/corpse skins, HUD heads
+  and Thompson/MP40/ammo-pack appearances.
+* `tools/generate_seasonal_assets.py` generates the new textures and skins
+  (408 generated files in total) and `tests/test_seasonal_modes.py` covers
+  the pack, cabinet, flag, helmet-pickup and HUD-icon wiring. `off` restores
+  every appearance to normal.
+
 2026-12-11 (0.10 release version) — Arena.ai Agent Mode
 --------------------------------------------------------------------------------
 * The game/client handshake now reports `Overzealous 0.10`, while the read-only
