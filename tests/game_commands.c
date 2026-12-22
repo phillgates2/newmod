@@ -2670,7 +2670,7 @@ static void test_season_command(void) {
     CHECK(!check_command(&ents[1])); /* the command has the q admin flag */
     CHECK(check_command(&ents[0]));
     CHECK(lev->nmSeason == NM_SEASON_CHRISTMAS && !strcmp(season_string, "christmas"));
-    CHECK(message_contains(-1, "10% higher jumps"));
+    CHECK(message_contains(-1, "35% higher jumps with cushioned landings"));
     for (int i = 0; i < 4; ++i) {
         CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS);
         CHECK(ents[i].health <= 0 && clients[i].ps.pm_type == PM_DEAD);
@@ -2701,22 +2701,22 @@ static void test_season_command(void) {
     setargs(2, "season", "easter");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_EASTER && !strcmp(season_string, "easter"));
-    CHECK(message_contains(-1, "5% faster movement"));
+    CHECK(message_contains(-1, "20% faster movement and 30% higher jumps"));
 
     setargs(2, "season", "halloween");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_HALLOWEEN && !strcmp(season_string, "halloween"));
-    CHECK(message_contains(-1, "10% lighter gravity"));
+    CHECK(message_contains(-1, "35% lighter gravity with ghost landings"));
 
     setargs(2, "season", "newyear");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_NEWYEAR && !strcmp(season_string, "newyear"));
-    CHECK(message_contains(-1, "10% more ammunition from pickups"));
+    CHECK(message_contains(-1, "25% more ammunition and 25% harder hits"));
 
     reset_messages();
     setargs(1, "season");
     CHECK(console_command()); /* no argument reports the active mode */
-    CHECK(strstr(console_output, "newyear") && strstr(console_output, "10% more ammunition"));
+    CHECK(strstr(console_output, "newyear") && strstr(console_output, "25% more ammunition"));
 
     reset_messages();
     setargs(3, "season", "christmas", "extra");

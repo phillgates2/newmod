@@ -941,7 +941,9 @@ void G_FallDamage(gentity_t *ent, int event)
 	}
 
 	if((!g_goomba.integer || !victim || !victim->client || !victim->takedamage)) {
-		if(damage) {
+		// NewMod: the Christmas nice list and Halloween ghosts land without
+		// a scratch - no stumble, no darwin awards, no fall damage.
+		if(damage && level.nmSeason != NM_SEASON_CHRISTMAS && level.nmSeason != NM_SEASON_HALLOWEEN) {
 			if(kb_time) {
 				ent->client->ps.pm_time = kb_time;
 				ent->client->ps.pm_flags |= PMF_TIME_KNOCKBACK;
@@ -1762,14 +1764,14 @@ void ClientThink_doPmove ( gentity_t *ent, usercmd_t *ucmd ){
 	client->ps.aiState = AISTATE_COMBAT;
 	client->ps.gravity = g_gravity.value;
 	if( level.nmSeason == NM_SEASON_HALLOWEEN ) {
-		client->ps.gravity *= 0.90f;	// Halloween: a light 10% gravity reduction
+		client->ps.gravity *= 0.65f;	// Halloween: floaty ghost gravity (35% lighter)
 	}
 	client->ps.persistant[PERS_NM_SEASON] = level.nmSeason;
 
 	// set speed
 	client->ps.speed = g_speed.value;
 	if( level.nmSeason == NM_SEASON_EASTER ) {
-		client->ps.speed *= 1.05f;	// Easter: 5% faster movement
+		client->ps.speed *= 1.20f;	// Easter: bunny zoomies (20% faster movement)
 	}
 
 	if( client->speedScale ) {				// Goalitem speed scale

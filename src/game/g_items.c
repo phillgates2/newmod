@@ -944,10 +944,10 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 }
 
 
-// NewMod: the New Year mode gives a small 10% bonus on ammunition pickups.
+// NewMod: the New Year mode showers you with a 25% bonus on ammunition pickups.
 static int G_nm_season_ammo_quantity( int quantity ) {
 	if( level.nmSeason == NM_SEASON_NEWYEAR && quantity > 0 ) {
-		quantity += quantity / 10;
+		quantity += quantity / 4;
 	}
 	return quantity;
 }

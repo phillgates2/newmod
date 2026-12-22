@@ -9,6 +9,16 @@
 NewMod change log
 =================
 
+2026-12-20 (Seasonal twists go wild) — Arena.ai Agent Mode
+------------------------------------------------------------
+* The four seasonal gameplay twists are now properly silly. Christmas
+  gives 35% higher jumps with cushioned landings (no fall damage);
+  Easter gives 20% faster movement plus 30% higher jumps for bunny
+  zoomies; Halloween drops gravity to 65% for floaty ghost hops with
+  ghost landings; New Year showers pickups with 25% extra ammunition
+  and every hit lands 25% harder. The !season feedback strings, the
+  README row and the gameplay wiring tests follow the new numbers.
+
 2026-12-20 (HUD portrait follows every season) — Arena.ai Agent Mode
 --------------------------------------------------------------------
 * The HUD face portrait now mirrors the active season the way worn

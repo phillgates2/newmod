@@ -39,8 +39,9 @@ the Overzealous Gamers Discord invite.
 Seasonal modes are available through the shrubbot `q` flag:
 `!season christmas|easter|halloween|newyear|off`. The same `season <mode>` or
 `!season <mode>` command is available from the server console. Christmas gives
-10% higher jumps, Easter 5% faster movement, Halloween 10% lighter gravity,
-and New Year 10% more ammunition from pickups. Each mode also supplies Allied
+35% higher jumps with cushioned landings, Easter 20% faster movement and 30%
+higher jumps, Halloween 35% lighter gravity with ghost landings, and New Year
+25% more ammunition from pickups with 25% harder hits. Each mode also supplies Allied
 and Axis player/corpse skins, class-specific HUD heads, and helmets with
 Easter bunny ears and New Year sparklers. Halloween adds class-specific face masks;
 officer-cap variants, Thompson, MP40 and ammo-pack appearances are seasonal too.
