@@ -386,6 +386,15 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("headCharacter->seasonHudheadSkins[cgs.nmSeason]", players)
         self.assertIn("character->seasonAccSkins[cgs.nmSeason][i]", players)
 
+        # The HUD face portrait mirrors the same seasonal picks, the
+        # santa-hat swap, the bunny ears and the Halloween phantom gate.
+        draw = (ROOT / "src/cgame/cg_draw.c").read_text()
+        self.assertIn("headcharacter->seasonHudheadSkins[cgs.nmSeason]", draw)
+        self.assertIn("character->seasonAccSkins[cgs.nmSeason][hatIndex]", draw)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModel", draw)
+        self.assertIn("cgs.media.easterEarsModel", draw)
+        self.assertIn("NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS", draw)
+
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
             (

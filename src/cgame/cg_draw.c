@@ -4584,12 +4584,21 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 	VectorCopy( origin, head.origin );
 
 	head.hModel = headcharacter->hudhead;
-	head.customSkin = headcharacter->hudheadskin;
+	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): the portrait head
+	 * follows the active season like worn players do - Halloween masks
+	 * and the seasonal face paint. */
+	head.customSkin = (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+		headcharacter->seasonHudheadSkins[cgs.nmSeason])
+		? headcharacter->seasonHudheadSkins[cgs.nmSeason] : headcharacter->hudheadskin;
 	head.renderfx = RF_NOSHADOW | RF_FORCENOLOD | RF_MINLIGHT;		// no stencil shadows
 
 	CG_HudHeadAnimation( headcharacter, &cg.predictedPlayerEntity.pe.hudhead, &head.oldframe, &head.frame, &head.backlerp, anim, &cgs.clientinfo[cg.snap->ps.clientNum] );
 
-	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) ) {
+	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Halloween covert ops
+	 * render as a phantom - only the eyes and the pants - so the portrait
+	 * drops every wearable accessory too. */
+	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) &&
+		!(cgs.nmSeason == NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS) ) {
 		memset( &mrank, 0, sizeof( mrank ) );
 		memset( &hat, 0, sizeof( hat ) );
 		memset( &marmor, 0, sizeof( marmor ) );
@@ -4597,6 +4606,17 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 		hat.hModel = character->accModels[hatIndex];
 		hat.customSkin = character->accSkins[hatIndex];
+		/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): the portrait helmet
+		 * follows the active season like worn helmets do - band, motifs,
+		 * sparklers - and Christmas swaps it for the santa hat. */
+		if ( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			character->seasonAccSkins[cgs.nmSeason][hatIndex] ) {
+			hat.customSkin = character->seasonAccSkins[cgs.nmSeason][hatIndex];
+		}
+		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModel ) {
+			hat.hModel = cgs.media.xmasHatModel;
+			hat.customSkin = cgs.media.xmasHatSkin;
+		}
 
 		hat.renderfx = RF_NOSHADOW | RF_FORCENOLOD | RF_MINLIGHT;		// no stencil shadows
 
@@ -4628,7 +4648,8 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 	trap_R_AddRefEntityToScene( &head );
 
-	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) ) {
+	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) &&
+		!(cgs.nmSeason == NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS) ) {
 		trap_R_AddRefEntityToScene( &hat );
 
 		if ( ears.hModel ) {
