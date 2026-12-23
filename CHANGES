@@ -9,6 +9,21 @@
 NewMod change log
 =================
 
+2026-12-20 (Jaymod gameplay: double jump and fall gibs) — Arena.ai Agent Mode
+------------------------------------------------------------------------------
+* Double jump now ships enabled in Jaymod style (`g_doubleJump 2`): the
+  second jump must come within Jaymod's short window (850 ms) after the
+  first, on the way up or down, so it can no longer break long falls;
+  `1` keeps the NQ double-tap and `0` turns it off. The player help,
+  the generated cvar reference and the generated defaults follow the
+  new default.
+* Every death from falling now splatters, not only wounds already
+  below the gib threshold.
+* The existing throwing knives (hold alt-fire to charge, release to
+  throw, momentum inherited, 30-second recovery) were checked against
+  Jaymod 2.2.0 and need no change. Pmove tests pin the double-jump
+  window in both modules and a player_die test pins the fall gibs.
+
 2026-12-20 (Seasonal twists go wild) — Arena.ai Agent Mode
 ------------------------------------------------------------
 * The four seasonal gameplay twists are now properly silly. Christmas

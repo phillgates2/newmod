@@ -286,7 +286,7 @@ value the module registers when the cvar is not set anywhere.
 | `g_csMethod` | 0 | archive, norestart, latch | How the server sends long class/config strings to clients; 0 = automatic. |
 | `g_csStrings` | 3 | archive, norestart | Class/config strings reserved for custom admin strings (0 = none). |
 | `g_customConfig` | (empty) | — | Config file run after the standard settings, so a server keeps its own overrides. |
-| `g_doubleJump` | 0 | — | 1 = allow double jump. |
+| `g_doubleJump` | 2 | — | Double jump style (default 2 = Jaymod): 0 = off, 1 = NQ double-tap, 2 = jaymod-style extra jump shortly after the first. |
 | `g_doubleJumpHeight` | 1.4 | — | Double-jump height multiplier. |
 | `g_dragCorpse` | 1 | — | 1 = allow dragging bodies. |
 | `g_dropAmmo` | 0 | — | Ammo packs dropped on death. |

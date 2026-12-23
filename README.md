@@ -371,13 +371,30 @@ All values are in [docs/server-flags.md](docs/server-flags.md).
 nq_War and the rest, plus the client ones) with all values. It is generated
 from the headers by `python3 tools/flag_reference.py`.
 
-[docs/cvars.md](docs/cvars.md) is the complete cvar index: all 657 cvars the
+[docs/cvars.md](docs/cvars.md) is the complete cvar index: all 663 cvars the
 game, client and UI modules register, each with its default value, its
 `CVAR_*` engine flags (archive, latch, serverinfo, read-only and so on) and a
 one-line meaning. It is generated from the module cvar tables by
 `python3 tools/cvar_reference.py`, so the defaults and flags cannot drift
 from the code; add a meaning in `tools/manual_cvars.py` if one is missing
 (the test suite fails if any cvar lacks one).
+
+### Jaymod-style movement and death
+
+Three gameplay pieces ported from Jaymod 2.2.0:
+
+* **Double jump** ships enabled as `g_doubleJump 2` (Jaymod style): the
+  second jump must come within a short window (850 ms) after your last
+  jump and works on the way up or down, but never at arbitrary points
+  mid-flight, so it cannot break long falls. `1` keeps the NQ
+  double-tap style and `0` disables it; `g_doubleJumpHeight` scales the
+  boost (default `1.4`, as in Jaymod).
+* **Fall gibs**: every death from falling splatters, not only wounds
+  already below the gib threshold.
+* **Throwing knives** (already present, now checked against Jaymod):
+  hold alt-fire to charge and release to throw; the knife inherits your
+  movement momentum and respawns after Jaymod's 30-second recovery
+  window.
 
 ### Identity, admin authentication and detection
 

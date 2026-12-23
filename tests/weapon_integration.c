@@ -550,6 +550,64 @@ static void test_prediction(void) {
     }
 }
 
+/* NewMod, Arena.ai, 2026-12-20 (jaymod parity): mode 2 must behave like
+ * jaymod's double jump - open only inside the short window after a jump,
+ * never mid-fall - while mode 1 keeps the NQ rising-only rule. */
+static void test_double_jump(void) {
+    pmove_t pm; playerState_t ps; pmoveExt_t ext;
+    int saved_mode;
+    float saved_height;
+#ifdef GAMEDLL
+    vmCvar_t *mode = sym("g_doubleJump"), *height = sym("g_doubleJumpHeight");
+    saved_mode = mode->integer; saved_height = height->value;
+    mode->integer = 2; height->value = 1.4f;
+#else
+    cgs_t *sys = (cgs_t *)sym("cgs");
+    saved_mode = sys->doubleJump; saved_height = sys->doubleJumpHeight;
+    sys->doubleJump = 2; sys->doubleJumpHeight = 1.4f;
+#endif
+
+    /* Fresh jump: jaymod mode fires even on the way down. */
+    init_move(&pm, &ps, &ext);
+    pm.cmd.upmove = 12;
+    pm.pmext->jumpTime = 10000 - 100;
+    run_move(&pm, 10000, 0, 0);
+    CHECK(ps.pm_flags & PMF_DOUBLEJUMPING && ps.velocity[2] > 0);
+
+    /* Past jaymod's 850 ms window: no second jump at all. */
+    init_move(&pm, &ps, &ext);
+    pm.cmd.upmove = 12;
+    pm.pmext->jumpTime = 10000 - 900;
+    run_move(&pm, 10000, 0, 0);
+    CHECK(!(ps.pm_flags & PMF_DOUBLEJUMPING));
+
+    /* NQ mode keeps the rising-only rule, window or not. */
+#ifdef GAMEDLL
+    mode->integer = 1;
+#else
+    sys->doubleJump = 1;
+#endif
+    init_move(&pm, &ps, &ext);
+    ps.velocity[2] = -60;
+    pm.cmd.upmove = 12;
+    pm.pmext->jumpTime = 10000 - 100;
+    run_move(&pm, 10000, 0, 0);
+    CHECK(!(ps.pm_flags & PMF_DOUBLEJUMPING));
+
+    init_move(&pm, &ps, &ext);
+    ps.velocity[2] = 60;
+    pm.cmd.upmove = 12;
+    pm.pmext->jumpTime = 10000 - 100;
+    run_move(&pm, 10000, 0, 0);
+    CHECK(ps.pm_flags & PMF_DOUBLEJUMPING);
+
+#ifdef GAMEDLL
+    mode->integer = saved_mode; height->value = saved_height;
+#else
+    sys->doubleJump = saved_mode; sys->doubleJumpHeight = saved_height;
+#endif
+}
+
 #ifdef GAMEDLL
 static void setup_server(void) {
     int i;
@@ -1938,7 +1996,7 @@ int main(int argc, char **argv) {
     CHECK(argc == 2);
     module = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!module) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
-    common_init(); test_registration(); test_prediction();
+    common_init(); test_registration(); test_prediction(); test_double_jump();
 #ifdef GAMEDLL
     test_server_fire(); test_server_throwing_knife_launch(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
     test_no_medic_adrenaline(); test_no_kill_in_combat(); test_tripmines(); test_betty_and_poison_gas_mines(); test_underwater_landmines(); test_weapons_off();

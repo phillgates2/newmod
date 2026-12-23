@@ -862,6 +862,14 @@ static qboolean PM_CheckDoubleJump( void ) {
 		return qfalse;
 	}
 
+	// NewMod, Arena.ai, 2026-12-20 (jaymod parity): Jaymod's double jump
+	// only opens while the previous jump is still fresh (its 850 ms
+	// window from jumpTime) - rising or falling inside that window, but
+	// never at arbitrary points mid-flight, so it can't break long falls.
+	if ( (PM_DOUBLE_JUMP == 2) && (pm->cmd.serverTime - pm->pmext->jumpTime >= 850) ) {
+		return qfalse;
+	}
+
 	if ( pm->cmd.upmove < 10 ) {
 		// not holding jump
 		return qfalse;

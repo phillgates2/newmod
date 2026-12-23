@@ -62,7 +62,7 @@
 /*:g_debugSkills                   */ "//set g_debugSkills 0\n" \
 /*:g_disableComplaints             */ "//set g_disableComplaints 0\n" \
 /*:g_doWarmup                      */ "//set g_doWarmup 0\n" \
-/*:g_doubleJump                    */ "//set g_doubleJump 0\n" \
+/*:g_doubleJump                    */ "//set g_doubleJump 2\n" \
 /*:g_doubleJumpHeight              */ "//set g_doubleJumpHeight 1.4\n" \
 /*:g_dragCorpse                    */ "//set g_dragCorpse 1\n" \
 /*:g_dropAmmo                      */ "//set g_dropAmmo 0\n" \

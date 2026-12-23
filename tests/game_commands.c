@@ -2918,6 +2918,39 @@ static void test_real_giba_death(void) {
     CHECK(message_contains(-1, "1 players gibbed"));
 }
 
+/* NewMod, Arena.ai, 2026-12-20 (jaymod): every death by falling splatters,
+ * even when the fatal wound leaves health above the gib threshold; the same
+ * wound from anything else still keeps a normal corpse. */
+static void test_fall_gib_death(void) {
+    void (*real_die)(gentity_t *, gentity_t *, gentity_t *, int, int) = sym("player_die");
+    setup_clients();
+    lev->time = lev->timeCurrent = 3000; lev->framenum = 3;
+    clients[0].sess.sessionTeam = TEAM_SPECTATOR;
+    ents[1].s.eType = ET_PLAYER; ents[1].takedamage = qtrue;
+    ents[1].die = real_die; ents[1].health = -10;
+    clients[1].ps.stats[STAT_HEALTH] = -10;
+    real_die(&ents[1], &ents[0], &ents[0], 50, MOD_FALLING);
+    CHECK(ents[1].s.eType == ET_INVISIBLE && !ents[1].takedamage);
+    CHECK(clients[1].ps.pm_type == PM_DEAD);
+
+    /* The same fatal wound without MOD_FALLING keeps a normal corpse.
+     * The season tests' recipe (play-dead + warmup + free-entity chain)
+     * lets the headless harness walk the non-gib death path without
+     * loaded animation scripts. */
+    {
+        void (*init_free)(void) = sym("G_InitFreeEntitiesChain");
+        int saved_gs = game_state->integer;
+        init_free();
+        game_state->integer = GS_WARMUP;
+        prepare_season_test_player(2);
+        ents[2].die = real_die; ents[2].health = -10;
+        clients[2].ps.stats[STAT_HEALTH] = -10;
+        real_die(&ents[2], &ents[0], &ents[0], 50, MOD_UNKNOWN);
+        CHECK(ents[2].s.eType != ET_INVISIBLE);
+        game_state->integer = saved_gs;
+    }
+}
+
 /* The record comes from NQ's actual enemy-kill path, not a command-time
  * approximation based on connected players' current playerstates. */
 static void test_map_spree_record(void) {
@@ -4178,7 +4211,8 @@ int main(int argc, char **argv) {
 #endif
     test_crazy_gravity(); test_season_forced_kills(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
-    test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
+    test_real_splat_death(); test_real_giba_death(); test_fall_gib_death();
+    test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();
     test_connection_warnings(); test_seen_command(); test_map_init_cache_entry();
 #ifdef ET_LUA

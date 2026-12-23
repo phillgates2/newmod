@@ -77,7 +77,7 @@ DESCRIPTIONS = {
     "g_playDead": "1 = allow /playdead.",
     "g_shove": "Shove strength (0 = off).",
     "g_dragCorpse": "1 = allow dragging bodies.",
-    "g_doubleJump": "1 = allow double jump.",
+    "g_doubleJump": "Double jump style (default 2 = Jaymod): 0 = off, 1 = NQ double-tap, 2 = jaymod-style extra jump shortly after the first.",
     "g_doubleJumpHeight": "Double-jump height multiplier.",
     "g_goomba": "Goomba (jump on head) damage multiplier (0 = off).",
     "g_goombaFlags": "Goomba options bit field; see Bit-flag settings.",

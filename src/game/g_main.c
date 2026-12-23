@@ -723,7 +723,7 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_canisterKick,						"g_canisterKick",						"0",									0 },
 	{ &g_canisterKickOwner,					"g_canisterKickOwner",					"0",									0 },
 
-	{ &g_doubleJump,						"g_doubleJump",							"0",									0 },
+	{ &g_doubleJump,						"g_doubleJump",						"2",									0 },
 	{ &g_doubleJumpHeight,					"g_doubleJumpHeight",					"1.4",									0 },
 
 	{ &g_goomba,							"g_goomba",								"10", 									0 },
