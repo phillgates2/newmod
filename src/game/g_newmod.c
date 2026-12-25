@@ -51,10 +51,10 @@ static const char *const nmSeasonNames[NM_SEASON_COUNT] = {
 };
 static const char *const nmSeasonTwists[NM_SEASON_COUNT] = {
 	"normal gameplay",
-	"10% higher jumps",
-	"5% faster movement",
-	"10% lighter gravity",
-	"10% more ammunition from pickups"
+	"35% higher jumps with cushioned landings",
+	"20% faster movement and 30% higher jumps",
+	"35% lighter gravity with ghost landings",
+	"25% more ammunition and 25% harder hits"
 };
 
 int G_nm_season_from_name(const char *name) {

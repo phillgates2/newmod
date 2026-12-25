@@ -386,6 +386,15 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("headCharacter->seasonHudheadSkins[cgs.nmSeason]", players)
         self.assertIn("character->seasonAccSkins[cgs.nmSeason][i]", players)
 
+        # The HUD face portrait mirrors the same seasonal picks, the
+        # santa-hat swap, the bunny ears and the Halloween phantom gate.
+        draw = (ROOT / "src/cgame/cg_draw.c").read_text()
+        self.assertIn("headcharacter->seasonHudheadSkins[cgs.nmSeason]", draw)
+        self.assertIn("character->seasonAccSkins[cgs.nmSeason][hatIndex]", draw)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModel", draw)
+        self.assertIn("cgs.media.easterEarsModel", draw)
+        self.assertIn("NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS", draw)
+
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
             (
@@ -429,6 +438,7 @@ class SeasonalModeTests(unittest.TestCase):
         commands = (ROOT / "src/game/g_cmds.c").read_text()
         pmove = (ROOT / "src/game/bg_pmove.c").read_text()
         items = (ROOT / "src/game/g_items.c").read_text()
+        combat = (ROOT / "src/game/g_combat.c").read_text()
         cgame = (ROOT / "src/cgame/cg_servercmds.c").read_text()
         players = (ROOT / "src/cgame/cg_players.c").read_text()
         weapons = (ROOT / "src/cgame/cg_weapons.c").read_text()
@@ -440,10 +450,10 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("G_nm_season_from_name", handler)
         for name in SEASONS:
             self.assertIn(f'"{name}"', handler)
-        self.assertIn("10% higher jumps", handler)
-        self.assertIn("5% faster movement", handler)
-        self.assertIn("10% lighter gravity", handler)
-        self.assertIn("10% more ammunition from pickups", handler)
+        self.assertIn("35% higher jumps with cushioned landings", handler)
+        self.assertIn("20% faster movement and 30% higher jumps", handler)
+        self.assertIn("35% lighter gravity with ghost landings", handler)
+        self.assertIn("25% more ammunition and 25% harder hits", handler)
         self.assertIn('&g_nmSeason, "g_nmSeason", "off", CVAR_SERVERINFO', server)
         self.assertIn("cv->vmCvar == &g_nmSeason", server)
         self.assertIn("level.nmSeason = season;", server)
@@ -455,8 +465,13 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("if (!seasonReset) {", commands)
         self.assertIn("!seasonReset && g_fear.integer", commands)
         self.assertIn("PERS_NM_SEASON", active)
-        self.assertIn("NM_SEASON_CHRISTMAS ? 1.10f", pmove)
-        self.assertIn("G_nm_season_ammo_quantity", items)
+        self.assertIn("NM_SEASON_CHRISTMAS ? 1.35f", pmove)
+        self.assertIn("NM_SEASON_EASTER ? 1.30f", pmove)
+        self.assertIn("client->ps.gravity *= 0.65f", active)
+        self.assertIn("client->ps.speed *= 1.20f", active)
+        self.assertIn("level.nmSeason != NM_SEASON_CHRISTMAS && level.nmSeason != NM_SEASON_HALLOWEEN", active)
+        self.assertIn("quantity += quantity / 4", items)
+        self.assertIn("level.nmSeason == NM_SEASON_NEWYEAR && damage > 0", combat)
         self.assertIn('Info_ValueForKey( info, "g_nmSeason" )', cgame)
         self.assertIn("case CS_SERVERINFO:", cgame)
         self.assertIn("CG_ParseServerinfo();", cgame)

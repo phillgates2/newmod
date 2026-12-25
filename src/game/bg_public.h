@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-#define	GAME_VERSION	"Overzealous 0.10" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES. */
+#define	GAME_VERSION	"Overzealous 0.11" /* Overzealous, Arena.ai, 2026-12-20; see CHANGES. */
 
 #if defined(_DEBUG)
 	#define	GAME_VERSION_DATED	GAME_VERSION
@@ -35,7 +35,7 @@ extern "C" {
 
 #define USE_MDXFILE
 
-#define OVERZEALOUS_VERSION "0.10" /* Overzealous, Arena.ai, 2026-12-11; see CHANGES */
+#define OVERZEALOUS_VERSION "0.11" /* Overzealous, Arena.ai, 2026-12-20; see CHANGES */
 #define NQ_VERSION "1.3.0b" // compatibility reasons with Omni-Bots...
 #define NOQUARTER
 
@@ -489,6 +489,10 @@ typedef struct pmoveExt_s
 	// core: killerLock, locked on Your last killer..
 	int			viewlocked_time;
 	int			viewlocked_killer;
+
+	// NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style minimum delay
+	// between thrown knives (g_throwKnifeWait), in level.time milliseconds.
+	int			knifeThrownTime;
 
 } pmoveExt_t;	// data used both in client and server - store it here
 				// instead of playerstate to prevent different engine versions of playerstate between XP and MP

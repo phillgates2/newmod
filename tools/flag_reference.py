@@ -186,12 +186,13 @@ SERVER = [
         ("ASBLOCK_PLAY_SOUND", "Play a sound when an air strike is blocked."),
         ("ASBLOCK_LVL3_FDOPS_NOBLOCK", "Air strikes from Signals level-3 field ops can't be blocked."),
     ]),
-    ("g_goombaFlags", "25", "server", "Jumping on heads (goomba); 25 = 1 + 8 + 16.", "GBF_", [
+    ("g_goombaFlags", "0", "server", "Jumping on heads (goomba); 0 = off.", "GBF_", [
         ("GBF_ENEMY_ONLY", "Goomba damage hurts enemies only."),
-        ("GBF_NO_HOP_ENEMYDAMAGE", "Short falls do no damage to enemies."),
+        ("GBF_NO_HOP_DAMAGE", "Short falls (hopping) do no damage to anyone."),
         ("GBF_NO_HOP_TEAMDAMAGE", "Short falls do no damage to teammates."),
         ("GBF_NO_SELF_DAMAGE", "The jumper takes no damage."),
-        ("GBF_INSTAGIB", "Goomba kills instantly."),
+        ("GBF_INSTAGIB", "Real falls always do 500 damage; hops keep their small damage."),
+        ("GBF_NO_CORPSE_DAMAGE", "Falling corpses cause no damage."),
     ]),
     ("g_realism", "96", "server (serverinfo R)", "Realism options (96 = 32 + 64).", "REALISM_", [
         ("REALISM_EXTENDED_PRONE", "Slower prone transitions with animations."),

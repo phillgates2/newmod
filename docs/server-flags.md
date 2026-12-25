@@ -31,7 +31,7 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 | [g_skills](#g_skills) | 0 | Keep skill rewards when you change class (jp_keepAwards). |
 | [g_classChange](#g_classchange) | 0 | Take the class of a dead teammate's body. |
 | [g_asblock](#g_asblock) | 0 | Air strike blocking. |
-| [g_goombaFlags](#g_goombaflags) | 25 | Jumping on heads (goomba); 25 = 1 + 8 + 16. |
+| [g_goombaFlags](#g_goombaflags) | 0 | Jumping on heads (goomba); 0 = off. |
 | [g_realism](#g_realism) | 96 | Realism options (96 = 32 + 64). |
 | [g_realHead](#g_realhead) | 1 | Hit boxes. |
 | [g_XPSave](#g_xpsave) | 0 | Keep XP across disconnects and maps. |
@@ -267,15 +267,16 @@ Air strike blocking. Default **0**; server.
 
 ### g_goombaFlags
 
-Jumping on heads (goomba); 25 = 1 + 8 + 16. Default **25**; server.
+Jumping on heads (goomba); 0 = off. Default **0**; server.
 
 | Value | Name | Effect |
 |---:|---|---|
 | 1 | `GBF_ENEMY_ONLY` | Goomba damage hurts enemies only. |
-| 2 | `GBF_NO_HOP_ENEMYDAMAGE` | Short falls do no damage to enemies. |
+| 2 | `GBF_NO_HOP_DAMAGE` | Short falls (hopping) do no damage to anyone. |
 | 4 | `GBF_NO_HOP_TEAMDAMAGE` | Short falls do no damage to teammates. |
 | 8 | `GBF_NO_SELF_DAMAGE` | The jumper takes no damage. |
-| 16 | `GBF_INSTAGIB` | Goomba kills instantly. |
+| 16 | `GBF_INSTAGIB` | Real falls always do 500 damage; hops keep their small damage. |
+| 32 | `GBF_NO_CORPSE_DAMAGE` | Falling corpses cause no damage. |
 
 ### g_realism
 

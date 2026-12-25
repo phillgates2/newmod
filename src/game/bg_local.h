@@ -84,6 +84,8 @@ void PM_BeginWeaponChange( int oldweapon, int newweapon, qboolean reload );
 extern vmCvar_t g_doubleJump;
 extern vmCvar_t g_doubleJumpHeight;
 extern vmCvar_t g_medics;
+// NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style corpse spinning.
+extern vmCvar_t g_spinCorpse;
 #endif
 
 #endif

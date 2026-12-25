@@ -250,6 +250,10 @@ vmCvar_t 		g_mapConfigs;
 vmCvar_t		g_customConfig;
 vmCvar_t 		g_dropHealth;
 vmCvar_t 		g_dropAmmo;
+vmCvar_t 		g_spinCorpse;
+vmCvar_t 		g_maxKnives;
+vmCvar_t 		g_knifeDamage;
+vmCvar_t 		g_throwKnifeWait;
 vmCvar_t 		g_intermissionTime;
 vmCvar_t 		g_intermissionReadyPercent;
 vmCvar_t 		g_debugHitboxes;
@@ -679,6 +683,10 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_healthCabinetTime,					"g_healthCabinetTime",					"10000", 								0 },
 	{ &g_dropHealth,						"g_dropHealth", 						"0", 									0 },
 	{ &g_dropAmmo,							"g_dropAmmo",							"0",									0 },
+	{ &g_spinCorpse,   "g_spinCorpse",   "0",  0 },
+	{ &g_maxKnives,    "g_maxKnives",    "5",  0 },
+	{ &g_knifeDamage,  "g_knifeDamage",  "75", 0 },
+	{ &g_throwKnifeWait, "g_throwKnifeWait", "2", 0 },
 
 	{ &g_minHits,							"g_minHits",							"6",									0 },
 	{ &g_autoTempBan,						"g_autoTempBan",						"0",									0 },
@@ -723,11 +731,11 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_canisterKick,						"g_canisterKick",						"0",									0 },
 	{ &g_canisterKickOwner,					"g_canisterKickOwner",					"0",									0 },
 
-	{ &g_doubleJump,						"g_doubleJump",							"0",									0 },
+	{ &g_doubleJump,						"g_doubleJump",						"2",									0 },
 	{ &g_doubleJumpHeight,					"g_doubleJumpHeight",					"1.4",									0 },
 
-	{ &g_goomba,							"g_goomba",								"10", 									0 },
-	{ &g_goombaFlags,						"g_goombaFlags",						"25",									0 },
+	{ &g_goomba,							"g_goomba",							"0", 									0 },
+	{ &g_goombaFlags,						"g_goombaFlags",					"0",									0 },
 
 	{ &g_missileSpeed,						"g_missileSpeed",						"0",									0 },
 	{ &g_missileHealth,						"g_missileHealth",						"5",									0 },

@@ -2670,7 +2670,7 @@ static void test_season_command(void) {
     CHECK(!check_command(&ents[1])); /* the command has the q admin flag */
     CHECK(check_command(&ents[0]));
     CHECK(lev->nmSeason == NM_SEASON_CHRISTMAS && !strcmp(season_string, "christmas"));
-    CHECK(message_contains(-1, "10% higher jumps"));
+    CHECK(message_contains(-1, "35% higher jumps with cushioned landings"));
     for (int i = 0; i < 4; ++i) {
         CHECK(clients[i].ps.persistant[PERS_NM_SEASON] == NM_SEASON_CHRISTMAS);
         CHECK(ents[i].health <= 0 && clients[i].ps.pm_type == PM_DEAD);
@@ -2701,22 +2701,22 @@ static void test_season_command(void) {
     setargs(2, "season", "easter");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_EASTER && !strcmp(season_string, "easter"));
-    CHECK(message_contains(-1, "5% faster movement"));
+    CHECK(message_contains(-1, "20% faster movement and 30% higher jumps"));
 
     setargs(2, "season", "halloween");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_HALLOWEEN && !strcmp(season_string, "halloween"));
-    CHECK(message_contains(-1, "10% lighter gravity"));
+    CHECK(message_contains(-1, "35% lighter gravity with ghost landings"));
 
     setargs(2, "season", "newyear");
     CHECK(console_command());
     CHECK(lev->nmSeason == NM_SEASON_NEWYEAR && !strcmp(season_string, "newyear"));
-    CHECK(message_contains(-1, "10% more ammunition from pickups"));
+    CHECK(message_contains(-1, "25% more ammunition and 25% harder hits"));
 
     reset_messages();
     setargs(1, "season");
     CHECK(console_command()); /* no argument reports the active mode */
-    CHECK(strstr(console_output, "newyear") && strstr(console_output, "10% more ammunition"));
+    CHECK(strstr(console_output, "newyear") && strstr(console_output, "25% more ammunition"));
 
     reset_messages();
     setargs(3, "season", "christmas", "extra");
@@ -2916,6 +2916,97 @@ static void test_real_giba_death(void) {
     CHECK(ents[1].s.eType == ET_INVISIBLE && clients[1].ps.pm_type == PM_DEAD);
     CHECK(ents[2].health == 100 && ents[3].health == 100);
     CHECK(message_contains(-1, "1 players gibbed"));
+}
+
+static void prepare_goomba_player(int clientNum, team_t team) {
+    ents[clientNum].inuse = qtrue;
+    ents[clientNum].s.eType = ET_PLAYER;
+    ents[clientNum].health = 100;
+    ents[clientNum].takedamage = qtrue;
+    ents[clientNum].flags &= ~FL_GODMODE;
+    ents[clientNum].s.eFlags &= ~EF_DEAD;
+    clients[clientNum].pers.connected = CON_CONNECTED;
+    clients[clientNum].sess.sessionTeam = team;
+    clients[clientNum].ps.stats[STAT_HEALTH] = 100;
+    clients[clientNum].ps.pm_type = PM_NORMAL;
+    clients[clientNum].ps.eFlags &= ~EF_DEAD;
+}
+
+/* NewMod, Arena.ai, 2026-12-20 (ETPub parity): g_goomba and
+ * g_goombaFlags follow ETPub 0.9.1 - multiplier with the faller's 20%
+ * soft landing, flag 2 stops all hop damage, instagib only rewrites
+ * real falls, flag 32 silences falling corpses, both default off. The
+ * victim is read straight from the faller's groundEntityNum, so the
+ * headless harness never needs a trace. */
+static void test_goomba_fall_damage(void) {
+    void (*fall_damage)(gentity_t *, int) = sym("G_FallDamage");
+    void (*real_die)(gentity_t *, gentity_t *, gentity_t *, int, int) = sym("player_die");
+    vmCvar_t *goomba = sym("g_goomba"), *flags = sym("g_goombaFlags");
+    int saved_goomba = goomba->integer, saved_flags = flags->integer;
+    int saved_season = lev->nmSeason;
+
+    setup_clients();
+    lev->time = lev->timeCurrent = 3000; lev->framenum = 3;
+    lev->nmSeason = NM_SEASON_OFF;
+    clients[0].sess.sessionTeam = TEAM_SPECTATOR;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    ents[2].s.groundEntityNum = 1;
+    ents[1].die = real_die;
+
+    /* Multiplier plus the faller's 20% soft landing. */
+    goomba->integer = 5; flags->integer = 0;
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 50 && ents[2].health == 98);
+
+    /* g_goomba 0: ordinary fall damage, nobody is landed on. */
+    goomba->integer = 0;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 100 && ents[2].health == 90);
+
+    /* Instagib rewrites real falls to 500 ... */
+    goomba->integer = 10; flags->integer = GBF_INSTAGIB;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health <= 0);
+
+    /* ... but hops keep their small (multiplied) damage. */
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_SHORT);
+    CHECK(ents[1].health == 50 && ents[2].health == 100);
+
+    /* Flag 2 stops hop damage for everyone. */
+    flags->integer = GBF_NO_HOP_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_SHORT);
+    CHECK(ents[1].health == 100 && ents[2].health == 100);
+
+    /* Flag 8: the falling player keeps all their health. */
+    goomba->integer = 5; flags->integer = GBF_NO_SELF_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 50 && ents[2].health == 100);
+
+    /* Flag 32: a falling corpse causes no damage. */
+    flags->integer = GBF_NO_CORPSE_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    ents[2].health = 0;
+    ents[2].takedamage = qfalse;
+    ents[2].s.eFlags |= EF_DEAD;
+    clients[2].ps.eFlags |= EF_DEAD;
+    fall_damage(&ents[2], EV_FALL_DMG_50);
+    CHECK(ents[1].health == 100);
+
+    goomba->integer = saved_goomba;
+    flags->integer = saved_flags;
+    lev->nmSeason = saved_season;
 }
 
 /* The record comes from NQ's actual enemy-kill path, not a command-time
@@ -4124,6 +4215,28 @@ static void remove_tree(const char *dir) {
 #include "game_security.inc"
 #include "game_playerdb.inc"
 
+static void test_etpub_server_cvars(void) {
+    /* NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style server cvars
+     * must be registered with their documented defaults. */
+    static const char *names[] = {
+        "g_spinCorpse", "g_maxKnives", "g_knifeDamage", "g_throwKnifeWait"
+    };
+    static const int defaults[] = { 0, 5, 75, 2 };
+    int i;
+
+    for (i = 0; i < 4; ++i) {
+        vmCvar_t *cv = (vmCvar_t *)sym(names[i]);
+        if (!cv) {
+            fprintf(stderr, "missing server cvar %s\n", names[i]);
+            exit(1);
+        }
+        if (cv->integer != defaults[i]) {
+            fprintf(stderr, "%s: got %d, want %d\n", names[i], cv->integer, defaults[i]);
+            exit(1);
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     char home[] = "/tmp/oz-native-security-XXXXXX";
     char copy[1024];
@@ -4178,7 +4291,9 @@ int main(int argc, char **argv) {
 #endif
     test_crazy_gravity(); test_season_forced_kills(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
-    test_real_splat_death(); test_real_giba_death(); test_map_spree_record(); test_information_and_news();
+    test_real_splat_death(); test_real_giba_death(); test_goomba_fall_damage();
+    test_etpub_server_cvars();
+    test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();
     test_connection_warnings(); test_seen_command(); test_map_init_cache_entry();
 #ifdef ET_LUA

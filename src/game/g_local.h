@@ -1689,6 +1689,7 @@ typedef struct
 void G_AdjustedDamageVec( gentity_t *ent, vec3_t origin, vec3_t vec );
 qboolean CanDamage(gentity_t *targ, vec3_t origin);
 void G_Damage(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_t dir, vec3_t point, int damage, int dflags, int mod);
+void G_FallDamage(gentity_t *ent, int event);
 qboolean G_RadiusDamage(vec3_t origin, gentity_t *inflictor, gentity_t *attacker, float damage, float radius, gentity_t *ignore, int mod);
 qboolean etpro_RadiusDamage( vec3_t origin, gentity_t *inflictor, gentity_t *attacker, float damage, float radius, gentity_t *ignore, int mod, qboolean clientsonly );
 void body_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath );
@@ -2292,6 +2293,10 @@ extern vmCvar_t 	g_mapConfigs;
 extern vmCvar_t		g_customConfig;
 extern vmCvar_t 	g_dropHealth;
 extern vmCvar_t 	g_dropAmmo;
+extern vmCvar_t 	g_spinCorpse;
+extern vmCvar_t 	g_maxKnives;
+extern vmCvar_t 	g_knifeDamage;
+extern vmCvar_t 	g_throwKnifeWait;
 extern vmCvar_t 	g_intermissionTime;
 extern vmCvar_t 	g_intermissionReadyPercent;
 //extern vmCvar_t 	g_hitboxes; // see HBF_* defines
@@ -3009,12 +3014,13 @@ extern g_shrubbot_command_t *g_shrubbot_commands[MAX_SHRUBBOT_COMMANDS + 1];
 #define NQTEST_BIT8					8	// nq_test switch read by the weapon code
 
 
-// tjw: g_goombaFlags
+// tjw: g_goombaFlags (ETPub 0.9.1 bits)
 #define GBF_ENEMY_ONLY				1	// goomba does only damage enemies
-#define GBF_NO_HOP_ENEMYDAMAGE		2	// EV_FALL_SHORT does not do damage to enemies
+#define GBF_NO_HOP_DAMAGE			2	// EV_FALL_SHORT does no damage to anyone
 #define GBF_NO_HOP_TEAMDAMAGE		4	// EV_FALL_SHORT does not do damage to teammates
 #define GBF_NO_SELF_DAMAGE			8	// goomba doesn't do any damage to faller
-#define GBF_INSTAGIB				16	// instagib goomba damage
+#define GBF_INSTAGIB				16	// instagib goomba damage (real falls only)
+#define GBF_NO_CORPSE_DAMAGE		32	// falling corpses cause no goomba damage
 
 // Josh: g_logOptions flags, only for GUIDs now (no WeaponStatsDMG or TStats)
 #define LOGOPTS_OBIT_CHAT		1		// Server puts obituaries in chat.

@@ -5,6 +5,22 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.11
+
+The HUD face portrait now follows every season (santa hat, bunny ears,
+Halloween phantom face and seasonal helmet skins), and the four seasonal
+gameplay twists are much wilder: Christmas gives 35% higher jumps with
+cushioned landings, Easter 20% faster movement with 30% higher jumps,
+Halloween 65% gravity with ghost landings, and New Year showers
+pickups with 25% extra ammunition while every hit lands 25% harder.
+
+Double jump ships enabled in Jaymod style (`g_doubleJump 2`: the second
+jump must come within 850 ms of the first), goomba follows ETPub's
+documented behaviour with `g_goomba` and `g_goombaFlags` defaulting to
+off, and the throwing knives were verified against Jaymod 2.2.0. The
+game/client handshake now reports `Overzealous 0.11` and `mod_version`
+reports `0.11`; update client and server modules together.
+
 ## What's new in 0.10
 
 Season changes now refresh players immediately: editing `g_nmSeason` updates
@@ -39,8 +55,9 @@ the Overzealous Gamers Discord invite.
 Seasonal modes are available through the shrubbot `q` flag:
 `!season christmas|easter|halloween|newyear|off`. The same `season <mode>` or
 `!season <mode>` command is available from the server console. Christmas gives
-10% higher jumps, Easter 5% faster movement, Halloween 10% lighter gravity,
-and New Year 10% more ammunition from pickups. Each mode also supplies Allied
+35% higher jumps with cushioned landings, Easter 20% faster movement and 30%
+higher jumps, Halloween 35% lighter gravity with ghost landings, and New Year
+25% more ammunition from pickups with 25% harder hits. Each mode also supplies Allied
 and Axis player/corpse skins, class-specific HUD heads, and helmets with
 Easter bunny ears and New Year sparklers. Halloween adds class-specific face masks;
 officer-cap variants, Thompson, MP40 and ammo-pack appearances are seasonal too.

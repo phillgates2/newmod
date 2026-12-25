@@ -1440,6 +1440,11 @@ void G_Damage(gentity_t *targ,	gentity_t	*inflictor, gentity_t	*attacker,	vec3_t
 		return;
 	}
 
+	// NewMod: New Year party poppers hit 25% harder.
+	if( level.nmSeason == NM_SEASON_NEWYEAR && damage > 0 ) {
+		damage += damage / 4;
+	}
+
 	// if there is no damage inflictor, then the world did it
 	inflictor = inflictor ? inflictor : &g_entities[ENTITYNUM_WORLD];
 	attacker  = attacker  ? attacker  : &g_entities[ENTITYNUM_WORLD];
