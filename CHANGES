@@ -9,20 +9,24 @@
 NewMod change log
 =================
 
-2026-12-20 (Jaymod gameplay: double jump and fall gibs) — Arena.ai Agent Mode
-------------------------------------------------------------------------------
+2026-12-20 (Jaymod/ETPub gameplay: double jump and goomba) — Arena.ai Agent Mode
+---------------------------------------------------------------------------------
 * Double jump now ships enabled in Jaymod style (`g_doubleJump 2`): the
   second jump must come within Jaymod's short window (850 ms) after the
   first, on the way up or down, so it can no longer break long falls;
   `1` keeps the NQ double-tap and `0` turns it off. The player help,
   the generated cvar reference and the generated defaults follow the
   new default.
-* Every death from falling now splatters, not only wounds already
-  below the gib threshold.
+* Goomba landing damage now follows ETPub 0.9.1's documented
+  behaviour: `g_goomba` and `g_goombaFlags` default to 0 (off), flag 2
+  stops hop damage for everyone, instagib (16) only rewrites real
+  falls so hops keep their small damage, and the new flag 32 stops
+  falling corpses from damaging anyone. The README, the player help
+  and the bit-flag reference now document both cvars in full.
 * The existing throwing knives (hold alt-fire to charge, release to
   throw, momentum inherited, 30-second recovery) were checked against
   Jaymod 2.2.0 and need no change. Pmove tests pin the double-jump
-  window in both modules and a player_die test pins the fall gibs.
+  window in both modules and G_FallDamage tests pin the goomba rules.
 
 2026-12-20 (Seasonal twists go wild) — Arena.ai Agent Mode
 ------------------------------------------------------------

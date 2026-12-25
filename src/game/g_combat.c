@@ -870,9 +870,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	// never gib in a nodrop
 	// FIXME: contents is always 0 here
-	// NewMod, Arena.ai, 2026-12-20 (jaymod): every death by falling
-	// splatters, not only the ones already below the gib threshold.
-	if ( (self->health <= GIB_HEALTH || meansOfDeath == MOD_FALLING) &&
+	if ( self->health <= GIB_HEALTH &&
 		!fastBackstabbed &&
 		!(contents & CONTENTS_NODROP) )
 	{

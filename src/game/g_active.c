@@ -885,6 +885,7 @@ void G_FallDamage(gentity_t *ent, int event)
 	int damage = 0;
 	int kb_time = 0;
 	gentity_t *victim;
+	int goombaDmg = 0;
 
 	if ( ent->s.eType != ET_PLAYER ) {
 		return;		// not in the player model
@@ -927,11 +928,15 @@ void G_FallDamage(gentity_t *ent, int event)
 			kb_time = 250;
 			break;
 		case EV_FALL_SHORT:
+			// NewMod, Arena.ai, 2026-12-20 (ETPub parity): flag 2 stops
+			// hop damage for everyone, not only for enemies.
+			if ( g_goombaFlags.integer & GBF_NO_HOP_DAMAGE ) {
+				return;
+			}
 			if( victim && victim->client ) {
 				qboolean onSameTeam = OnSameTeam(ent,victim);
 
-				if ( (onSameTeam && (g_goombaFlags.integer & GBF_NO_HOP_TEAMDAMAGE)) ||
-				(!onSameTeam && (g_goombaFlags.integer & GBF_NO_HOP_ENEMYDAMAGE)) ) {
+				if ( onSameTeam && (g_goombaFlags.integer & GBF_NO_HOP_TEAMDAMAGE) ) {
 					return;
 				}
 			}
@@ -977,11 +982,16 @@ void G_FallDamage(gentity_t *ent, int event)
 	// no normal pain sound
 	victim->pain_debounce_time = level.time + 200;
 
-	if (g_goombaFlags.integer & GBF_INSTAGIB) {
-		G_Damage(victim, ent, ent, NULL, NULL, 500, 0, MOD_GOOMBA);
+	// NewMod, Arena.ai, 2026-12-20 (ETPub parity): instagib only
+	// rewrites real falls, so hops keep their small damage, and flag 32
+	// stops a falling corpse from damaging the player it lands on.
+	goombaDmg = damage * g_goomba.integer;
+	if ( (g_goombaFlags.integer & GBF_INSTAGIB) && damage > 5 ) {
+		goombaDmg = 500;
 	}
-	else {
-		G_Damage(victim, ent, ent, NULL, NULL, (damage * g_goomba.integer), 0, MOD_GOOMBA);
+	if ( !( (g_goombaFlags.integer & GBF_NO_CORPSE_DAMAGE) &&
+		(ent->client && (ent->client->ps.eFlags & EF_DEAD)) ) ) {
+		G_Damage(victim, ent, ent, NULL, NULL, goombaDmg, 0, MOD_GOOMBA);
 	}
 
 	if(damage > 5) {

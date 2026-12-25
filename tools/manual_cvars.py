@@ -79,7 +79,7 @@ DESCRIPTIONS = {
     "g_dragCorpse": "1 = allow dragging bodies.",
     "g_doubleJump": "Double jump style (default 2 = Jaymod): 0 = off, 1 = NQ double-tap, 2 = jaymod-style extra jump shortly after the first.",
     "g_doubleJumpHeight": "Double-jump height multiplier.",
-    "g_goomba": "Goomba (jump on head) damage multiplier (0 = off).",
+    "g_goomba": "Goomba: fall-damage multiplier when landing on a player; the falling player keeps 20% of their own fall damage (0 = off).",
     "g_goombaFlags": "Goomba options bit field; see Bit-flag settings.",
     "g_slashKill": "/kill rules bit field; see Bit-flag settings. 8 = disabled, 64 = not 3 s after being hit, 256 = not during combat (everyone, incl. trip mines).",
     "g_slashKillCombatTime": "Seconds a player stays in combat after dealing or taking enemy damage (g_slashKill 256). 1-300, default 5.",

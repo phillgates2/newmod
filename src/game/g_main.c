@@ -726,8 +726,8 @@ cvarTable_t		gameCvarTable[] =
 	{ &g_doubleJump,						"g_doubleJump",						"2",									0 },
 	{ &g_doubleJumpHeight,					"g_doubleJumpHeight",					"1.4",									0 },
 
-	{ &g_goomba,							"g_goomba",								"10", 									0 },
-	{ &g_goombaFlags,						"g_goombaFlags",						"25",									0 },
+	{ &g_goomba,							"g_goomba",							"0", 									0 },
+	{ &g_goombaFlags,						"g_goombaFlags",					"0",									0 },
 
 	{ &g_missileSpeed,						"g_missileSpeed",						"0",									0 },
 	{ &g_missileHealth,						"g_missileHealth",						"5",									0 },

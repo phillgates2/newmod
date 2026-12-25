@@ -80,8 +80,8 @@
 /*:g_flushItems                    */ "//set g_flushItems 1\n" \
 /*:g_forcerespawn                  */ "//set g_forcerespawn 0\n" \
 /*:g_friendlyFire                  */ "//set g_friendlyFire 1\n" \
-/*:g_goomba                        */ "//set g_goomba 10\n" \
-/*:g_goombaFlags                   */ "//set g_goombaFlags 25\n" \
+/*:g_goomba                        */ "//set g_goomba 0\n" \
+/*:g_goombaFlags                   */ "//set g_goombaFlags 0\n" \
 /*:g_gravity                       */ "//set g_gravity 800\n" \
 /*:g_headshot                      */ "//set g_headshot 0\n" \
 /*:g_healthCabinetTime             */ "//set g_healthCabinetTime 10000\n" \

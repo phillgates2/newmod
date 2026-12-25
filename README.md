@@ -381,7 +381,7 @@ from the code; add a meaning in `tools/manual_cvars.py` if one is missing
 
 ### Jaymod-style movement and death
 
-Three gameplay pieces ported from Jaymod 2.2.0:
+Two gameplay pieces ported from Jaymod 2.2.0:
 
 * **Double jump** ships enabled as `g_doubleJump 2` (Jaymod style): the
   second jump must come within a short window (850 ms) after your last
@@ -389,12 +389,45 @@ Three gameplay pieces ported from Jaymod 2.2.0:
   mid-flight, so it cannot break long falls. `1` keeps the NQ
   double-tap style and `0` disables it; `g_doubleJumpHeight` scales the
   boost (default `1.4`, as in Jaymod).
-* **Fall gibs**: every death from falling splatters, not only wounds
-  already below the gib threshold.
 * **Throwing knives** (already present, now checked against Jaymod):
   hold alt-fire to charge and release to throw; the knife inherits your
   movement momentum and respawns after Jaymod's 30-second recovery
   window.
+
+### Goomba (landing on players)
+
+Jumping on another player's head damages them, following ETPub's
+documented behaviour (Jaymod carries the same `G_FallDamage` code).
+Both cvars default to `0`, so goomba is off until a server opts in.
+
+**`g_goomba` [integer]**
+
+If set to a positive integer, players can damage each other by landing on
+each other. The integer is a multiplier for how much damage the player
+who was landed on receives; the falling player's own impact is reduced
+to 20% of the damage they would have taken. Hopping up and down on
+someone does small damage (5 × the multiplier).
+
+Falling damage is one of 500, 50, 25, 15 or 10 depending on the length
+of the fall, so with `g_goomba 5`, landing on a player from a fall that
+would have damaged you 10 HP inflicts 50 HP on them and only 2 HP on
+you. Set `g_goomba` to `0` to disable goomba. Default `0`.
+
+**`g_goombaFlags` [integer]**
+
+Bit flags controlling how `g_goomba` is handled (add the numbers):
+
+| Flag | Effect |
+| --- | --- |
+| 1 | No goomba damage to teammates. |
+| 2 | Short falls (hopping) do no damage. |
+| 4 | Short falls (hopping) do no damage to teammates (not needed with 1 or 2). |
+| 8 | The falling player receives no damage (otherwise 20% of the fall damage). |
+| 16 | Insta-gib: real falls always do 500 HP; hops keep their small damage. |
+| 32 | Falling corpses cause no damage. |
+
+`g_goombaFlags 31` makes goomba work like ShrubET. Default `0`. See the
+[bit-flag reference](docs/server-flags.md) for the generated table.
 
 ### Identity, admin authentication and detection
 

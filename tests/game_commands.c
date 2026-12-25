@@ -2918,37 +2918,95 @@ static void test_real_giba_death(void) {
     CHECK(message_contains(-1, "1 players gibbed"));
 }
 
-/* NewMod, Arena.ai, 2026-12-20 (jaymod): every death by falling splatters,
- * even when the fatal wound leaves health above the gib threshold; the same
- * wound from anything else still keeps a normal corpse. */
-static void test_fall_gib_death(void) {
+static void prepare_goomba_player(int clientNum, team_t team) {
+    ents[clientNum].inuse = qtrue;
+    ents[clientNum].s.eType = ET_PLAYER;
+    ents[clientNum].health = 100;
+    ents[clientNum].takedamage = qtrue;
+    ents[clientNum].flags &= ~FL_GODMODE;
+    ents[clientNum].s.eFlags &= ~EF_DEAD;
+    clients[clientNum].pers.connected = CON_CONNECTED;
+    clients[clientNum].sess.sessionTeam = team;
+    clients[clientNum].ps.stats[STAT_HEALTH] = 100;
+    clients[clientNum].ps.pm_type = PM_NORMAL;
+    clients[clientNum].ps.eFlags &= ~EF_DEAD;
+}
+
+/* NewMod, Arena.ai, 2026-12-20 (ETPub parity): g_goomba and
+ * g_goombaFlags follow ETPub 0.9.1 - multiplier with the faller's 20%
+ * soft landing, flag 2 stops all hop damage, instagib only rewrites
+ * real falls, flag 32 silences falling corpses, both default off. The
+ * victim is read straight from the faller's groundEntityNum, so the
+ * headless harness never needs a trace. */
+static void test_goomba_fall_damage(void) {
+    void (*fall_damage)(gentity_t *, int) = sym("G_FallDamage");
     void (*real_die)(gentity_t *, gentity_t *, gentity_t *, int, int) = sym("player_die");
+    vmCvar_t *goomba = sym("g_goomba"), *flags = sym("g_goombaFlags");
+    int saved_goomba = goomba->integer, saved_flags = flags->integer;
+    int saved_season = lev->nmSeason;
+
     setup_clients();
     lev->time = lev->timeCurrent = 3000; lev->framenum = 3;
+    lev->nmSeason = NM_SEASON_OFF;
     clients[0].sess.sessionTeam = TEAM_SPECTATOR;
-    ents[1].s.eType = ET_PLAYER; ents[1].takedamage = qtrue;
-    ents[1].die = real_die; ents[1].health = -10;
-    clients[1].ps.stats[STAT_HEALTH] = -10;
-    real_die(&ents[1], &ents[0], &ents[0], 50, MOD_FALLING);
-    CHECK(ents[1].s.eType == ET_INVISIBLE && !ents[1].takedamage);
-    CHECK(clients[1].ps.pm_type == PM_DEAD);
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    ents[2].s.groundEntityNum = 1;
+    ents[1].die = real_die;
 
-    /* The same fatal wound without MOD_FALLING keeps a normal corpse.
-     * The season tests' recipe (play-dead + warmup + free-entity chain)
-     * lets the headless harness walk the non-gib death path without
-     * loaded animation scripts. */
-    {
-        void (*init_free)(void) = sym("G_InitFreeEntitiesChain");
-        int saved_gs = game_state->integer;
-        init_free();
-        game_state->integer = GS_WARMUP;
-        prepare_season_test_player(2);
-        ents[2].die = real_die; ents[2].health = -10;
-        clients[2].ps.stats[STAT_HEALTH] = -10;
-        real_die(&ents[2], &ents[0], &ents[0], 50, MOD_UNKNOWN);
-        CHECK(ents[2].s.eType != ET_INVISIBLE);
-        game_state->integer = saved_gs;
-    }
+    /* Multiplier plus the faller's 20% soft landing. */
+    goomba->integer = 5; flags->integer = 0;
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 50 && ents[2].health == 98);
+
+    /* g_goomba 0: ordinary fall damage, nobody is landed on. */
+    goomba->integer = 0;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 100 && ents[2].health == 90);
+
+    /* Instagib rewrites real falls to 500 ... */
+    goomba->integer = 10; flags->integer = GBF_INSTAGIB;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health <= 0);
+
+    /* ... but hops keep their small (multiplied) damage. */
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_SHORT);
+    CHECK(ents[1].health == 50 && ents[2].health == 100);
+
+    /* Flag 2 stops hop damage for everyone. */
+    flags->integer = GBF_NO_HOP_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_SHORT);
+    CHECK(ents[1].health == 100 && ents[2].health == 100);
+
+    /* Flag 8: the falling player keeps all their health. */
+    goomba->integer = 5; flags->integer = GBF_NO_SELF_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    fall_damage(&ents[2], EV_FALL_DMG_10);
+    CHECK(ents[1].health == 50 && ents[2].health == 100);
+
+    /* Flag 32: a falling corpse causes no damage. */
+    flags->integer = GBF_NO_CORPSE_DAMAGE;
+    prepare_goomba_player(1, TEAM_AXIS);
+    prepare_goomba_player(2, TEAM_ALLIES);
+    ents[2].health = 0;
+    ents[2].takedamage = qfalse;
+    ents[2].s.eFlags |= EF_DEAD;
+    clients[2].ps.eFlags |= EF_DEAD;
+    fall_damage(&ents[2], EV_FALL_DMG_50);
+    CHECK(ents[1].health == 100);
+
+    goomba->integer = saved_goomba;
+    flags->integer = saved_flags;
+    lev->nmSeason = saved_season;
 }
 
 /* The record comes from NQ's actual enemy-kill path, not a command-time
@@ -4211,7 +4269,7 @@ int main(int argc, char **argv) {
 #endif
     test_crazy_gravity(); test_season_forced_kills(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
-    test_real_splat_death(); test_real_giba_death(); test_fall_gib_death();
+    test_real_splat_death(); test_real_giba_death(); test_goomba_fall_damage();
     test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();
     test_connection_warnings(); test_seen_command(); test_map_init_cache_entry();

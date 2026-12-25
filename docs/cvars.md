@@ -305,8 +305,8 @@ value the module registers when the cvar is not set anywhere.
 | `g_forcerespawn` | 0 | — | 1 = dead players respawn automatically instead of waiting at the limbo menu. |
 | `g_friendlyFire` | 1 | serverinfo, archive | Friendly-fire damage on/off. |
 | `g_gametype` | 2 | serverinfo, latch | Game type: 2 = objective, 3 = stopwatch, 4 = campaign, 5 = last man standing, 6 = map voting. |
-| `g_goomba` | 10 | — | Goomba (jump on head) damage multiplier (0 = off). |
-| `g_goombaFlags` | 25 | — | Goomba options bit field; see Bit-flag settings. |
+| `g_goomba` | 0 | — | Goomba: fall-damage multiplier when landing on a player; the falling player keeps 20% of their own fall damage (0 = off). |
+| `g_goombaFlags` | 0 | — | Goomba options bit field; see Bit-flag settings. |
 | `g_gravity` | 800 | — | World gravity. |
 | `g_headshot` | 0 | — | Headshot-only mode options. |
 | `g_healthCabinetTime` | 10000 | — | Milliseconds before a health cabinet can be used again. |
