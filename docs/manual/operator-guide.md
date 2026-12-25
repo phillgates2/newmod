@@ -5,6 +5,22 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
+## What's new in 0.11
+
+The HUD face portrait now follows every season (santa hat, bunny ears,
+Halloween phantom face and seasonal helmet skins), and the four seasonal
+gameplay twists are much wilder: Christmas gives 35% higher jumps with
+cushioned landings, Easter 20% faster movement with 30% higher jumps,
+Halloween 65% gravity with ghost landings, and New Year showers
+pickups with 25% extra ammunition while every hit lands 25% harder.
+
+Double jump ships enabled in Jaymod style (`g_doubleJump 2`: the second
+jump must come within 850 ms of the first), goomba follows ETPub's
+documented behaviour with `g_goomba` and `g_goombaFlags` defaulting to
+off, and the throwing knives were verified against Jaymod 2.2.0. The
+game/client handshake now reports `Overzealous 0.11` and `mod_version`
+reports `0.11`; update client and server modules together.
+
 ## What's new in 0.10
 
 Season changes now refresh players immediately: editing `g_nmSeason` updates

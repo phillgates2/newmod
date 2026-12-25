@@ -9,6 +9,14 @@
 NewMod change log
 =================
 
+2026-12-20 (0.11 release version) — Arena.ai Agent Mode
+-------------------------------------------------------
+* The game/client handshake now reports `Overzealous 0.11`, while the
+  read-only `mod_version` cvar reports `0.11`. Update client and
+  server modules together. The release bundles the seasonal HUD
+  portrait and wild twists, the Jaymod-style double jump default and
+  the ETPub goomba parity documented above and below.
+
 2026-12-20 (Jaymod/ETPub gameplay: double jump and goomba) — Arena.ai Agent Mode
 ---------------------------------------------------------------------------------
 * Double jump now ships enabled in Jaymod style (`g_doubleJump 2`): the
