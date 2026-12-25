@@ -4215,6 +4215,28 @@ static void remove_tree(const char *dir) {
 #include "game_security.inc"
 #include "game_playerdb.inc"
 
+static void test_etpub_server_cvars(void) {
+    /* NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style server cvars
+     * must be registered with their documented defaults. */
+    static const char *names[] = {
+        "g_spinCorpse", "g_maxKnives", "g_knifeDamage", "g_throwKnifeWait"
+    };
+    static const int defaults[] = { 0, 5, 75, 2 };
+    int i;
+
+    for (i = 0; i < 4; ++i) {
+        vmCvar_t *cv = (vmCvar_t *)sym(names[i]);
+        if (!cv) {
+            fprintf(stderr, "missing server cvar %s\n", names[i]);
+            exit(1);
+        }
+        if (cv->integer != defaults[i]) {
+            fprintf(stderr, "%s: got %d, want %d\n", names[i], cv->integer, defaults[i]);
+            exit(1);
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     char home[] = "/tmp/oz-native-security-XXXXXX";
     char copy[1024];
@@ -4270,6 +4292,7 @@ int main(int argc, char **argv) {
     test_crazy_gravity(); test_season_forced_kills(); test_season_command(); test_shake(); test_splat_and_smite();
     test_firegod_toggle();
     test_real_splat_death(); test_real_giba_death(); test_goomba_fall_damage();
+    test_etpub_server_cvars();
     test_map_spree_record(); test_information_and_news();
     test_imported_information_commands(); test_paginated_reports(); test_private_reports();
     test_connection_warnings(); test_seen_command(); test_map_init_cache_entry();

@@ -2085,6 +2085,11 @@ void G_RunItem( gentity_t *ent ) {
 					 * licenses/Apache-2.0.txt and licenses/id-ET-SDK-License.rtf.
 					 */
 					damage = BG_ThrowingKnifeDamageForImpactSpeed(speed);
+					/* NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub's g_knifeDamage
+					 * caps the damage a thrown knife can do. */
+					if ( damage > g_knifeDamage.integer ) {
+						damage = g_knifeDamage.integer;
+					}
 				} else {
 					damage = ent->damage + ((speed - 300) / 20);
 				}

@@ -2293,6 +2293,10 @@ extern vmCvar_t 	g_mapConfigs;
 extern vmCvar_t		g_customConfig;
 extern vmCvar_t 	g_dropHealth;
 extern vmCvar_t 	g_dropAmmo;
+extern vmCvar_t 	g_spinCorpse;
+extern vmCvar_t 	g_maxKnives;
+extern vmCvar_t 	g_knifeDamage;
+extern vmCvar_t 	g_throwKnifeWait;
 extern vmCvar_t 	g_intermissionTime;
 extern vmCvar_t 	g_intermissionReadyPercent;
 //extern vmCvar_t 	g_hitboxes; // see HBF_* defines

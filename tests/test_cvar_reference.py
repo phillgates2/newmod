@@ -49,5 +49,23 @@ class CvarReferenceTest(unittest.TestCase):
             self.assertIn("| `%s` |" % word, text, "flag %s has no legend entry" % word)
 
 
+class ServerCvarsDocTest(unittest.TestCase):
+    def test_generated_server_doc_is_current(self):
+        spec2 = importlib.util.spec_from_file_location(
+            "server_cvars_doc", ROOT / "tools" / "server_cvars_doc.py")
+        sd = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(sd)
+        self.assertEqual((ROOT / "docs" / "server-cvars.md").read_text(),
+                         sd.markdown(),
+                         "run python3 tools/server_cvars_doc.py")
+
+    def test_etpub_style_entries_exist(self):
+        text = (ROOT / "docs" / "server-cvars.md").read_text()
+        for name in ("g_spinCorpse", "g_maxKnives", "g_knifeDamage",
+                     "g_throwKnifeWait"):
+            self.assertIn("**%s [" % name, text, name)
+            self.assertIn("Default is", text)
+
+
 if __name__ == "__main__":
     unittest.main()

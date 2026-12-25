@@ -6,7 +6,7 @@
  * The first-boot guide lists every registered cvar. Writable settings appear
  * as "//set name value" with the compiled-in default; read-only and internal
  * ones appear as "// name" under a heading that says a set command will not
- * take. 266 entries in total.
+ * take. 270 entries in total.
  */
 #ifndef G_DEFAULTS_CFG_H
 #define G_DEFAULTS_CFG_H
@@ -90,6 +90,7 @@
 /*:g_intermissionTime              */ "//set g_intermissionTime 60\n" \
 /*:g_ipcomplaintlimit              */ "//set g_ipcomplaintlimit 3\n" \
 /*:g_killerLockTime                */ "//set g_killerLockTime 0\n" \
+/*:g_knifeDamage                   */ "//set g_knifeDamage 75\n" \
 /*:g_knockback                     */ "//set g_knockback 1000\n" \
 /*:g_lms_followTeamOnly            */ "//set g_lms_followTeamOnly 1\n" \
 /*:g_lms_lockTeams                 */ "//set g_lms_lockTeams 0\n" \
@@ -104,6 +105,7 @@
 /*:g_mapConfigs                    */ "//set g_mapConfigs\n" \
 /*:g_mapScriptDirectory            */ "//set g_mapScriptDirectory\n" \
 /*:g_mapVoteFlags                  */ "//set g_mapVoteFlags 20\n" \
+/*:g_maxKnives                     */ "//set g_maxKnives 5\n" \
 /*:g_maxWarp                       */ "//set g_maxWarp 4\n" \
 /*:g_maxXP                         */ "//set g_maxXP -1\n" \
 /*:g_medicChargeTime               */ "//set g_medicChargeTime 45000\n" \
@@ -148,11 +150,13 @@
 /*:g_spectator                     */ "//set g_spectator 0\n" \
 /*:g_spectatorInactivity           */ "//set g_spectatorInactivity 0\n" \
 /*:g_speed                         */ "//set g_speed 320\n" \
+/*:g_spinCorpse                    */ "//set g_spinCorpse 0\n" \
 /*:g_synchronousClients            */ "//set g_synchronousClients 0\n" \
 /*:g_teamChangeKills               */ "//set g_teamChangeKills 1\n" \
 /*:g_teamDamageRestriction         */ "//set g_teamDamageRestriction 0\n" \
 /*:g_teamForceBalance              */ "//set g_teamForceBalance 0\n" \
 /*:g_throwDistance                 */ "//set g_throwDistance 75\n" \
+/*:g_throwKnifeWait                */ "//set g_throwKnifeWait 2\n" \
 /*:g_truePing                      */ "//set g_truePing 0\n" \
 /*:g_tyranny                       */ "//set g_tyranny 1\n" \
 /*:g_unlockWeapons                 */ "//set g_unlockWeapons 0\n" \

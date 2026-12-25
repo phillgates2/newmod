@@ -490,6 +490,10 @@ typedef struct pmoveExt_s
 	int			viewlocked_time;
 	int			viewlocked_killer;
 
+	// NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style minimum delay
+	// between thrown knives (g_throwKnifeWait), in level.time milliseconds.
+	int			knifeThrownTime;
+
 } pmoveExt_t;	// data used both in client and server - store it here
 				// instead of playerstate to prevent different engine versions of playerstate between XP and MP
 

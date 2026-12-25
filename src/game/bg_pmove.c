@@ -28,6 +28,9 @@
 #define PM_FIXEDPHYSICSFPS		cgs.fixedphysicsfps
 #define PM_ADRENALINE			cgs.adrenaline
 #define PM_WEAPONSOFF2			cgs.weaponsOff2		// NewMod, 2026-12-06
+// NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style corpse spinning is
+// server-authoritative; the client keeps predicting a still corpse.
+#define PM_CORPSE_SPIN			0
 // #define PM_SV_FPS			// IRATA: TODO/FIXME
 
 #elif GAMEDLL
@@ -48,6 +51,9 @@ extern  vmCvar_t				sv_fps;
 #define PM_ADRENALINE			g_adrenaline.integer
 extern	vmCvar_t				g_weaponsOff2;
 #define PM_WEAPONSOFF2			g_weaponsOff2.integer	// NewMod, 2026-12-06
+// NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub-style corpse spinning
+// (g_spinCorpse lets +left/+right rotate the corpse while dead).
+#define PM_CORPSE_SPIN			g_spinCorpse.integer
 #define PM_SV_FPS				sv_fps.integer
 #endif
 
@@ -5480,7 +5486,12 @@ void PM_UpdateViewAngles( playerState_t *ps, pmoveExt_t *pmext, usercmd_t *cmd, 
 
 		tpm.trace = trace;
 		//~ PM_UpdateLean( ps, cmd, &tpm );
-		return;
+		/* NewMod, Arena.ai Agent Mode, 2026-12-20: ETPub g_spinCorpse - when
+		 * enabled, fall through to the normal angle clamp so +left/+right
+		 * rotates the corpse instead of freezing yaw. */
+		if (!PM_CORPSE_SPIN) {
+			return;
+		}
 	}
 
 	VectorCopy( ps->viewangles, oldViewAngles );
