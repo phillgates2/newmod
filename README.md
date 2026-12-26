@@ -437,11 +437,22 @@ Seasonal looks cover:
 * the helmet pickup and the HUD helmet icon;
 * the HUD face portrait, including the seasonal face and helmet skins.
 
-Season-specific looks:
+Each class has its own motif on its helmet in every season. The motif is
+drawn on the helmet and on the hat accessory (`tools/generate_seasonal_assets.py`):
+
+| Class | Christmas | Easter | Halloween | New Year |
+| --- | --- | --- | --- | --- |
+| Soldier | tree | egg | pumpkin | firework |
+| Medic | wreath | chick | ghost | balloon |
+| Engineer | snowflake | bunny | bat | party hat |
+| Field ops | gift | flower | skull | champagne |
+| Covert ops | bell | carrot | spider | clock |
+
+Other season-specific looks:
 
 * **Halloween:** each class gets its own face mask (skull, ghost, pumpkin or
   clown). Covert ops appear as a phantom with glowing eyes and pants.
-* **Christmas:** helmets are replaced by a santa hat.
+* **Christmas:** the hat is a santa hat, on every class's helmet.
 * **Easter:** tall bunny ears sit above the helmet, on players and on the HUD
   portrait.
 
