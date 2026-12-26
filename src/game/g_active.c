@@ -1375,7 +1375,6 @@ void G_RemoveWeapons ( gentity_t *ent ) {
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_MARKER);
 	COM_BitClear(ent->client->ps.weapons, WP_SMOKE_BOMB);
 	COM_BitClear(ent->client->ps.weapons, WP_POISON_GAS);	/* NewMod, 2026-12-05 */
-	COM_BitClear(ent->client->ps.weapons, WP_TRIPMINE);		/* NewMod, 2026-12-05 */
 	COM_BitClear(ent->client->ps.weapons, WP_SATCHEL);
 }
 

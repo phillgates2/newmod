@@ -11,7 +11,6 @@ These cvars are bit fields: add the numbers of the options you want and set the 
 | Medics have no adrenaline | add **32768** to g_medics (default 65 → 32833) |
 | Nobody can /kill during combat | add **256** to g_slashKill; length with g_slashKillCombatTime (seconds, default 5) |
 | Old NQ rule: no /kill 3 s after being hit | add 64 to g_slashKill |
-| Trip mines count as combat | yes, with 256: the mine's owner and the victim are both in combat when it damages an enemy |
 | Switch off panzerfaust and bazooka | `set g_weaponsOff 98304` (32768 + 65536) |
 | Turn the Jaymod molotov on | `set g_weaponsOff2 0` (default 4096 = molotov off) |
 
@@ -113,7 +112,7 @@ Rules for the /kill (suicide) command. Combine at most one charge rule (1, 2 or 
 | 32 | `SLASHKILL_NORMALCHARGE` | The charge bar keeps filling normally in limbo after /kill. *(defined, but has no effect in this build)* |
 | 64 | `SLASHKILL_NOINFIGHT` | No /kill for 3 seconds after taking damage from anyone (old NQ rule). |
 | 128 | `SLASHKILL_NOFREEZE` | No /kill while frozen. |
-| 256 | `SLASHKILL_NOCOMBAT` | No /kill during combat, for everyone (players, admins and bots): for g_slashKillCombatTime seconds (default 5) after you damage an enemy or an enemy damages you. Covers every weapon including grenades, dynamite, landmines, trip mines, artillery, mortar, fire and poison. Teammate, self and world damage do not count. |
+| 256 | `SLASHKILL_NOCOMBAT` | No /kill during combat, for everyone (players, admins and bots): for g_slashKillCombatTime seconds (default 5) after you damage an enemy or an enemy damages you. Covers every weapon including grenades, dynamite, landmines, artillery, mortar, fire and poison. Teammate, self and world damage do not count. |
 
 ### g_friendlyFire
 
@@ -192,7 +191,6 @@ Grenades, explosives, tools and moves to switch off, same rules as g_weaponsOff.
 | 64 | `WOF2_BBETTY` | Bouncing Betty landmine type (Jaymod). |
 | 128 | `WOF2_PGAS` | Poison-gas landmine type (Jaymod). With all three mine types off, engineers have no landmines. |
 | 256 | `WOF2_SATCHEL` | Covert ops satchel charge and detonator. |
-| 512 | `WOF2_TRIPMINE` | Engineer laser tripmine (Jaymod). |
 | 1024 | `WOF2_SMOKE_BOMB` | Covert ops smoke grenade. |
 | 2048 | `WOF2_POISON_GAS` | Covert ops poison-gas grenade (Jaymod). |
 | 4096 | `WOF2_MOLOTOV` | Molotov (Jaymod), thrown from the grenade slot: alt-fire with grenades or /nadetype picks frag or molotov. Off by default. |

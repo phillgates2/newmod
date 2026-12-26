@@ -203,7 +203,6 @@ menuDef {
 	LABELWHITE( PAD+120, HDR_Y+182, WINDOW_WIDTH-PAD*2-120, 10, "^7Mr ^PMxyzptlk^7 for developing ^8Muskoka^7, a Maya MD3 plugin", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( PAD+120, HDR_Y+196, WINDOW_WIDTH-PAD*2-120, 10, "^7ETPub and ET: Legacy for the source this mod is built on", .2, ITEM_ALIGN_LEFT, 0, 8 )
 	LABELWHITE( PAD+120, HDR_Y+210, WINDOW_WIDTH-PAD*2-120, 10, "^7Every player who reported a bug and kept coming back", .2, ITEM_ALIGN_LEFT, 0, 8 )
-	LABELWHITE( PAD+120, HDR_Y+224, WINDOW_WIDTH-PAD*2-120, 10, "^7Velocity from ^8ETPub^7 forums for the tripmine model", .2, ITEM_ALIGN_LEFT, 0, 8 )
 
 // Buttons //
 

@@ -4389,7 +4389,6 @@ static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 		case WP_SATCHEL_DET:
 		case WP_SMOKE_BOMB:
 		case WP_POISON_GAS:
-		case WP_TRIPMINE:	// NewMod, 2026-12-05: charge-bar tool, no ammo text
 		case WP_BINOCULARS:
 			return weap;
 		case WP_KNIFE:

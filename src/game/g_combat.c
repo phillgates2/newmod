@@ -745,7 +745,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 					if( meansOfDeath != MOD_CRUSH_CONSTRUCTION && meansOfDeath != MOD_CRUSH_CONSTRUCTIONDEATH && meansOfDeath != MOD_CRUSH_CONSTRUCTIONDEATH_NOATTACKER ) {
 						if( g_complaintlimit.integer ) {
 
-							if( !((meansOfDeath == MOD_LANDMINE || meansOfDeath == MOD_TRIPMINE) && g_disableComplaints.integer & TKFL_MINES ) &&
+							if( !(meansOfDeath == MOD_LANDMINE && g_disableComplaints.integer & TKFL_MINES ) &&
 								!((meansOfDeath == MOD_ARTY || meansOfDeath == MOD_AIRSTRIKE) && g_disableComplaints.integer & TKFL_AIRSTRIKE ) &&
 								!(meansOfDeath == MOD_MORTAR && g_disableComplaints.integer & TKFL_MORTAR ) ) {
 								trap_SendServerCommand( self-g_entities, va( "complaint %i", attacker->s.number ) );
@@ -1367,7 +1367,7 @@ G_NM_MarkCombat
 
 NewMod, Arena.ai, 2026-12-05: remember that two enemy players are fighting,
 for g_slashKill 256 (SLASHKILL_NOCOMBAT). Called from G_Damage for every hit,
-so it covers bullets, knives, grenades, dynamite, landmines, trip mines,
+so it covers bullets, knives, grenades, dynamite, landmines,
 artillery/mortar, fire and poison: the attacker is the player who owns the
 weapon or explosive. Both the victim and the attacker are marked. Teammate,
 self and world damage, and hits on corpses, do not count.
@@ -1673,7 +1673,7 @@ void G_Damage(gentity_t *targ,	gentity_t	*inflictor, gentity_t	*attacker,	vec3_t
 				return;
 			}
 			else if (!G_FRIENDLYFIRE) {
-				if (mod == MOD_LANDMINE || mod == MOD_TRIPMINE) {
+				if (mod == MOD_LANDMINE) {
 					if (! (g_friendlyFire.integer & FRIENDLY_FIRE_LANDMINESHURTTEAMMATES)) {
 						return;
 					}
@@ -2337,7 +2337,7 @@ qboolean G_RadiusDamage( vec3_t origin, gentity_t *inflictor, gentity_t *attacke
 	vec3_t		midpoint;
 	int			flags = DAMAGE_RADIUS;
 
-	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE || mod == MOD_TRIPMINE ) {
+	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE ) {
 		flags |= DAMAGE_HALF_KNOCKBACK;
 	}
 
@@ -2449,7 +2449,7 @@ qboolean etpro_RadiusDamage( vec3_t origin, gentity_t *inflictor, gentity_t *att
 	vec3_t		midpoint;
 	int			flags = DAMAGE_RADIUS;
 
-	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE || mod == MOD_TRIPMINE ) {
+	if( mod == MOD_SATCHEL || mod == MOD_LANDMINE ) {
 		flags |= DAMAGE_HALF_KNOCKBACK;
 	}
 

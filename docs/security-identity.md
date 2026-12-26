@@ -5,12 +5,26 @@ cross-compilation, **not a security audit or a live multiplayer certification**.
 
 | Section | Covers |
 | --- | --- |
+| [At a glance](#at-a-glance) | the short answer for each owner type |
 | [What this protects](#what-this-protects) | the threat model and the three `g_requireAdminAuth` modes |
 | [Provision an admin with a login key](#provision-an-admin-with-a-login-key-mode-2) | the key ceremony, mode 2 only |
 | [Optional device correlation](#optional-device-correlation--explicit-consent-every-mapconnection) | MAC hashing, with consent |
 | [Hack-detection baseline](#hack-detection-baseline-observe-only-command-timing) | the observe-only timing detector |
 | [Validation](#validation) | what was actually tested |
 | [Unified player store](#unified-player-store) | where credentials live |
+
+## At a glance
+
+* **Most owners need nothing more than the default mode.** Set `g_ownerGUID`,
+  then give admins a level with `ozgrant <level> <name>` from the server console.
+  No key, and nothing for the player to type.
+* **A public server with real admins should use mode 2** (`g_requireAdminAuth 2`).
+  It needs a private login key per admin, proved with `/ozauth`. The steps are in
+  [Provision an admin with a login key](#provision-an-admin-with-a-login-key-mode-2).
+* **Never treat a name, GUID, MAC address or other hardware ID as proof of identity.**
+  Modified clients can copy all of them.
+* **MAC fingerprints and the observe-only timing detector are evidence, not
+  verdicts.** Neither bans anyone automatically.
 
 ## What this protects
 
@@ -34,20 +48,32 @@ provisioning procedure below is that mode.
 Whatever the mode, the player database must be usable: a broken store refuses
 every admin rather than silently promoting people.
 
-This protects shrubbot authorization, its effective-level API, actor hierarchy,
-per-record permission checks, admin displays, and custom console-command
-execution. Anonymous players retain configured level-zero public permissions.
-**Do not give privileged flags or console-command templates to level zero.**
-The custom-template path additionally requires authentication, including for
-an explicitly configured level-zero template. Victims without authentication
-also do not inherit a copied GUID's higher-level hierarchy protection.
+**What the credential check protects:**
 
-This does **not** replace engine RCON authentication, referee passwords,
-trusted server Lua, localhost/listen-server authority, ban GUIDs, or XP/profile
-identity. Those are separate trust mechanisms. Keep RCON and referee secrets
-strong, and audit server configuration and Lua scripts. Setting
-`g_requireAdminAuth 0` deliberately restores legacy, GUID-only authorization;
-use only as an emergency owner-console migration option, not as a secure mode.
+* shrubbot authorisation, its effective-level API and actor hierarchy;
+* per-record permission checks and admin displays;
+* custom console-command execution.
+
+**Points to note:**
+
+* Anonymous players keep the public permissions of level zero.
+  **Do not give privileged flags or console-command templates to level zero.**
+* The custom-template path also requires authentication. That includes an
+  explicitly configured level-zero template.
+* A player without authentication does not inherit a copied GUID's higher-level
+  hierarchy protection.
+
+**What it does not replace:**
+
+* engine RCON authentication, referee passwords, trusted server Lua;
+* localhost or listen-server authority;
+* ban GUIDs, and XP or profile identity.
+
+These are separate trust mechanisms. Keep RCON and referee secrets strong, and
+audit server configuration and Lua scripts.
+
+`g_requireAdminAuth 0` restores legacy, GUID-only authorisation. Use it only as an
+emergency migration option from the owner console. It is not a secure mode.
 
 ## Provision an admin with a login key (mode 2)
 
@@ -66,11 +92,13 @@ the server console is the whole procedure and none of this applies.
    into the mod folder. It prints the **path, never the key**. Existing
    credentials are never overwritten (`oz_exportkey <GUID>` writes another
    copy of a stored key). Enrollment itself grants no shrubbot level or flags.
-4. Transfer that copy privately, then delete it from the server (the server
-   never reads it; startup reminds you while copies remain). Transfer it outside ET (for example authenticated SSH/SCP
-   or a trusted encrypted file transfer), to the verified admin. Do not put it
-   in a PK3, Git, chat, demo, report, web download mirror, userinfo, or a
-   cvar. Do not paste its bytes into a console command.
+4. Transfer that copy privately, then delete it from the server.
+   * The server never reads the copy. Startup reminds you while copies remain.
+   * Transfer it outside ET, for example by authenticated SSH/SCP or a trusted
+     encrypted file transfer, to the verified admin.
+   * Never put the key in a PK3, Git, chat, demo, report, web download mirror,
+     userinfo or a cvar.
+   * Never paste its bytes into a console command.
 5. On the admin's computer, put the transferred file in the game's `ozmod`
    folder (below), keeping its exact lowercase filename
    `admin-<server-scope>-<GUID>.key`, mode 600. Keep the binary bytes unchanged.

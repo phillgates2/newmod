@@ -1386,7 +1386,7 @@ static void Cmd_Kill_f_internal( gentity_t *ent, qboolean seasonReset ) {
 			return;
 		}
 		// NewMod, Arena.ai, 2026-12-05: no /kill during combat, for everyone
-		// (bots included). G_NM_MarkCombat covers trip mines and other explosives.
+		// (bots included). G_NM_MarkCombat covers explosives too.
 		if( g_slashKill.integer & SLASHKILL_NOCOMBAT ) {
 			int left = G_NM_CombatSecondsLeft( ent->client );
 			if( left > 0 ) {
@@ -1656,7 +1656,6 @@ qboolean SetTeam( gentity_t *ent, const char *s, qboolean force, weapon_t w1, we
 		if( !(g_weapons.integer & WPF_LANDMINES_TIMEOUT) ) {
 			G_FadeLandmines( ent );
 		}
-		G_FadeTripmines( ent );	// NewMod, 2026-12-05
 		G_FadeSatchels( ent );
 		G_FadeAirstrikes( ent );
 		G_FadeArties( ent );
@@ -3757,7 +3756,6 @@ extern "C" void G_ClassSteal_RemoveTools(gclient_t *client) {
 	COM_BitClear(client->ps.weapons, WP_DYNAMITE);
 	COM_BitClear(client->ps.weapons, WP_PLIERS);
 	COM_BitClear(client->ps.weapons, WP_LANDMINE);
-	COM_BitClear(client->ps.weapons, WP_TRIPMINE);	/* NewMod, 2026-12-05: engineer-only */
 	COM_BitClear(client->ps.weapons, WP_SMOKE_BOMB);
 	COM_BitClear(client->ps.weapons, WP_POISON_GAS);
 	COM_BitClear(client->ps.weapons, WP_SATCHEL);

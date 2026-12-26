@@ -572,6 +572,107 @@ def make_cap_texture(season: str, team: str, player_class: str) -> tuple[int, in
     return width, height, pixels
 
 
+# Centre x positions of the two seasonal helmet motifs (before the per-class
+# offset). Every class has its own motif in each season: see draw_class_motif.
+HELMET_MOTIF_X = {"christmas": (68, 188), "easter": (72, 184), "halloween": (74, 182), "newyear": (68, 188)}
+
+# Class -> season -> motif name. The table is the source for the README too.
+CLASS_MOTIFS = {
+    "soldier": {"christmas": "tree", "easter": "egg", "halloween": "pumpkin", "newyear": "firework"},
+    "medic": {"christmas": "wreath", "easter": "chick", "halloween": "ghost", "newyear": "balloon"},
+    "engineer": {"christmas": "snowflake", "easter": "bunny", "halloween": "bat", "newyear": "party_hat"},
+    "fieldops": {"christmas": "gift", "easter": "flower", "halloween": "skull", "newyear": "champagne"},
+    "cvops": {"christmas": "bell", "easter": "carrot", "halloween": "spider", "newyear": "clock"},
+}
+
+
+def draw_class_motif(pixels: list[tuple[int, int, int]], width: int, height: int, season: str,
+                     player_class: str, cx: int, cy: int, style: dict) -> None:
+    """Draw the season motif that belongs to this class at (cx, cy), about 14 px across."""
+    name = CLASS_MOTIFS[player_class][season]
+    ink = (25, 26, 24)
+    if name == "tree":
+        fill_polygon(pixels, width, height, [(cx, cy - 12), (cx - 8, cy + 3), (cx + 8, cy + 3)], (37, 82, 56))
+        fill_polygon(pixels, width, height, [(cx, cy - 6), (cx - 10, cy + 8), (cx + 10, cy + 8)], (30, 70, 47))
+        draw_rect(pixels, width, height, cx - 2, cy + 8, cx + 2, cy + 12, (96, 64, 38))
+    elif name == "wreath":
+        draw_ellipse(pixels, width, height, cx, cy, 8, 8, (37, 82, 56), fill=False)
+        draw_ellipse(pixels, width, height, cx, cy - 8, 2, 2, (165, 40, 40))
+    elif name == "snowflake":
+        snow = (222, 228, 218)
+        for dx, dy in ((8, 0), (4, 7), (-4, 7)):
+            draw_line(pixels, width, height, cx - dx, cy - dy, cx + dx, cy + dy, snow)
+    elif name == "gift":
+        draw_rect(pixels, width, height, cx - 7, cy - 5, cx + 7, cy + 7, (165, 40, 40))
+        draw_rect(pixels, width, height, cx - 1, cy - 5, cx + 1, cy + 7, style["trim"])
+        draw_rect(pixels, width, height, cx - 7, cy, cx + 7, cy + 1, style["trim"])
+    elif name == "bell":
+        fill_polygon(pixels, width, height, [(cx - 4, cy - 7), (cx + 4, cy - 7), (cx + 8, cy + 5), (cx - 8, cy + 5)], (187, 151, 66))
+        draw_ellipse(pixels, width, height, cx, cy + 6, 2, 2, (96, 64, 38))
+    elif name == "egg":
+        draw_ellipse(pixels, width, height, cx, cy, 5, 7, (140, 190, 235))
+        draw_rect(pixels, width, height, cx - 5, cy - 1, cx + 5, cy + 1, (240, 150, 190))
+    elif name == "chick":
+        draw_ellipse(pixels, width, height, cx, cy, 6, 5, (250, 225, 110))
+        fill_polygon(pixels, width, height, [(cx + 5, cy - 1), (cx + 9, cy + 1), (cx + 5, cy + 2)], (235, 130, 35))
+        paint_pixel(pixels, width, height, cx - 2, cy - 1, ink)
+    elif name == "bunny":
+        draw_ellipse(pixels, width, height, cx - 3, cy - 7, 1, 4, (234, 224, 204))
+        draw_ellipse(pixels, width, height, cx + 3, cy - 7, 1, 4, (234, 224, 204))
+        draw_ellipse(pixels, width, height, cx, cy, 5, 4, (234, 224, 204))
+    elif name == "flower":
+        for dx, dy in ((0, -4), (4, -1), (3, 3), (-3, 3), (-4, -1)):
+            draw_ellipse(pixels, width, height, cx + dx, cy + dy, 2, 2, (240, 150, 190))
+        draw_ellipse(pixels, width, height, cx, cy, 1, 1, (250, 225, 110))
+    elif name == "carrot":
+        fill_polygon(pixels, width, height, [(cx - 5, cy - 4), (cx + 5, cy - 4), (cx, cy + 8)], (235, 130, 35))
+        draw_line(pixels, width, height, cx, cy - 4, cx - 2, cy - 8, (37, 82, 56))
+        draw_line(pixels, width, height, cx, cy - 4, cx + 2, cy - 8, (37, 82, 56))
+    elif name == "pumpkin":
+        draw_ellipse(pixels, width, height, cx, cy, 7, 5, (235, 130, 35))
+        draw_rect(pixels, width, height, cx - 1, cy - 7, cx + 1, cy - 5, (37, 82, 56))
+        paint_pixel(pixels, width, height, cx - 3, cy - 1, ink)
+        paint_pixel(pixels, width, height, cx + 3, cy - 1, ink)
+    elif name == "ghost":
+        draw_ellipse(pixels, width, height, cx, cy - 2, 5, 5, (235, 235, 230))
+        draw_rect(pixels, width, height, cx - 5, cy - 2, cx + 5, cy + 4, (235, 235, 230))
+        paint_pixel(pixels, width, height, cx - 2, cy - 2, ink)
+        paint_pixel(pixels, width, height, cx + 2, cy - 2, ink)
+    elif name == "bat":
+        fill_polygon(pixels, width, height, [(cx, cy - 2), (cx - 9, cy - 5), (cx - 6, cy + 3), (cx - 2, cy + 1)], ink)
+        fill_polygon(pixels, width, height, [(cx, cy - 2), (cx + 9, cy - 5), (cx + 6, cy + 3), (cx + 2, cy + 1)], ink)
+        draw_ellipse(pixels, width, height, cx, cy, 2, 3, ink)
+    elif name == "skull":
+        draw_ellipse(pixels, width, height, cx, cy - 1, 5, 5, (235, 235, 230))
+        draw_rect(pixels, width, height, cx - 3, cy + 3, cx + 3, cy + 6, (235, 235, 230))
+        paint_pixel(pixels, width, height, cx - 2, cy - 1, ink)
+        paint_pixel(pixels, width, height, cx + 2, cy - 1, ink)
+    elif name == "spider":
+        draw_ellipse(pixels, width, height, cx, cy, 4, 4, ink)
+        for dx in (-7, 7):
+            draw_line(pixels, width, height, cx, cy, cx + dx, cy - 5, ink)
+            draw_line(pixels, width, height, cx, cy, cx + dx, cy + 5, ink)
+    elif name == "firework":
+        for dx, dy in ((8, 0), (6, 6), (0, 8), (-6, 6), (-8, 0), (-6, -6), (0, -8), (6, -6)):
+            draw_line(pixels, width, height, cx, cy, cx + dx, cy + dy, (240, 220, 120))
+    elif name == "balloon":
+        draw_ellipse(pixels, width, height, cx, cy - 3, 4, 5, (190, 35, 35))
+        draw_line(pixels, width, height, cx, cy + 2, cx - 2, cy + 8, (222, 228, 218))
+    elif name == "party_hat":
+        fill_polygon(pixels, width, height, [(cx, cy - 8), (cx - 5, cy + 4), (cx + 5, cy + 4)], (140, 70, 190))
+        paint_pixel(pixels, width, height, cx - 1, cy, (250, 225, 110))
+        paint_pixel(pixels, width, height, cx + 2, cy + 2, (250, 225, 110))
+    elif name == "champagne":
+        fill_polygon(pixels, width, height, [(cx - 5, cy - 6), (cx + 5, cy - 6), (cx, cy + 1)], (170, 170, 170))
+        draw_rect(pixels, width, height, cx - 1, cy + 1, cx + 1, cy + 7, (170, 170, 170))
+        draw_rect(pixels, width, height, cx - 4, cy + 7, cx + 4, cy + 8, (170, 170, 170))
+    elif name == "clock":
+        draw_ellipse(pixels, width, height, cx, cy, 6, 6, (222, 228, 218))
+        draw_ellipse(pixels, width, height, cx, cy, 6, 6, ink, fill=False)
+        draw_line(pixels, width, height, cx, cy, cx, cy - 4, ink)
+        draw_line(pixels, width, height, cx, cy, cx + 3, cy + 1, ink)
+
+
 def make_helmet_texture(season: str, team: str, player_class: str,
                         base_path: Path | None) -> bytes:
     if base_path is not None and base_path.is_file():
@@ -620,25 +721,10 @@ def make_helmet_texture(season: str, team: str, player_class: str,
     draw_class_emblem(pixels, width, height, player_class, 220, 107, style["accent"], shadow)
 
     offset = CLASSES.index(player_class) * 7 + (0 if team == "allied" else 11)
-    if season == "christmas":
-        for x in (68 + offset, 188 - offset):
-            draw_line(pixels, width, height, x - 4, 58, x + 4, 66, style["trim"], thickness=2)
-            draw_line(pixels, width, height, x - 4, 66, x + 4, 58, style["trim"], thickness=2)
-            draw_line(pixels, width, height, x, 55, x, 69, style["secondary"])
-    elif season == "easter":
-        # The crown stays clean: the ears ride above it as the easter_ears
-        # accessory mesh, so only the painted egg motifs remain here.
-        for x in (72 + offset, 184 - offset):
-            draw_ellipse(pixels, width, height, x, 63, 5, 8, style["accent"])
-            draw_line(pixels, width, height, x - 4, 63, x + 4, 63, style["trim"], thickness=2)
-            draw_line(pixels, width, height, x - 3, 59, x + 3, 59, style["secondary"])
-    elif season == "halloween":
-        for x in (74 + offset, 182 - offset):
-            draw_ellipse(pixels, width, height, x, 63, 7, 6, style["accent"])
-            draw_rect(pixels, width, height, x - 4, 62, x - 2, 64, shadow)
-            draw_rect(pixels, width, height, x + 2, 62, x + 4, 64, shadow)
-            draw_line(pixels, width, height, x - 3, 68, x + 3, 68, shadow, thickness=2)
-    else:
+    left, right = HELMET_MOTIF_X[season]
+    for x in (left + offset, right - offset):
+        draw_class_motif(pixels, width, height, season, player_class, x, 63, style)
+    if season == "newyear":
         draw_sparkler(pixels, width, height, (70, 80), (101, 37), style)
         draw_sparkler(pixels, width, height, (186, 80), (155, 37), style)
 

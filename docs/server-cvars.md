@@ -965,7 +965,7 @@ Default is 1
 
 **g_slashKill [integer]**
 
-/kill rules bit field; see Bit-flag settings. 8 = disabled, 64 = not 3 s after being hit, 256 = not during combat (everyone, incl. trip mines).
+/kill rules bit field; see Bit-flag settings. 8 = disabled, 64 = not 3 s after being hit, 256 = not during combat (everyone).
 
 Default is 0
 
@@ -1058,12 +1058,6 @@ Default is 75
 **g_throwKnifeWait [integer]**
 
 The minimum number of seconds between thrown-knife throws; the server enforces a 0.2 second floor so knife-throw binds cannot be spammed.
-
-Default is 2
-
-**g_tripmines [integer]**
-
-Laser tripmines each engineer may have placed at once (default 2); 0 = engineers get no tripmine.
 
 Default is 2
 
