@@ -1017,15 +1017,7 @@ void G_AddClassSpecificTools(gclient_t *client) {
 				GetWeaponTableData(WP_LANDMINE)->defaultStartingClip,
 				qfalse );
 			/* NewMod, 2026-12-05: the Jaymod Bouncing Betty / poison-gas mines
-			 * are now types of WP_LANDMINE (alt-fire or /minetype cycles), and
-			 * the laser tripmine is an engineer-only tool gated by g_tripmines. */
-			if ( g_tripmines.integer > 0 ) {
-				AddWeaponToPlayer( client,
-					WP_TRIPMINE,
-					GetWeaponTableData(WP_TRIPMINE)->defaultStartingAmmo,
-					GetWeaponTableData(WP_TRIPMINE)->defaultStartingClip,
-					qfalse );
-			}
+			 * are now types of WP_LANDMINE (alt-fire or /minetype cycles). */
 			if(  client->sess.skillBits[SK_ENGINEER] & (1<<4) )
 				client->ps.powerups[PW_FLAKJACKET] = INT_MAX;
 			break;
@@ -3372,7 +3364,6 @@ void ClientDisconnect( int clientNum ) {
 	if( !(g_weapons.integer & WPF_LANDMINES_TIMEOUT) ) {
 		G_FadeLandmines( ent );
 	}
-	G_FadeTripmines( ent );	// NewMod, 2026-12-05
 	G_FadeSatchels( ent );
 	G_FadeAirstrikes( ent );
 	G_FadeArties( ent );

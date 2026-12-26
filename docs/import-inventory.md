@@ -226,7 +226,6 @@ equivalent firing, damage, media, animations, selection or network behavior.
 | `WP_STEN` | 10 | 10 | 10 | 10 |
 | `WP_STG44` | 53 | — | — | 53 |
 | `WP_THOMPSON` | 8 | 8 | 8 | 8 |
-| `WP_TRIPMINE` | — | 29 | 29 | — |
 | `WP_VENOM` | 59 | — | — | 59 |
 
 The experimental shared adrenaline weapon is NewMod ID 63 and is not

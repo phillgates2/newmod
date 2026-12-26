@@ -37,7 +37,7 @@ int weapBanksMultiPlayer[MAX_WEAP_BANKS_MP][MAX_WEAPS_IN_BANK_MP] = {
 	{WP_GRENADE_LAUNCHER,	WP_GRENADE_PINEAPPLE,	0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_MEDIC_SYRINGE,		WP_PLIERS,				WP_SMOKE_MARKER,		WP_SMOKE_BOMB,		WP_POISON_GAS,		0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_DYNAMITE,			WP_MEDKIT,				WP_AMMO,				WP_SATCHEL,				WP_SATCHEL_DET,			0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
-	{WP_LANDMINE,			WP_MEDIC_ADRENALINE,	WP_ADRENALINE_SHARE,			WP_TRIPMINE,		0,	/* NewMod, 2026-12-05: mine types are a WP_LANDMINE mode */						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
+	{WP_LANDMINE,			WP_MEDIC_ADRENALINE,	WP_ADRENALINE_SHARE,			0,		0,	/* NewMod, 2026-12-05: mine types are a WP_LANDMINE mode */						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{WP_BINOCULARS,			0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 	{0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,						0,		0,	0},
 };
@@ -1320,9 +1320,12 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 	static const struct {
 		weapon_t weapon;
 		const char *skinPath;
+		const char *iconPath;	// NewMod: seasonal HUD icon (NULL = none)
 	} seasonalMedia[] = {
-		{ WP_THOMPSON, "models/weapons2/thompson/seasonal_%s.skin" },
-		{ WP_MP40, "models/weapons2/mp40/seasonal_%s.skin" },
+		{ WP_THOMPSON, "models/weapons2/thompson/seasonal_%s.skin",
+			"icons/iconw_thompson_seasonal_%s" },
+		{ WP_MP40, "models/weapons2/mp40/seasonal_%s.skin",
+			"icons/iconw_mp40_seasonal_%s" },
 		{ WP_AMMO, "models/multiplayer/ammopack/seasonal_%s.skin" },
 		{ WP_MEDKIT, "models/multiplayer/medpack/seasonal_%s.skin" }
 	};
@@ -1339,6 +1342,18 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 			}
 			for( viewType = 0; viewType < W_NUM_TYPES; ++viewType ) {
 				weapon->weaponModel[viewType].seasonSkins[season] = skin;
+			}
+			/* NewMod: keep the HUD weapon icon in step with the seasonal
+			 * first-person skin so the hud no longer shows the grey weapon
+			 * while the view model wears the season texture. */
+			if( seasonalMedia[i].iconPath ) {
+				qhandle_t icon = trap_R_RegisterShaderNoMip(
+					va( seasonalMedia[i].iconPath, seasonNames[season] ) );
+				if( !icon ) {
+					CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal icon '%s'\n",
+						va( seasonalMedia[i].iconPath, seasonNames[season] ) );
+				}
+				weapon->seasonIcons[season] = icon;
 			}
 		}
 	}
@@ -3447,7 +3462,6 @@ void CG_FinishWeaponChange(int lastweap, int newweap) {
 		case WP_SMOKE_BOMB:
 		case WP_POISON_GAS:
 		case WP_MOLOTOV:
-		case WP_TRIPMINE:
 		case WP_MAPMORTAR:
 		case WP_SATCHEL:
 		case WP_SATCHEL_DET:
@@ -4380,7 +4394,6 @@ void CG_OutOfAmmoChange( qboolean allowforceswitch ) {
 			case WP_SMOKE_BOMB:
 			case WP_POISON_GAS:
 			case WP_MOLOTOV:
-			case WP_TRIPMINE:
 			case WP_MAPMORTAR:
 				// CHRUKER: b021 - Actually use a SMG first if we got it
 				// CHRUKER: b021 - Make sure we don't reselect the panzer. (That took me a while to figure that out :-)
@@ -4929,7 +4942,6 @@ void CG_FireWeapon( centity_t *cent, int event, qboolean arty ) {
 		case WP_SMOKE_BOMB:
 		case WP_POISON_GAS:
 		case WP_MOLOTOV:
-		case WP_TRIPMINE:
 		case WP_MAPMORTAR:
 			if ( es->apos.trBase[0] > 0) {
 				return;
@@ -5446,7 +5458,6 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, in
 	case WP_LANDMINE:
 	case WP_LANDMINE_BBETTY:
 	case WP_LANDMINE_PGAS:
-	case WP_TRIPMINE:		// NewMod, 2026-12-05: laser tripmine blast
 	case WP_MORTAR_SET:
 	case WP_MORTAR2_SET:
 		sfx2range = 1200;
@@ -5457,7 +5468,7 @@ void CG_MissileHitWall( int weapon, int clientNum, vec3_t origin, vec3_t dir, in
 			sfx =		cgs.media.sfx_satchelexp;
 			sfx2 =		cgs.media.sfx_satchelexpDist;
 		}
-		else if( weapon == WP_LANDMINE || weapon == WP_TRIPMINE ) {
+		else if( weapon == WP_LANDMINE ) {
 			sfx =		cgs.media.sfx_landmineexp;
 			sfx2 =		cgs.media.sfx_landmineexpDist;
 		}

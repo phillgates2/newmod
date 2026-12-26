@@ -677,6 +677,7 @@ typedef struct weaponInfo_s {
 	int				deathBySoundFarNum;
 
 	qhandle_t		weaponIcon[2];		//----(SA)	[0] is weap icon, [1] is highlight icon
+	qhandle_t		seasonIcons[NM_SEASON_COUNT];	// NewMod: seasonal HUD icons, 0 = normal icon
 	qhandle_t		ammoIcon;
 
 	qhandle_t		missileModel[3];	// cs: changed from [2]. calls like missileModel[TEAM_ALLIES] were out of bounds!
@@ -1347,7 +1348,6 @@ typedef struct {
 
 	qhandle_t	railRingsShader;
 	qhandle_t	railCoreShader;
-	qhandle_t	tripmineLaserShader;	// NewMod, 2026-12-05
 	qhandle_t	ropeShader;
 
 	qhandle_t	friendShader;

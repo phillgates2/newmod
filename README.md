@@ -40,8 +40,7 @@ Overzealous is not an official No Quarter, Jaymod, Oz or ET: Legacy release.
   and more. Their first-person and 3rd-person models (`.md3`/`.mdc`),
   skins, weapon configs, sound effects, and weapon icons have been
   imported from the WET-NoQuarter source into `pak/` and calibrated to
-  match the `.weap` file references. The engineer laser tripmine,
-  poison-gas grenade, adrenaline-share syringe, and the Bouncing Betty and
+  match the `.weap` file references. The poison-gas grenade, adrenaline-share syringe, and the Bouncing Betty and
   poison-gas landmine types are Jaymod-sourced additions. ET:Legacy
   networks exactly 64 weapon slots, so the M97 is merged into the shotgun,
   the molotov is a type of the frag-grenade slot (off by default), and the
@@ -306,26 +305,12 @@ are combined with the server's existing settings; these numbers intentionally
   `g_slashKillCombatTime` seconds (default 5, range 1-300) after damaging an
   enemy player or being damaged by one. Every weapon counts because the check
   sits in the game's damage code, so this includes grenades, dynamite,
-  landmines, **trip mines**, artillery, mortar, fire and poison. When a trip
-  mine hurts an enemy, both the mine's owner and the victim count as in combat.
+  landmines, artillery, mortar, fire and poison.
   Teammate, self and world damage do not count. The older bit `64` only
   blocks `/kill` for 3 seconds after *taking* damage.
 
-### Engineer tripmines and landmine types
+### Engineer landmine types
 
-* Engineers carry a **laser tripmine** while `g_tripmines` is above 0
-  (default `2` = mines each engineer may have placed at once; `0` turns
-  tripmines off). Aim at a nearby wall or floor and fire to stick it there.
-  After 4 seconds it arms and projects a laser up to 400 units straight out
-  from the surface. **Everyone sees the laser** (spectators too): red for Axis
-  mines, blue for Allied mines. An enemy who breaks the beam sets it off
-  (300 damage, 300 radius). The owner and teammates can walk through it.
-* Placing a tripmine uses engineer charge like a landmine. Enemy engineers
-  defuse it with pliers (4 Explosives XP); the owner can pick it back up.
-  Tripmines disappear when their owner leaves or changes team.
-* Tripmine damage is combat for `g_slashKill 256`: the owner and the victim
-  both count as in combat. It follows the landmine friendly-fire and
-  complaint settings.
 * **Landmine types:** with landmines selected, alt-fire (`+attack2`) cycles
   Standard -> Bouncing Betty -> Poison gas. `/minetype standard|betty|gas`
   picks one directly. The selected type is what the next landmine you plant
@@ -353,7 +338,7 @@ taken away from anyone holding it when the cvar changes mid-game.
   (= Jaymod M97) and Johnson. Scoped, deployed and silenced modes follow
   their base weapon.
 * `g_weaponsOff2` (default `4096`): grenades, rifle grenades, dynamite, the
-  three landmine types, satchel, tripmine, smoke and poison-gas grenades,
+  three landmine types, satchel, smoke and poison-gas grenades,
   **molotov**, airstrike, artillery, binoculars, all syringes, health and
   ammo packs, pliers, the kick and throwing knives.
 * **Molotov** (Jaymod) is off by default (that is the 4096). Set

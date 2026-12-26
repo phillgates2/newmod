@@ -783,59 +783,57 @@ typedef enum weapon_s
 	WP_ARTY,				// 13 - Arty shell, also it's ammo sents airstrike/arty availability to client
 	WP_SILENCER,			// 14 - P08 with silencer on
 	WP_DYNAMITE,			// 15 - Dynamite pack
-	/* NewMod, 2026-12-05: slots 16/17 used to be the effect-only IDs
-	 * WP_SMOKETRAIL/VERYBIGEXPLOSION, which never sit in a player's inventory.
-	 * They moved to the entity-only range below so these two networked
-	 * inventory bits can carry real weapons. */
-	WP_TRIPMINE,			// 16 - engineer laser tripmine (g_tripmines)
-	WP_POISON_GAS,			// 17 - Jaymod thrown poison-gas grenade (covert ops)
-	WP_MEDKIT,				// 18 - Medkit 'launcher'
-	WP_BINOCULARS,			// 19 - Binoculars
-	WP_PLIERS,				// 20 - Enineer's pliers to build/repair/plant/disarm stuff
-	WP_SMOKE_MARKER,		// 21 - Airstrike marker smoke grenade
-	WP_KAR98,				// 22 - Engineer's K43
-	WP_CARBINE,				// 23 - Engineer's M1 Garand
-	WP_GARAND,				// 24 - Covert's M1 Garand
-	WP_LANDMINE,			// 25 - landmine
-	WP_SATCHEL,				// 26 - satchel 'launcher'
-	WP_SATCHEL_DET,			// 27 - satchel detonator
-	WP_SMOKE_BOMB,			// 28 - Covert's smoke grenade
-	WP_MOBILE_MG42,			// 29 - Mobile MG42
-	WP_K43,					// 30 - Covert's K43
-	WP_FG42,				// 31 - FG42
-	WP_DUMMY_MG42,          // 32 - storing heat on mounted mg42s
-	WP_MORTAR,				// 33 - Allied Mortar
-	WP_AKIMBO_COLT,			// 34 - akimbo colts
-	WP_AKIMBO_LUGER,		// 35 - akimbo lugers
-	WP_GPG40,				// 36 - Grenade launcher for K43
-	WP_M7,					// 37 - grenade launcher for M1 Garand
-	WP_SILENCED_COLT,		// 38 - Colt with silencer on
-	WP_GARAND_SCOPE,		// 39 - Active scoped M1 Garand
-	WP_K43_SCOPE,			// 40 - Active scoped K43
-	WP_FG42SCOPE,			// 41 - Active scoped FG42
-	WP_MORTAR_SET,			// 42 - deployed mortar
-	WP_MEDIC_ADRENALINE,	// 43 - adrenaline syringe
-	WP_AKIMBO_SILENCEDCOLT,	// 44 - akimbo silenced colts
-	WP_AKIMBO_SILENCEDLUGER,// 45 - akimbo silenced lugers
-	WP_MOBILE_MG42_SET,		// 46 - deployed MG42
-	WP_SHOTGUN,				// 47 - Winchester Model 1897 12-gauge
-	WP_KNIFE_KABAR,			// 48 - US KABAR Combat Knife
-	WP_MOBILE_BROWNING,		// 49 - Browning .30 Light Machinegun
-	WP_MOBILE_BROWNING_SET,	// 50 - (as above with bipod deployed)
-	WP_BAR,					// 51 - Browning Automatic Rifle
-	WP_BAR_SET,				// 52 - (as above with bipod deployed)
-	WP_STG44,				// 53 - Sturmgewehr 44 Assault Rifle
-	WP_JOHNSON,				// 54 - Johnson
-	WP_BAZOOKA,				// 55 - M1 Bazooka Anti-Tank
-	WP_MP34,				// 56 - Solothurn S1-100 SMG
-	WP_MORTAR2,				// 57 - Axis mortar
-	WP_MORTAR2_SET,			// 58 - deployed Axis mortar
-	WP_VENOM,				// 59 - Venom machinegun
-	WP_POISON_SYRINGE,		// 60 - poisoned syringe
-	WP_FOOTKICK,			// 61 - foot kicking
-	WP_JOHNSON_SCOPE,		// 62
+	/* NewMod, 2026-12-05: WP_POISON_GAS and the rest of the inventory slots
+	 * are real weapons; effect-only IDs live in the entity-only range below. */
+	WP_POISON_GAS,			// 16 - Jaymod thrown poison-gas grenade (covert ops)
+	WP_MEDKIT,				// 17 - Medkit 'launcher'
+	WP_BINOCULARS,			// 18 - Binoculars
+	WP_PLIERS,				// 19 - Enineer's pliers to build/repair/plant/disarm stuff
+	WP_SMOKE_MARKER,		// 20 - Airstrike marker smoke grenade
+	WP_KAR98,				// 21 - Engineer's K43
+	WP_CARBINE,				// 22 - Engineer's M1 Garand
+	WP_GARAND,				// 23 - Covert's M1 Garand
+	WP_LANDMINE,			// 24 - landmine
+	WP_SATCHEL,				// 25 - satchel 'launcher'
+	WP_SATCHEL_DET,			// 26 - satchel detonator
+	WP_SMOKE_BOMB,			// 27 - Covert's smoke grenade
+	WP_MOBILE_MG42,			// 28 - Mobile MG42
+	WP_K43,					// 29 - Covert's K43
+	WP_FG42,				// 30 - FG42
+	WP_DUMMY_MG42,          // 31 - storing heat on mounted mg42s
+	WP_MORTAR,				// 32 - Allied Mortar
+	WP_AKIMBO_COLT,			// 33 - akimbo colts
+	WP_AKIMBO_LUGER,		// 34 - akimbo lugers
+	WP_GPG40,				// 35 - Grenade launcher for K43
+	WP_M7,					// 36 - grenade launcher for M1 Garand
+	WP_SILENCED_COLT,		// 37 - Colt with silencer on
+	WP_GARAND_SCOPE,		// 38 - Active scoped M1 Garand
+	WP_K43_SCOPE,			// 39 - Active scoped K43
+	WP_FG42SCOPE,			// 40 - Active scoped FG42
+	WP_MORTAR_SET,			// 41 - deployed mortar
+	WP_MEDIC_ADRENALINE,	// 42 - adrenaline syringe
+	WP_AKIMBO_SILENCEDCOLT,	// 43 - akimbo silenced colts
+	WP_AKIMBO_SILENCEDLUGER,// 44 - akimbo silenced lugers
+	WP_MOBILE_MG42_SET,		// 45 - deployed MG42
+	WP_SHOTGUN,				// 46 - Winchester Model 1897 12-gauge
+	WP_KNIFE_KABAR,			// 47 - US KABAR Combat Knife
+	WP_MOBILE_BROWNING,		// 48 - Browning .30 Light Machinegun
+	WP_MOBILE_BROWNING_SET,	// 49 - (as above with bipod deployed)
+	WP_BAR,					// 50 - Browning Automatic Rifle
+	WP_BAR_SET,				// 51 - (as above with bipod deployed)
+	WP_STG44,				// 52 - Sturmgewehr 44 Assault Rifle
+	WP_JOHNSON,				// 53 - Johnson
+	WP_BAZOOKA,				// 54 - M1 Bazooka Anti-Tank
+	WP_MP34,				// 55 - Solothurn S1-100 SMG
+	WP_MORTAR2,				// 56 - Axis mortar
+	WP_MORTAR2_SET,			// 57 - deployed Axis mortar
+	WP_VENOM,				// 58 - Venom machinegun
+	WP_POISON_SYRINGE,		// 59 - poisoned syringe
+	WP_FOOTKICK,			// 60 - foot kicking
+	WP_JOHNSON_SCOPE,		// 61
 	/* NewMod, Arena.ai, 2026-11-21: last NQ inventory bit, Jaymod-inspired. */
-	WP_ADRENALINE_SHARE,	// 63
+	WP_ADRENALINE_SHARE,	// 62
+	WP_UNUSED,				// 63 - unused inventory slot (keeps entity-only IDs at MAX_WEAPONS)
 
 	/*
 	 * NewMod, 2026-12-05: ENTITY-ONLY weapon IDs (>= MAX_WEAPONS).
@@ -847,6 +845,8 @@ typedef enum weapon_s
 	 * lookups and as indexes into the mod's own WP_NUM_WEAPONS-sized tables.
 	 * Use IS_INVENTORY_WEAPON() before touching playerState arrays.
 	 */
+	/* NewMod, 2026-12-20: inventory slot 63 is intentionally unused, so the
+	 * entity-only range still starts exactly at MAX_WEAPONS. */
 	WP_M97,					// 64 - parked: merged into WP_SHOTGUN (same Winchester M1897)
 	WP_SMOKETRAIL,			// 65 - Smoke on arty hit as well as it's explosion (effect only)
 	WP_LANDMINE_BBETTY,		// 66 - parked: now a WP_LANDMINE type (LANDMINE_TYPE_BBETTY)
@@ -880,8 +880,7 @@ typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
  * The import originally widened MAX_WEAPONS to 128 and appended the Jaymod
  * weapons at 64..70. The engine's playerState_t cannot be widened, so:
  *
- *   WP_TRIPMINE        (16)  engineer laser tripmine (inventory)
- *   WP_POISON_GAS      (17)  Jaymod thrown poison-gas grenade (inventory)
+ *   WP_POISON_GAS      (16)  Jaymod thrown poison-gas grenade (inventory)
  *   WP_LANDMINE_BBETTY (66)  -> WP_LANDMINE with LANDMINE_TYPE_BBETTY
  *   WP_LANDMINE_PGAS   (67)  -> WP_LANDMINE with LANDMINE_TYPE_PGAS
  *   WP_M97             (64)  -> WP_SHOTGUN (the same Winchester M1897)
@@ -952,7 +951,6 @@ typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
 #define WOF2_BBETTY				64			// Bouncing Betty landmine type (Jaymod)
 #define WOF2_PGAS				128			// poison-gas landmine type (Jaymod)
 #define WOF2_SATCHEL			256			// (+ detonator)
-#define WOF2_TRIPMINE			512			// laser tripmine (Jaymod)
 #define WOF2_SMOKE_BOMB			1024		// covert ops smoke grenade
 #define WOF2_POISON_GAS			2048		// poison-gas grenade (Jaymod)
 #define WOF2_MOLOTOV			4096		// molotov grenade type (Jaymod); OFF by default
@@ -968,7 +966,7 @@ typedef char nm_engine_inventory_is_64[(MAX_WEAPONS == 64) ? 1 : -1];
 #define WOF2_PLIERS				4194304
 #define WOF2_FOOTKICK			8388608		// kick (NQ)
 #define WOF2_THROWING_KNIVES	16777216	// knife alt-fire throw (NQ)
-#define WOF2_ALL				33554431	// every WOF2_ bit above
+#define WOF2_ALL				33553919	// every WOF2_ bit above (512 is unused since the tripmine removal)
 #define WOF2_DEFAULT			"4096"		// g_weaponsOff2 default: molotov off
 
 /* Which bit (and which cvar: 1 or 2) switches this weapon ID. 0 = none. */
@@ -1107,8 +1105,7 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 		(w) == WP_MORTAR			|| (w) == WP_MORTAR_SET		|| \
 		(w) == WP_MORTAR2			|| (w) == WP_MORTAR2_SET		|| \
 		(w) == WP_DYNAMITE			|| (w) == WP_LANDMINE			|| \
-		(w) == WP_SATCHEL			|| (w) == WP_SATCHEL_DET		|| \
-		(w) == WP_TRIPMINE )
+		(w) == WP_SATCHEL			|| (w) == WP_SATCHEL_DET )
 
 // This is used in CG_ClassSkillForPosition and in some #defines here
 #define IS_HEAVY_WEAPON(w)	\
@@ -1201,8 +1198,7 @@ void BG_ClipVelocity( vec3_t in, vec3_t normal, vec3_t out, float overbounce );
 		w == WP_ADRENALINE_SHARE	|| \
 		w == WP_PLIERS				|| w == WP_MEDKIT				|| \
 		w == WP_AMMO				|| w == WP_BINOCULARS			|| \
-		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE		|| \
-		w == WP_TRIPMINE )
+		w == WP_SMOKE_MARKER		|| w == WP_POISON_SYRINGE )
 
 #define IS_SILENCED_WEAPON(w) \
 	(	w == WP_STEN				|| \
@@ -1606,7 +1602,6 @@ typedef enum {
 	MOD_M97,				// 76 - M97 shotgun
 	MOD_POISON_GAS,		// 77 - poison gas (thrown grenade or landmine)
 	MOD_MOLOTOV,			// 78 - Jaymod molotov fire grenade
-	MOD_TRIPMINE,			// 79 - Jaymod trip mine
 
 	MOD_NUM_MODS
 
@@ -1791,7 +1786,6 @@ typedef enum {
 	IL_AMMO_LANDMINE_BBETTY,
 	IL_AMMO_LANDMINE_PGAS,
 	IL_WEAPON_MOLOTOV,
-	IL_WEAPON_TRIPMINE,
 	IL_WEAPON_MAPMORTAR,
 	IL_NUM_ITEMS
 } itemIndex_t;
@@ -2779,7 +2773,6 @@ void PM_TraceAll( trace_t *trace, vec3_t start, vec3_t end );
 extern float chargeCost_Repair[NUM_SKILL_LEVELS];
 extern float chargeCost_Construct[NUM_SKILL_LEVELS];
 extern float chargeCost_Landmine[NUM_SKILL_LEVELS];
-extern float chargeCost_Tripmine[NUM_SKILL_LEVELS];	// NewMod: engineer laser tripmine
 extern float chargeCost_Dynamite[NUM_SKILL_LEVELS];
 extern float chargeCost_Satchel[NUM_SKILL_LEVELS];
 extern float chargeCost_Smoke[NUM_SKILL_LEVELS];

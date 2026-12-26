@@ -904,62 +904,6 @@ static void CG_DrawMineMarkerFlag( centity_t *cent, refEntity_t *ent, const weap
 extern void CG_ScanForCrosshairMine(centity_t *cent);
 void CG_ScanForCrosshairDynamite(centity_t *cent);
 
-/*
-===============
-CG_TripmineLaser
-
-NewMod, 2026-12-05: the visible tripwire of an armed engineer tripmine.
-Axis = red, Allies = blue; everyone sees it.
-===============
-*/
-static void CG_TripmineLaser( centity_t *cent ) {
-	refEntity_t		beam;
-	entityState_t	*s1 = &cent->currentState;
-	vec3_t			dir;
-	float			pulse;
-
-	memset( &beam, 0, sizeof(beam) );
-
-	VectorCopy( s1->angles2, dir );
-	if ( VectorNormalize( dir ) == 0 ) {
-		return;
-	}
-	VectorMA( cent->lerpOrigin, 2.f, dir, beam.origin );
-	VectorCopy( s1->origin2, beam.oldorigin );
-	if ( DistanceSquared( beam.origin, beam.oldorigin ) < 1.f ) {
-		return;
-	}
-
-	AxisClear( beam.axis );
-	beam.reType = RT_RAIL_CORE;
-	beam.customShader = cgs.media.tripmineLaserShader ? cgs.media.tripmineLaserShader : cgs.media.railCoreShader;
-	beam.frame = 2;		// width
-	beam.radius = 64;	// texture tile length
-	beam.renderfx = RF_NOSHADOW;
-
-	// gentle flicker so the beam reads as a live laser
-	pulse = 0.85f + 0.15f * sin( (cg.time + s1->number * 97) * 0.012f );
-
-	if ( s1->teamNum == TEAM_AXIS ) {
-		beam.shaderRGBA[0] = (byte)(255 * pulse);
-		beam.shaderRGBA[1] = (byte)(30 * pulse);
-		beam.shaderRGBA[2] = (byte)(30 * pulse);
-	}
-	else if ( s1->teamNum == TEAM_ALLIES ) {
-		beam.shaderRGBA[0] = (byte)(40 * pulse);
-		beam.shaderRGBA[1] = (byte)(110 * pulse);
-		beam.shaderRGBA[2] = (byte)(255 * pulse);
-	}
-	else {
-		beam.shaderRGBA[0] = (byte)(255 * pulse);
-		beam.shaderRGBA[1] = (byte)(255 * pulse);
-		beam.shaderRGBA[2] = (byte)(255 * pulse);
-	}
-	beam.shaderRGBA[3] = 255;
-
-	trap_R_AddRefEntityToScene( &beam );
-}
-
 static void CG_Missile( centity_t *cent ) {
 	refEntity_t			ent;
 	entityState_t		*s1 = &cent->currentState;
@@ -1158,28 +1102,6 @@ static void CG_Missile( centity_t *cent ) {
 			ent.origin[2] -= 8;
 			ent.oldorigin[2] -= 8;
 		}
-	}
-
-	/* NewMod, 2026-12-05: engineer laser tripmine. The mine sits flat on
-	 * the surface it was stuck to (angles2 = surface normal) and, once armed
-	 * (modelindex2), projects a team-coloured laser to origin2. The laser is
-	 * drawn for every player and spectator so it can be seen and avoided. */
-	if ( cent->currentState.weapon == WP_TRIPMINE && cent->currentState.eType == ET_MISSILE ) {
-		VectorCopy( s1->angles2, ent.axis[0] );
-		if ( VectorNormalize( ent.axis[0] ) == 0 ) {
-			VectorSet( ent.axis[0], 0, 0, 1 );
-		}
-		RotateAroundDirection( ent.axis, 0 );
-		AxisToAngles( ent.axis, cent->lerpAngles );
-
-		if ( ent.hModel ) {
-			CG_AddRefEntityWithPowerups( &ent, s1->powerups, TEAM_FREE, s1, vec3_origin );
-		}
-
-		if ( s1->modelindex2 ) {
-			CG_TripmineLaser( cent );
-		}
-		return;
 	}
 
 	// convert direction of travel into axis

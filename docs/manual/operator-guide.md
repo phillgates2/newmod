@@ -43,10 +43,7 @@ levels 1 and 2, and a fully submerged throw is cancelled. Impact damage scales
 with impact speed and is capped. Thrown knives use NewMod's item path and can
 be recovered during the recovery window.
 
-The tripmine keeps its established arming, detection, damage and beam behavior,
-but its mounting-wall overlap no longer detonates it on the first server tick;
-the four-second arming delay is unchanged. It now uses cleared Silent models,
-skin, selected icon and set sound. Bouncing Betty uses 275 splash damage and a
+Bouncing Betty uses 275 splash damage and a
 275-unit radius. Poison-gas mines now have a 450-unit pulse radius and a
 900-unit expanding cloud; thrown poison gas is unchanged. The exit credits
 retain required source acknowledgements and close with a visitor thank-you and
@@ -665,7 +662,7 @@ Gameplay is unchanged from 0.5.
 
 0.5 is a presentation release: the menu, credits screens and background art
 were rebuilt. Gameplay is unchanged from 0.4. Defaults leave an existing game
-the same, except that engineers still carry a tripmine.
+the same.
 
 | Change | What you see |
 | --- | --- |
@@ -688,8 +685,7 @@ guide.
 | Feature | How to use it | Default |
 | --- | --- | --- |
 | Medics without adrenaline | Add `32768` to `g_medics` (`set g_medics 32833`). | off |
-| No `/kill` during combat | Add `256` to `g_slashKill`; length `g_slashKillCombatTime` seconds. Trip mines, landmines and other explosives count as combat. | off, 5 s |
-| Engineer laser tripmines (Jaymod) | `g_tripmines` = mines each engineer may have placed at once; `0` removes them. The laser is visible to everyone. | 2 |
+| No `/kill` during combat | Add `256` to `g_slashKill`; length `g_slashKillCombatTime` seconds. Landmines and other explosives count as combat. | off, 5 s |
 | Landmine types (Jaymod) | Alt-fire with landmines, or `/minetype standard\|betty\|gas`: standard, Bouncing Betty, poison gas. | standard |
 | Covert ops poison-gas grenade (Jaymod) | Given to covert ops in its own slot. | on |
 | Underwater landmines | Add `64` to `g_weapons`: mines resting on the floor under water can be armed and defused. | off |
@@ -712,7 +708,7 @@ Main features:
 * **No Quarter gameplay**: classes, skills and XP, the NQ weapon set, and NQ's
   game types, including map voting (`g_gametype 6`).
 * **Weapons**: the NQ weapon set in ET:Legacy's 64 networked weapon slots,
-  plus Jaymod-sourced additions: the engineer laser tripmine, the covert ops
+  plus Jaymod-sourced additions: the covert ops
   poison-gas grenade, the adrenaline-share syringe, and Bouncing Betty and
   poison-gas landmine types (alt-fire with landmines or `/minetype`), which
   `g_weapons` bit 64 lets engineers arm on the ground under water. The M97
@@ -735,7 +731,7 @@ Main features:
 * **Experimental medic tools**: the shared adrenaline syringe and `/adrenother`
   (`g_medics` bits 8192 and 16384). Bit 32768 removes adrenaline from medics.
 * **No /kill during combat**: `g_slashKill` bit 256, for everyone, including
-  trip mine and other explosive damage.
+  landmine and other explosive damage.
 * **Bots**: Omni-Bot support with `bots` and `difficulty` votes, when built
   with `WITH_OMNIBOT=1`.
 * **Lua**: the ET/NQ Lua API (`lua_modules`). Part III lists its functions and
@@ -836,14 +832,13 @@ owner and never replaces an existing key. Every action is written to the log.
    `admin-<scope>-<GUID>.key` from `~/.overzealous-private` (Windows:
    `%LOCALAPPDATA%\Overzealous-private`) into their game's `ozmod` folder;
    the new client moves it itself the first time they type `/ozauth`.
-7. **Builds from 2026-12-05 on (tripmines and later) change the weapon
-   numbering.** Server and clients must use the same PK3: keep `sv_pure 1`
+7. **Builds from 2026-12-05 on change the weapon numbering.** Server and clients must use the same PK3: keep `sv_pure 1`
    and allow downloads so players get the new `overzealous-all.pk3`
    automatically, and delete older Overzealous PK3s from the server. Saved
    `oz_weapons.cfg` limits are by name and keep working.
 8. New cvars keep the old game unless you set them: `g_weaponsOff 0`,
-   `g_weaponsOff2 4096` (only the molotov off) and `g_tripmines 2`. Add them
-   to your server config to make the choice explicit.
+   `g_weaponsOff2 4096` (only the molotov off). Add them to your server
+   config to make the choice explicit.
 
 ## 4. Managing admins
 
@@ -963,12 +958,8 @@ restrict anything.
     adrenaline.
   * `set g_slashKill 256`: nobody can `/kill` for `g_slashKillCombatTime`
     seconds (default 5) after dealing or taking enemy damage. This includes
-    trip mines, landmines and other explosives.
-* **Laser tripmines.** `set g_tripmines 2` (the default) lets each engineer
-  have two tripmines placed at once; `0` removes the tripmine from the
-  engineer's kit. It takes 4 seconds to arm before its laser appears; the
-  laser is visible to everyone and only enemies set it off. Players switch
-  landmine type (standard, Bouncing Betty, poison gas) with alt-fire while
+    landmines and other explosives.
+* **Landmine types.** Players switch landmine type (standard, Bouncing Betty, poison gas) with alt-fire while
   holding landmines, or with `/minetype`. Betty and poison-gas mines have
   distinct skins, and poison-gas clouds are green.
 * **Choosing which end-of-map awards appear.** `g_endAwards` is another bit
@@ -1028,7 +1019,6 @@ that share files also share one database and one scope.
 | "... is switched off" when choosing a weapon | That weapon's bit is set in `g_weaponsOff`/`g_weaponsOff2` (Part III, *Switching weapons on and off*). |
 | Grenades come out as molotovs | The player picked molotov (alt-fire with grenades or `/nadetype frag`), or the team's frag grenade is switched off while molotovs are on. |
 | Engineers can't build, repair or defuse | `g_weaponsOff2` contains 4194304 (pliers). |
-| Engineers have no tripmine | `g_tripmines 0` or `g_weaponsOff2` contains 512. |
 
 ## 8. Backups and privacy
 
@@ -1135,7 +1125,7 @@ holds the live history. A future cvar could refuse a connect whose hash is in
   clients and Omni-Bot, and an independent security review are still
   outstanding.
 * Windows and macOS modules are cross-compiled and have not been run.
-* Tripmines, landmine types, underwater landmines, the weapon switches and
+* Landmine types, underwater landmines, the weapon switches and
   the molotov (including its fire effect) pass the automated tests but have
   not yet been played on a live server.
 * MAC addresses and fingerprints can be spoofed. The challenge-response login

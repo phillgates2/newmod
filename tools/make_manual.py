@@ -1166,9 +1166,7 @@ def build(out):
                         ["Medics have no adrenaline", "add **32768** to g_medics (default 65 → 32833)"],
                         ["Nobody can /kill during combat", "add **256** to g_slashKill; length with "
                          "g_slashKillCombatTime (seconds, default 5)"],
-                        ["Old NQ rule: no /kill 3 s after being hit", "add 64 to g_slashKill"],
-                        ["Do trip mines count as combat?", "Yes, with 256: when a trip mine damages an enemy, the mine's "
-                         "owner and the victim are both in combat"]], [40, 60]))
+                        ["Old NQ rule: no /kill 3 s after being hit", "add 64 to g_slashKill"]], [40, 60]))
     for heading, tables in (("Server", flag_server), ("Client (player)", flag_client)):
         for cvar, default, scope, summary, rows in tables:
             story.append(H("%s — %s" % (escape(cvar), heading.lower()), 2))
