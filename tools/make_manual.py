@@ -4,7 +4,8 @@
 Usage:  python3 tools/make_manual.py [output.pdf]
 Needs:  reportlab (pip install reportlab) and the DejaVu TTF fonts.
 
-Part I is docs/manual/operator-guide.md. Part II reproduces the repository
+Part I is docs/manual/operator-guide.md, followed by its archive
+docs/manual/release-history.md. Part II reproduces the repository
 documents. Part III is extracted from the source code each time the script
 runs, so the tables follow the code: shrubbot commands, admin flags, votes,
 client/console commands, Lua API, weapons and cvars.
@@ -957,6 +958,7 @@ def build(out):
                   "Practical setup and operation for server owners. Written for this release; it summarises "
                   "the detailed documents in Part II and points to the reference tables in Part III.")
     story += md_to_flow(read("docs/manual/operator-guide.md"), base_level=1)
+    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.11)")
 
     # Part II
     story += part("Part II — Project documentation",
