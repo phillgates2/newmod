@@ -1377,6 +1377,10 @@ CG_RegisterGraphics
 This function may execute for a couple of minutes with a slow disk.
 =================
 */
+/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): file-name suffixes for the
+ * per-class seasonal head meshes, indexed by PC_* class. */
+static const char *seasonClassNames[NUM_PLAYER_CLASSES] = { "soldier", "medic", "engineer", "fieldops", "cvops" };
+
 static void CG_RegisterGraphics( void ) {
 	char		name[MAX_QPATH];
 	int			i;
@@ -1779,9 +1783,13 @@ static void CG_RegisterGraphics( void ) {
 
 	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas replaces every
 	 * helmet and officer's cap with this santa hat. */
-	cgs.media.xmasHatModel = trap_R_RegisterModel( "models/players/temperate/seasonal/xmas_hat.md3" );
+	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
+		cgs.media.xmasHatModels[i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/xmas_hat_%s.md3", seasonClassNames[i] ) );
+	}
 	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
-	cgs.media.easterEarsModel = trap_R_RegisterModel( "models/players/temperate/seasonal/easter_ears.md3" );
+	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
+		cgs.media.easterEarsModels[i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_%s.md3", seasonClassNames[i] ) );
+	}
 	cgs.media.easterEarsSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/easter_ears.skin" );
 
 	CG_LoadingString( ":items:" );

@@ -2902,8 +2902,8 @@ void CG_Player( centity_t *cent ) {
 			/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas swaps the
 			 * helmet and the officer's cap for a santa hat. */
 			if( cgs.nmSeason == NM_SEASON_CHRISTMAS && ( i == ACC_HAT || i == ACC_MOUTH2 ) &&
-				cgs.media.xmasHatModel ) {
-				acc.hModel = cgs.media.xmasHatModel;
+				cgs.media.xmasHatModels[ci->cls] ) {
+				acc.hModel = cgs.media.xmasHatModels[ci->cls];
 				acc.customSkin = cgs.media.xmasHatSkin;
 			}
 
@@ -2963,10 +2963,10 @@ void CG_Player( centity_t *cent ) {
 						/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Easter keeps
 						 * the helmet and adds a pair of tall bunny ears above it. */
 						if( cgs.nmSeason == NM_SEASON_EASTER && ( i == ACC_HAT || i == ACC_MOUTH2 ) &&
-							cgs.media.easterEarsModel ) {
+							cgs.media.easterEarsModels[ci->cls] ) {
 							refEntity_t ears;
 							memset( &ears, 0, sizeof( ears ) );
-							ears.hModel = cgs.media.easterEarsModel;
+							ears.hModel = cgs.media.easterEarsModels[ci->cls];
 							ears.customSkin = cgs.media.easterEarsSkin;
 							ears.renderfx = acc.renderfx;
 							CG_PositionEntityOnTag( &ears,	&head,	"tag_mouth", 0, NULL);

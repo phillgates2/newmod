@@ -1159,11 +1159,28 @@ def _hat_surface(u_count: int, v_count: int, position, st) -> tuple[list, list]:
     return vertices, triangles
 
 
-def make_santa_hat_md3() -> bytes:
+# Per-class shapes for the Christmas hat. "soldier" is the original santa hat,
+# so xmas_hat.md3 is unchanged. Each other class gets its own silhouette.
+#   lean    how far the tip droops backwards (x)
+#   side    how far the tip swings sideways (y, negative = left)
+#   height  how far the cone rises from the brim
+#   radius  cone radius at the brim
+#   pom     fur pom-pom radius at the tip
+SANTA_HAT_SHAPES = {
+    "soldier": dict(lean=3.6, side=0.0, height=8.8, radius=4.6, pom=1.35),
+    "medic": dict(lean=1.0, side=0.0, height=12.5, radius=4.2, pom=1.5),
+    "engineer": dict(lean=2.2, side=3.6, height=9.5, radius=3.3, pom=1.1),
+    "fieldops": dict(lean=0.4, side=0.0, height=5.0, radius=5.3, pom=1.9),
+    "cvops": dict(lean=0.8, side=-4.0, height=6.8, radius=4.9, pom=1.2),
+}
+
+
+def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
     """Author the Christmas helmet replacement as one md3 (v15, one frame,
     one 'helmet' surface) in the tag_mouth accessory frame the shipped
     helmets use: a white fur brim ring, a red felt cone drooping backwards,
-    and a fur pom-pom on the tip."""
+    and a fur pom-pom on the tip. The silhouette comes from SANTA_HAT_SHAPES."""
+    shape = SANTA_HAT_SHAPES[player_class]
     brim_R, brim_r, brim_z = 4.95, 1.02, 3.35
 
     def brim_position(u: float, v: float) -> tuple[float, float, float]:
@@ -1172,21 +1189,25 @@ def make_santa_hat_md3() -> bytes:
         radius = brim_R + brim_r * math.cos(phi)
         return (radius * math.cos(theta), radius * math.sin(theta), brim_z + brim_r * math.sin(phi))
 
+    def tip(v: float) -> tuple[float, float, float]:
+        return (-shape["lean"] * (v ** 1.7), shape["side"] * (v * v), 3.7 + shape["height"] * v - 1.4 * v * v)
+
     def cone_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
-        center_x = -3.6 * (v ** 1.7)  # the tip droops backwards off the crown
-        center_z = 3.7 + 8.8 * v - 1.4 * v * v
-        radius = 4.6 * (1.0 - v) ** 1.12 + 0.32
-        return (center_x + radius * math.cos(theta), radius * math.sin(theta), center_z)
+        center_x, center_y, center_z = tip(v)
+        radius = shape["radius"] * (1.0 - v) ** 1.12 + 0.32
+        return (center_x + radius * math.cos(theta), center_y + radius * math.sin(theta), center_z)
 
-    pom_center = (-3.6, 0.0, 12.15)
+    tip_x, tip_y, tip_z = tip(1.0)
+    pom_center = (tip_x, tip_y, tip_z + 1.05)
+    pom_radius = shape["pom"]
 
     def pom_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
         phi = -math.pi / 2 + math.pi * v
-        return (pom_center[0] + 1.35 * math.cos(phi) * math.cos(theta),
-                pom_center[1] + 1.35 * math.cos(phi) * math.sin(theta),
-                pom_center[2] + 1.35 * math.sin(phi))
+        return (pom_center[0] + pom_radius * math.cos(phi) * math.cos(theta),
+                pom_center[1] + pom_radius * math.cos(phi) * math.sin(theta),
+                pom_center[2] + pom_radius * math.sin(phi))
 
     # Fur UVs sit in the texture's bottom band; the cone unwraps into the felt.
     fur_st = lambda u, v: (0.5, 0.13)
@@ -1203,6 +1224,12 @@ def make_santa_hat_md3() -> bytes:
         vertices.extend(sample_vertices)
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
+    return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/xmas_hat.tga",
+                               b"xmas_hat" if player_class == "soldier" else ("xmas_hat_" + player_class).encode())
+
+
+def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes) -> bytes:
+    """Pack one 'helmet' surface and its single frame as a v15 md3."""
     xs = [v[0][0] for v in vertices]
     ys = [v[0][1] for v in vertices]
     zs = [v[0][2] for v in vertices]
@@ -1211,14 +1238,13 @@ def make_santa_hat_md3() -> bytes:
     radius = max(math.sqrt(x * x + y * y + z * z) for x, y, z in zip(xs, ys, zs))
 
     num_verts, num_tris = len(vertices), len(triangles)
-    shader_name = b"models/players/temperate/seasonal/xmas_hat.tga"
     ofs_tris = 108 + 64
     ofs_st = ofs_tris + 12 * num_tris
     ofs_xyz = ofs_st + 8 * num_verts
     ofs_end = ofs_xyz + 8 * num_verts
     surface = bytearray(ofs_end)
     surface[0:4] = b"IDP3"
-    surface[4:10] = b"helmet"  # matches the surface line in xmas_hat.skin
+    surface[4:10] = b"helmet"  # matches the surface line in the accessory skin files
     struct.pack_into("<iiii", surface, 72, 1, 1, num_verts, num_tris)
     struct.pack_into("<iiii", surface, 88, ofs_tris, 108, ofs_st, ofs_xyz)
     struct.pack_into("<i", surface, 104, ofs_end)
@@ -1239,7 +1265,7 @@ def make_santa_hat_md3() -> bytes:
     header = bytearray(108)
     header[0:4] = b"IDP3"
     struct.pack_into("<i", header, 4, 15)
-    header[8:17] = b"xmas_hat\x00"
+    header[8:8 + len(model_name)] = model_name
     struct.pack_into("<iiii", header, 76, 1, 0, 1, 0)
     struct.pack_into("<iiii", header, 92, ofs_frames, ofs_surfaces, ofs_surfaces, ofs_file_end)
     return bytes(header) + frame + bytes(surface)
@@ -1267,28 +1293,45 @@ def make_easter_ears_texture() -> bytes:
     return encode_tga(width, height, pixels)
 
 
-def make_easter_ears_md3() -> bytes:
+# Per-class shapes for the Easter bunny ears. "soldier" is the original pair,
+# so easter_ears.md3 is unchanged.
+#   base, extra, power  how far each ear splays out (y), and its curve
+#   height              how far the ear rises above the crown
+#   lean, back          x offset of the tip (lean) and how far it sweeps back (back)
+#   width, thick        scale of the ear's width and thickness
+#   droop               how far the tip falls (floppy ears)
+EASTER_EARS_SHAPES = {
+    "soldier": dict(base=1.9, extra=4.5, power=1.25, height=13.2, lean=0.3, back=0.9, width=1.0, thick=1.0, droop=0.0),
+    "medic": dict(base=2.6, extra=2.6, power=1.1, height=6.0, lean=0.2, back=0.2, width=1.25, thick=1.2, droop=0.0),
+    "engineer": dict(base=3.2, extra=3.8, power=1.0, height=9.0, lean=0.3, back=0.3, width=1.1, thick=1.0, droop=6.0),
+    "fieldops": dict(base=1.6, extra=3.2, power=1.25, height=17.0, lean=0.3, back=0.6, width=0.7, thick=0.9, droop=0.0),
+    "cvops": dict(base=2.2, extra=3.0, power=1.2, height=8.0, lean=-1.0, back=2.4, width=0.9, thick=1.0, droop=0.0),
+}
+
+
+def make_easter_ears_md3(player_class: str = "soldier") -> bytes:
     """Author the Easter helmet add-on as one md3 (v15, one frame, one
-    'helmet' surface): two tall bunny ears splayed outward from the crown
-    in the tag_mouth accessory frame the shipped helmets use. The bases
-    start inside the dome (z = 8.4, under the crown at z = 10.7) and the
-    tips rise to z = 20, about a helmet-height above it."""
+    'helmet' surface): a pair of bunny ears in the tag_mouth accessory frame
+    the shipped helmets use. The bases start inside the dome, under the crown.
+    The silhouette comes from EASTER_EARS_SHAPES."""
+    shape = EASTER_EARS_SHAPES[player_class]
+
     def ear_half_width(v: float) -> float:
         shaft = 0.95 + 0.45 * math.sin(math.pi * v)
         taper = 1.0 if v <= 0.86 else math.cos((v - 0.86) / 0.14 * math.pi / 2)
-        return shaft * taper
+        return shape["width"] * shaft * taper
 
     def ear_half_thick(v: float) -> float:
         shaft = 0.40 + 0.14 * math.sin(math.pi * v)
         taper = 1.0 if v <= 0.86 else math.cos((v - 0.86) / 0.14 * math.pi / 2)
-        return shaft * taper
+        return shape["thick"] * shaft * taper
 
     def ear_position(sign: float):
         def at(u: float, v: float) -> tuple[float, float, float]:
             theta = 2.0 * math.pi * u
-            center_x = 0.3 - 0.9 * v  # a slight backward lean as it rises
-            center_y = sign * (1.9 + 4.5 * (v ** 1.25))
-            center_z = 8.4 + 13.2 * v - 1.6 * v * v
+            center_x = shape["lean"] - shape["back"] * v
+            center_y = sign * (shape["base"] + shape["extra"] * (v ** shape["power"]))
+            center_z = 8.4 + shape["height"] * v - 1.6 * v * v - shape["droop"] * (v ** 3)
             return (center_x + ear_half_thick(v) * math.sin(theta),
                     center_y + ear_half_width(v) * math.cos(theta),
                     center_z)
@@ -1304,46 +1347,8 @@ def make_easter_ears_md3() -> bytes:
         vertices.extend(sample_vertices)
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
-    xs = [v[0][0] for v in vertices]
-    ys = [v[0][1] for v in vertices]
-    zs = [v[0][2] for v in vertices]
-    mins = (min(xs), min(ys), min(zs))
-    maxs = (max(xs), max(ys), max(zs))
-    radius = max(math.sqrt(x * x + y * y + z * z) for x, y, z in zip(xs, ys, zs))
-
-    num_verts, num_tris = len(vertices), len(triangles)
-    shader_name = b"models/players/temperate/seasonal/easter_ears.tga"
-    ofs_tris = 108 + 64
-    ofs_st = ofs_tris + 12 * num_tris
-    ofs_xyz = ofs_st + 8 * num_verts
-    ofs_end = ofs_xyz + 8 * num_verts
-    surface = bytearray(ofs_end)
-    surface[0:4] = b"IDP3"
-    surface[4:10] = b"helmet"  # matches the surface line in easter_ears.skin
-    struct.pack_into("<iiii", surface, 72, 1, 1, num_verts, num_tris)
-    struct.pack_into("<iiii", surface, 88, ofs_tris, 108, ofs_st, ofs_xyz)
-    struct.pack_into("<i", surface, 104, ofs_end)
-    surface[108:108 + len(shader_name)] = shader_name
-    for index, (a, b, c) in enumerate(triangles):
-        struct.pack_into("<3i", surface, ofs_tris + index * 12, a, b, c)
-    for index, (pos, normal, (s, t)) in enumerate(vertices):
-        struct.pack_into("<2f", surface, ofs_st + index * 8, s, t)
-        first, second = _hat_normal_bytes(normal)
-        struct.pack_into("<hhhBB", surface, ofs_xyz + index * 8,
-                         int(round(pos[0] * 64)), int(round(pos[1] * 64)), int(round(pos[2] * 64)),
-                         first, second)
-
-    frame = struct.pack("<10f", *mins, *maxs, 0.0, 0.0, 0.0, radius) + bytes(16)
-    ofs_frames = 108
-    ofs_surfaces = ofs_frames + len(frame)
-    ofs_file_end = ofs_surfaces + len(surface)
-    header = bytearray(108)
-    header[0:4] = b"IDP3"
-    struct.pack_into("<i", header, 4, 15)
-    header[8:20] = b"easter_ears\x00"
-    struct.pack_into("<iiii", header, 76, 1, 0, 1, 0)
-    struct.pack_into("<iiii", header, 92, ofs_frames, ofs_surfaces, ofs_surfaces, ofs_file_end)
-    return bytes(header) + frame + bytes(surface)
+    return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/easter_ears.tga",
+                               b"easter_ears" if player_class == "soldier" else ("easter_ears_" + player_class).encode())
 
 
 def generated_files() -> dict[Path, bytes]:
@@ -1409,6 +1414,8 @@ def generated_files() -> dict[Path, bytes]:
     # Christmas swaps the helmet for a santa hat: one shared accessory mesh
     # with its felt-and-fur texture and companion skin.
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.md3")] = make_santa_hat_md3()
+    for player_class in CLASSES:
+        assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{player_class}.md3")] = make_santa_hat_md3(player_class)
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
         b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
@@ -1418,6 +1425,8 @@ def generated_files() -> dict[Path, bytes]:
     # one shared accessory mesh with its cream-and-pink fur texture and
     # companion skin, drawn over the crown on players and the HUD portrait.
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.md3")] = make_easter_ears_md3()
+    for player_class in CLASSES:
+        assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{player_class}.md3")] = make_easter_ears_md3(player_class)
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.tga")] = make_easter_ears_texture()
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.skin")] = (
         b'helmet, "models/players/temperate/seasonal/easter_ears.tga"\n'
