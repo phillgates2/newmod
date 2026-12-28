@@ -137,6 +137,24 @@ None of these files is ever overwritten. `g_ownerGUID` only acts while no
 player holds the top level. It never demotes anyone, never adds a second
 owner and never replaces an existing key. Every action is written to the log.
 
+### Client side: what each player does
+
+The server sends the mod to players, so no one installs it by hand. This needs
+`sv_pure 1` and downloads allowed on the server (the 2026-12-05 row of the
+table in section 3 explains why). After that, a player's only steps depend on their admin level.
+
+* **Everyone:** connect. The client downloads `overzealous-all.pk3` when the
+  server offers it.
+* **Find your GUID:** type `cl_guid` in the game console. You need it for an
+  admin grant or a login key.
+* **Strict mode only:** put your login key file, `admin-<scope>-<GUID>.key`,
+  unrenamed, in your game's `ozmod` folder. Type `/ozauth <scope>` each time
+  you connect. Section 4 covers how the key is made. The client moves an old
+  key from `~/.overzealous-private` itself, as the 2026-12-06 row in section 3
+  describes.
+* **Default mode:** nothing else. Once an admin has granted your level, you are
+  trusted from your next connect.
+
 ## 3. Upgrading an existing server
 
 Follow these steps for any upgrade:
@@ -160,6 +178,9 @@ builds you are moving across. Dates are build dates.
 | 2026-12-07 | All player data is in one database. On the first start, `server-scope.key` and every `admin-<GUID>.key` move into `players.sqlite3` and the files are deleted. A file whose key differs from the stored one is left and reported. Legacy XP save files are imported once. New `!report` reports go into the database (`dbreports`) instead of `reports.log`. | Nothing, usually. The scope does not change, so admin keys keep working. Old databases are backed up before the upgrade. |
 | 2026-12-06 | The keys and the database stay in `ozmod/`. On the first start, `server-scope.key`, `players.sqlite3` and the `admin-*.key` files move out of the old `~/.overzealous-private` folder into `ozmod/`. The old folder is deleted when empty. Nothing in `ozmod/` is overwritten; the log lists what moved and what was left. | Players move their own `admin-<scope>-<GUID>.key` from `~/.overzealous-private` (Windows: `%LOCALAPPDATA%\Overzealous-private`) into their game's `ozmod` folder. The new client moves it itself the first time they type `/ozauth`. |
 | 2026-12-05 | The weapon numbering changes. Server and clients must use the same PK3. | Keep `sv_pure 1` and allow downloads, so players get the new `overzealous-all.pk3` automatically. Delete older Overzealous PK3s from the server. Saved `oz_weapons.cfg` limits are by name and keep working. |
+
+Players need no separate upgrade. Their copy of the new PK3 and any key move
+are covered in *Client side: what each player does* (section 2).
 
 New cvars keep the old game unless you set them:
 
@@ -213,7 +234,8 @@ to require a private login key instead. Then the flow is:
 3. Run `oz_enroll <GUID>` in the server console.
 4. Send them the copy `ozmod/admin-<scope>-<GUID>.key` privately, together
    with the scope, then delete the copy from the server.
-5. They put it, unrenamed, in their game's `ozmod` folder and type
+5. They put it, unrenamed, in their game's `ozmod` folder (see *Client side*
+   in section 2) and type
    `/ozauth <scope>` each time they connect.
 
 In strict mode an admin who has not proved a key keeps only level-0 rights.
@@ -375,7 +397,7 @@ that share files also share one database and one scope.
 | `/ozauth` is rate-limited | Wait 5 seconds and try again. |
 | The server does not load the mod | The qagame file is missing next to the PK3, or it is for the wrong architecture (i386 or x86_64). |
 | Old behaviour after an upgrade | An older Overzealous PK3 is still in the search path. Remove it. |
-| Players see wrong weapon models or icons, or predict wrongly | The client still has an Overzealous PK3 from before 2026-12-05. Make sure downloads are on and the old PK3 is gone from the server. |
+| Players see wrong weapon models or icons, or predict wrongly (client steps are in section 2) | The client still has an Overzealous PK3 from before 2026-12-05. Make sure downloads are on and the old PK3 is gone from the server. |
 | A class spawns with only a pistol | All its primary weapons are switched off in `g_weaponsOff`. Clear the bits for at least one of them. |
 | "... is switched off" when choosing a weapon | That weapon's bit is set in `g_weaponsOff`/`g_weaponsOff2` (Part III, *Switching weapons on and off*). |
 | Grenades come out as molotovs | The player picked molotov (alt-fire with grenades or `/nadetype frag`), or the team's frag grenade is switched off while molotovs are on. |

@@ -86,40 +86,40 @@ BRAND_GREEN = colors.HexColor("#3cdc46")
 BRAND_YELLOW = colors.HexColor("#f0dc28")
 
 S = {
-    "body": ParagraphStyle("body", fontName="DV", fontSize=9.4, leading=13.6, spaceAfter=5.5,
+    "body": ParagraphStyle("body", fontName="DV", fontSize=10.5, leading=15.4, spaceAfter=6.5,
                            textColor=colors.HexColor("#1d1d1f")),
     "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=23, leading=28, textColor=ACCENT,
                          spaceAfter=12, spaceBefore=2),
-    "h1": ParagraphStyle("h1", keepWithNext=1, fontName="DV-B", fontSize=15.5, leading=20,
+    "h1": ParagraphStyle("h1", fontName="DV-B", fontSize=17, leading=22,
                          textColor=ACCENT, spaceBefore=10, spaceAfter=8),
-    "h2": ParagraphStyle("h2", keepWithNext=1, fontName="DV-B", fontSize=11.8, leading=15.5,
+    "h2": ParagraphStyle("h2", fontName="DV-B", fontSize=13, leading=17,
                          spaceBefore=11, spaceAfter=5, textColor=ACCENT2),
-    "h3": ParagraphStyle("h3", keepWithNext=1, fontName="DV-B", fontSize=10, leading=13.5,
+    "h3": ParagraphStyle("h3", fontName="DV-B", fontSize=11.2, leading=15,
                          spaceBefore=8, spaceAfter=3.5, textColor=ACCENT3),
-    "code": ParagraphStyle("code", fontName="DVM", fontSize=7.5, leading=9.6, backColor=CODEBG,
+    "code": ParagraphStyle("code", fontName="DVM", fontSize=8.6, leading=11.6, backColor=CODEBG,
                            borderPadding=(4, 5, 4, 5), spaceBefore=4, spaceAfter=8,
                            leftIndent=5, rightIndent=5, textColor=CODEFG,
                            borderColor=CODEBORDER, borderWidth=0.4),
-    "pre": ParagraphStyle("pre", fontName="DVM", fontSize=7.4, leading=9.4, textColor=CODEFG),
-    "cell": ParagraphStyle("cell", fontName="DV", fontSize=7.8, leading=10.0),
-    "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=7.5, leading=9.7,
+    "pre": ParagraphStyle("pre", fontName="DVM", fontSize=8.5, leading=11.2, textColor=CODEFG),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.9, leading=12.0),
+    "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=8.5, leading=11.6,
                             textColor=colors.HexColor("#1f3323")),
     # A header must fit its longest word: "Imported" is wider than the narrow
     # column the markdown gives it, and the default wrap then splits it as
     # "Impor / ted". wordWrap=None with a tighter tracking keeps whole words
     # together; the column minimum below gives it room.
-    "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=8.0, leading=10.2,
+    "cellh": ParagraphStyle("cellh", fontName="DV-B", fontSize=9.0, leading=12.0,
                             textColor=colors.white),
-    "callout": ParagraphStyle("callout", fontName="DV", fontSize=8.8, leading=12.4,
+    "callout": ParagraphStyle("callout", fontName="DV", fontSize=9.9, leading=14.2,
                               leftIndent=7, rightIndent=7, spaceBefore=4, spaceAfter=4),
-    "callout_h": ParagraphStyle("callout_h", fontName="DV-B", fontSize=8.8, leading=12.4,
+    "callout_h": ParagraphStyle("callout_h", fontName="DV-B", fontSize=9.9, leading=14.2,
                                 leftIndent=7, rightIndent=7, spaceBefore=4, spaceAfter=1),
-    "small": ParagraphStyle("small", fontName="DV", fontSize=7.8, leading=10.4, textColor=GREY),
+    "small": ParagraphStyle("small", fontName="DV", fontSize=8.8, leading=12.0, textColor=GREY),
     "toc0": ParagraphStyle("toc0", fontName="DV-B", fontSize=10.5, leading=15, leftIndent=0,
                            spaceBefore=7, textColor=ACCENT),
-    "toc1": ParagraphStyle("toc1", fontName="DV-B", fontSize=9, leading=12.5, leftIndent=14,
+    "toc1": ParagraphStyle("toc1", fontName="DV-B", fontSize=10.2, leading=14.5, leftIndent=14,
                            textColor=colors.HexColor("#1f3323")),
-    "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=8, leading=11, leftIndent=28,
+    "toc2": ParagraphStyle("toc2", fontName="DV", fontSize=9.2, leading=13, leftIndent=28,
                            textColor=GREY),
     "title": ParagraphStyle("title", fontName="DV-B", fontSize=34, leading=40,
                             textColor=ACCENT, alignment=TA_CENTER),
@@ -205,6 +205,22 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
                 if donor != c and widths[donor] - short > 30:
                     widths[donor] -= short
                     widths[c] += short
+    # Body cells too: a value such as a date or a path must not break in the
+    # middle of a token ("2026-12-0 / 7"). Widen the column to its longest
+    # unbroken token, taking the space from the widest column.
+    first_body = 1 if header else 0
+    for c in range(len(widths)):
+        font, size = ("DVM", 8.5) if c in mono_cols else ("DV", 8.9)
+        tokens = [t for r in rows[first_body:] for t in re.sub(r"[`*]", "", str(r[c])).split()]
+        if not tokens:
+            continue
+        need = max(pdfmetrics.stringWidth(t, font, size) for t in tokens) + 10
+        if widths[c] < need:
+            short = need - widths[c]
+            donor = max(range(len(widths)), key=lambda i: widths[i])
+            if donor != c and widths[donor] - short > 30:
+                widths[donor] -= short
+                widths[c] += short
     t = LongTable(data, colWidths=widths, repeatRows=1 if header else 0)
     style = [
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -350,6 +366,12 @@ def md_to_flow(md, base_level=1, skip_first_h1=False, title=None):
             lvl = base_level + depth - 1
             if title:
                 lvl = max(base_level + 1, lvl)
+            # Flow: a heading must not sit at the foot of a page with no text
+            # under it. Headings no longer use keepWithNext, because that
+            # would keep a whole long table on one page and leave the page
+            # before it nearly empty. Instead, start the heading on a fresh
+            # page when little space remains.
+            flow.append(CondPageBreak((60 if lvl <= 2 else 40) * mm))
             flow.append(H(inline(m.group(2).strip()), lvl))
             i += 1
             continue
