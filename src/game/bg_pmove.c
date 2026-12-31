@@ -2552,7 +2552,6 @@ static void PM_BeginWeaponReload( int weapon ) {
 		case WP_POISON_GAS:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_DUMMY_MG42:
 		case WP_MEDIC_ADRENALINE:
 		case WP_ADRENALINE_SHARE: /* NewMod, 2026-11-21: no reload */
@@ -2702,7 +2701,6 @@ void PM_BeginWeaponChange( int oldweapon, int newweapon, qboolean reload )
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			// initialize the timer on the grenade you're switching to
 			pm->ps->grenadeTimeLeft = 0;
 			PM_AddEvent( EV_CHANGE_WEAPON );
@@ -3127,7 +3125,6 @@ void PM_CheckForReload( int weapon )
 		case WP_POISON_GAS:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_DUMMY_MG42:
 		case WP_MEDIC_ADRENALINE:
 		case WP_ADRENALINE_SHARE: /* NewMod, 2026-11-21: no reload */
@@ -3235,7 +3232,6 @@ static void PM_SwitchIfEmpty(void)
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_KNIFE:
 		case WP_KNIFE_KABAR:
 		case WP_SATCHEL_DET:
@@ -4330,7 +4326,6 @@ static void PM_Weapon( void ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
-			case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			case WP_SMOKE_BOMB:
 			case WP_POISON_GAS:
 			case WP_MEDIC_SYRINGE:
@@ -4519,7 +4514,6 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			if(!delayedFire) {
 				if(PM_WeaponAmmoAvailable(pm->ps->weapon)) {
 					if( pm->ps->eFlags & EF_PRONE ) {
@@ -4595,7 +4589,6 @@ static void PM_Weapon( void ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
-			case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			case WP_SMOKE_BOMB:
 			case WP_POISON_GAS:
 			case WP_KNIFE:
@@ -4737,7 +4730,6 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_MORTAR2_SET:
 		case WP_MORTAR_SET:
 			break;	// no animation
@@ -4799,7 +4791,6 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 			PM_AddEvent( EV_NOAMMO );
 			break;
 
@@ -5120,7 +5111,6 @@ static void PM_Weapon( void ) {
 		case WP_LANDMINE:
 		case WP_LANDMINE_BBETTY:
 		case WP_LANDMINE_PGAS:
-		case WP_TRIPMINE:		// NewMod: engineer laser tripmine
 		case WP_SMOKE_MARKER:
 			pm->ps->weaponstate = WEAPON_DROPPING;
 			pm->ps->holdable[1] = 0;

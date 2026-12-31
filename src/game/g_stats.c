@@ -549,7 +549,6 @@ void G_LoseKillSkillPoints( gentity_t *tker, meansOfDeath_t mod, hitRegion_t hr,
 		// Engineer Weapons
 		case MOD_DYNAMITE:
 		case MOD_LANDMINE:
-		case MOD_TRIPMINE:	// NewMod, 2026-12-05
 		case MOD_GPG40:
 		case MOD_M7:
 			G_LoseSkillPoints( tker, SK_EXPLOSIVES_AND_CONSTRUCTION, 3.f );
@@ -764,7 +763,6 @@ void G_AddKillSkillPoints( gentity_t *attacker, meansOfDeath_t mod, hitRegion_t 
 				break;
 			case MOD_DYNAMITE:
 			case MOD_LANDMINE:
-			case MOD_TRIPMINE:	// NewMod, 2026-12-05
 				G_AddSkillPoints( attacker, SK_EXPLOSIVES_AND_CONSTRUCTION, xp + 1.0f );
 				G_DEBUG_ADD_SKILL_POINTS( attacker, SK_EXPLOSIVES_AND_CONSTRUCTION, xp + 1.0f, "dynamite or landmine kill" );
 				break;
@@ -804,7 +802,6 @@ void G_AddKillSkillPointsForDestruction( gentity_t *attacker, meansOfDeath_t mod
 		case MOD_M7:
 		case MOD_DYNAMITE:
 		case MOD_LANDMINE:
-		case MOD_TRIPMINE:	// NewMod, 2026-12-05
 			G_AddSkillPoints( attacker, SK_EXPLOSIVES_AND_CONSTRUCTION, constructibleStats->destructxpbonus );
 			G_DEBUG_ADD_SKILL_POINTS( attacker, SK_EXPLOSIVES_AND_CONSTRUCTION, constructibleStats->destructxpbonus, "destroying a constructible/explosive" );
 			break;

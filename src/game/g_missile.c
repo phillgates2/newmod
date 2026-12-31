@@ -119,7 +119,6 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 				case WP_SMOKE_BOMB:
 				case WP_POISON_GAS:
 			case WP_MOLOTOV:
-			case WP_TRIPMINE:
 			case WP_MAPMORTAR:
 			case WP_SMOKE_MARKER: //forty - canister kicking
 				case WP_GRENADE_LAUNCHER:
@@ -426,7 +425,6 @@ void G_ExplodeMissile( gentity_t *ent ) {
 			case WP_LANDMINE:
 			case WP_LANDMINE_BBETTY:
 			case WP_LANDMINE_PGAS:
-			case WP_TRIPMINE:
 				{
 					// remove from map/radar..
 					G_RemoveTeamMapData( ent, qfalse, qtrue, qtrue );
@@ -526,7 +524,6 @@ void G_ExplodeMissile( gentity_t *ent ) {
 			case WP_MORTAR_SET:
 			case WP_MORTAR2_SET:
 			case WP_MAPMORTAR:
-			case WP_TRIPMINE:
 				{
 					gentity_t* tent = G_TempEntity(ent->r.currentOrigin, EV_SHAKE);
 					tent->s.onFireStart = ent->splashDamage * 4;
@@ -682,7 +679,6 @@ void G_RunMissile( gentity_t *ent ) {
 		|| ent->s.weapon == WP_LANDMINE || ent->s.weapon == WP_LANDMINE_BBETTY || ent->s.weapon == WP_LANDMINE_PGAS
 		|| ent->s.weapon == WP_SATCHEL || ent->s.weapon == WP_SMOKE_BOMB || ent->s.weapon == WP_POISON_GAS
 		|| ent->s.weapon == WP_MOLOTOV
-		|| ent->s.weapon == WP_TRIPMINE
 		|| ent->s.weapon == WP_MAPMORTAR
 		) ) {
 
@@ -840,11 +836,10 @@ void G_RunMissile( gentity_t *ent ) {
 		else
 			impactDamage = 20;	// "grenade"/"dynamite"		// probably adjust this based on velocity
 
-	/* A planted tripmine's bounds overlap its mounting wall. Like the other
-	 * stationary explosives below, it must not impact until it is moving. */
+	/* Like the other stationary explosives below, it must not impact until it is moving. */
 	if( ent->s.weapon == WP_DYNAMITE || ent->s.weapon == WP_LANDMINE ||
 		ent->s.weapon == WP_LANDMINE_BBETTY || ent->s.weapon == WP_LANDMINE_PGAS ||
-		ent->s.weapon == WP_SATCHEL || ent->s.weapon == WP_TRIPMINE ) {
+		ent->s.weapon == WP_SATCHEL ) {
 		if( ent->s.pos.trType != TR_STATIONARY )
 			G_MissileImpact( ent, &tr, impactDamage );
 	}

@@ -43,14 +43,6 @@ assets listed in `pak/MEDIA-PROVENANCE.md`; each has its own source and terms.
 The local synthetic server fixture was for testing only and is not a playable
 asset package. Permission to use source does not itself clear the media.
 
-Separately, the project maintainer confirmed permission on 2026-12-11 to
-integrate the Silent tripmine models, skin, selected icon, and set sound listed
-in `pak/MEDIA-PROVENANCE.md`. The Silent credits menu attributes the tripmine
-model to Velocity from the ETPub forums, and that credit is retained in NewMod's
-in-game credits. This confirmation concerns only those assets; no permission
-for other Silent material is implied. Preserve any terms of the underlying
-grant in distributed packages and review them for the intended release scope.
-
 Outstanding deployment/distribution conditions
 -----------------------------------------------
 * The NQ license describes reciprocal source availability, a distinct name,

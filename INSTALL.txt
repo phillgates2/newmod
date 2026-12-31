@@ -55,29 +55,25 @@ INSTALL FROM THE PK3
 4. Launch a compatible engine with +set fs_game ozmod (plus your existing
    map, network and server settings). Inspect the startup log and test with a
    matching client. Existing NQ/Jaymod/Oz client binaries are not substitutes.
-5. ADMINS: g_requireAdminAuth defaults to 1, so an admin needs no key. With
-   the player connected, run this in the SERVER console:
+5. ADMINS (default mode, g_requireAdminAuth 1): no key is needed.
+   With the player connected, run this in the SERVER console:
 
        ozgrant <level> <name|slot#>
 
-   and that GUID is trusted from its next connect. Mode 2
-   (g_requireAdminAuth 2) restores the private-key /ozauth challenge; only
-   then are credentials provisioned, as described in
-   docs/security-identity.md inside the PK3 or source repository. The server
-   keeps any login key inside ozmod/players.sqlite3; never put a .key file or
-   the database in a PK3, Git or a game download folder.
-6. Runtime data (all in ozmod/players.sqlite3, mode 600): every player's
-   profile, XP, level, bans, mutes, and identity history - every IP address
-   they connect from and a per-server device hash of their adapter's MAC.
-   Address and device recording are on by default; set g_playerDBStoreIP 0
-   and g_ozDeviceRecord 0 to stop recording them. Admins need no key in the
-   default mode: with the player connected, run in the SERVER console
+   That GUID is trusted from its next connect.
+   Mode 2 (g_requireAdminAuth 2) uses private keys and the /ozauth challenge
+   instead. Read docs/security-identity.md (in the PK3 or the source repository).
+   The server keeps every login key inside ozmod/players.sqlite3.
+   Never put a .key file or the database in a PK3, Git or a game download folder.
 
-       ozgrant <level> <name|slot#>
+6. RUNTIME DATA: ozmod/players.sqlite3 (mode 600) holds every player's profile,
+   XP, level, bans, mutes and identity history. That includes every IP address
+   a player connects from and a per-server device hash of their adapter's MAC.
+   Both kinds of record are on by default. To stop them, set:
+       g_playerDBStoreIP 0
+       g_ozDeviceRecord 0
+   Timing detection is observe-only. It never kicks or bans players on its own.
 
-   and that GUID is trusted from its next connect. g_requireAdminAuth 2
-   restores the private-key /ozauth challenge. Timing detection is
-   observe-only and never automatically kicks/bans players.
 7. Verify extracted files against the PK3's SHA256SUMS. For example, extract
    the PK3 to an empty temporary folder and run sha256sum -c SHA256SUMS there
    (or use an equivalent SHA-256 verification tool). Never extract all assets

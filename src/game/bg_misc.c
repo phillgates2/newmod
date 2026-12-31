@@ -260,77 +260,75 @@ weapontable_t WeaponTable[WP_NUM_WEAPONS] =
 	{	1,		0,		1,		0,		1,		0,		3000,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_ARTY,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_ARTY					// 13
 	{	24,		1,		8,		24,		8,		8,		1500,	DELAY_LOW,		400,	0,		0,		MOD_SILENCER,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SILENCER				// 14
 	{	1,		0,		10,		0,		0,		0,		1000,	DELAY_THROW,	1600,	0,		0,		MOD_DYNAMITE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_DYNAMITE				// 15
-	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	750,	0,	0,	MOD_TRIPMINE,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_TRIPMINE				// 16 (was WP_SMOKETRAIL)
 
-	{	1,	0,	10,	0,	1,	0,	1000,	DELAY_THROW,	1600,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_POISON_GAS				// 17 (was VERYBIGEXPLOSION)
+	{	1,	0,	10,	0,	1,	0,	1000,	DELAY_THROW,	1600,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_POISON_GAS				// 16
 
-	{	999,	0,		999,	1,		1,		0,		0,		DELAY_VERY_LOW,	1000,	0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_MEDKIT				// 18
-	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_BINOCULARS			// 19
+	{	999,	0,		999,	1,		1,		0,		0,		DELAY_VERY_LOW,	1000,	0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_MEDKIT				// 17
+	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_BINOCULARS			// 18
 
-	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	50,		0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_PLIERS				// 20
-	{	999,	0,		999,	0,		1,		0,		0,		DELAY_VERY_LOW,	1000,	0,		0,		MOD_AIRSTRIKE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_SMOKE_MARKER			// 21
-	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_LOW,		400,	0,		0,		MOD_KAR98,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_KAR98					// 22		K43
-	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_LOW,		400,	0,		0,		MOD_CARBINE,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_CARBINE				// 23		GARAND (Engineer)
-	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_LOW,		400,	0,		0,		MOD_GARAND,					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_GARAND				// 24		GARAND (Covert)
-	{	1,		0,		1,		0,		1,		0,		100,	DELAY_LOW,		100,	0,		0,		MOD_LANDMINE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_LANDMINE				// 25
-	{	1,		0,		1,		0,		0,		0,		3000,	DELAY_LOW,		2000,	0,		0,		MOD_SATCHEL,				0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SATCHEL				// 26
-	{	1,		0,		1,		0,		0,		0,		3000,	722,			2000,	0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SATCHEL_DET			// 27
-	{	1,		0,		10,		0,		1,		0,		1000,	DELAY_THROW,	1600,	0,		0,		MOD_SMOKEBOMB,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_SMOKE_BOMB			// 28
-	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1500,	300,	MOD_MOBILE_MG42,			0,		0,		qtrue,	qfalse,	qtrue	},	// WP_MOBILE_MG42			// 29
+	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	50,		0,		0,		0,							0,		0,		qfalse,	qtrue,	qfalse	},	// WP_PLIERS				// 19
+	{	999,	0,		999,	0,		1,		0,		0,		DELAY_VERY_LOW,	1000,	0,		0,		MOD_AIRSTRIKE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_SMOKE_MARKER			// 20
+	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_LOW,		400,	0,		0,		MOD_KAR98,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_KAR98					// 21		K43
+	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_LOW,		400,	0,		0,		MOD_CARBINE,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_CARBINE				// 22		GARAND (Engineer)
+	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_LOW,		400,	0,		0,		MOD_GARAND,					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_GARAND				// 23		GARAND (Covert)
+	{	1,		0,		1,		0,		1,		0,		100,	DELAY_LOW,		100,	0,		0,		MOD_LANDMINE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_LANDMINE				// 24
+	{	1,		0,		1,		0,		0,		0,		3000,	DELAY_LOW,		2000,	0,		0,		MOD_SATCHEL,				0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SATCHEL				// 25
+	{	1,		0,		1,		0,		0,		0,		3000,	722,			2000,	0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SATCHEL_DET			// 26
+	{	1,		0,		10,		0,		1,		0,		1000,	DELAY_THROW,	1600,	0,		0,		MOD_SMOKEBOMB,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_SMOKE_BOMB			// 27
+	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1500,	300,	MOD_MOBILE_MG42,			0,		0,		qtrue,	qfalse,	qtrue	},	// WP_MOBILE_MG42			// 28
 
-	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_LOW,		400,	0,		0,		MOD_K43,					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_K43					// 30		K43
-	{	60,		1,		20,		40,		20,		20,		2000,	DELAY_LOW,		100,	0,		0,		MOD_FG42,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_FG42					// 31
-	{	0,		0,		0,		0,		0,		0,		0,	    DELAY_NO,		0,	    1500,	300,	0,						    0,		0,		qfalse,	qfalse,	qfalse	},	// WP_DUMMY_MG42			// 32
-	{	15,		1,		1,		0,		0,		2,		0,		DELAY_HW,		1600,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qtrue	},	// WP_MORTAR				// 33
-	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_COLT,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_COLT			// 34
-	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_LUGER,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_LUGER			// 35
-	{	4,		1,		1,		4,		1,		4,		3000,	DELAY_LOW,		400,	0,		0,		MOD_GPG40,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_GPG40					// 36
-	{	4,		1,		1,		4,		1,		4,		3000,	DELAY_LOW,		400,	0,		0,		MOD_M7,						0,		0,		qfalse,	qfalse,	qfalse	},	// WP_M7					// 37
-	{	24,		1,		8,		24,		8,		8,		1500,	DELAY_LOW,		400,	0,		0,		MOD_SILENCED_COLT,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SILENCED_COLT			// 38
-	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_NO,		400,	0,		0,		MOD_GARAND_SCOPE,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_GARAND_SCOPE			// 39		GARAND
+	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_LOW,		400,	0,		0,		MOD_K43,					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_K43					// 29		K43
+	{	60,		1,		20,		40,		20,		20,		2000,	DELAY_LOW,		100,	0,		0,		MOD_FG42,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_FG42					// 30
+	{	0,		0,		0,		0,		0,		0,		0,	    DELAY_NO,		0,	    1500,	300,	0,						    0,		0,		qfalse,	qfalse,	qfalse	},	// WP_DUMMY_MG42			// 31
+	{	15,		1,		1,		0,		0,		2,		0,		DELAY_HW,		1600,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qtrue	},	// WP_MORTAR				// 32
+	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_COLT,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_COLT			// 33
+	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_LUGER,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_LUGER			// 34
+	{	4,		1,		1,		4,		1,		4,		3000,	DELAY_LOW,		400,	0,		0,		MOD_GPG40,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_GPG40					// 35
+	{	4,		1,		1,		4,		1,		4,		3000,	DELAY_LOW,		400,	0,		0,		MOD_M7,						0,		0,		qfalse,	qfalse,	qfalse	},	// WP_M7					// 36
+	{	24,		1,		8,		24,		8,		8,		1500,	DELAY_LOW,		400,	0,		0,		MOD_SILENCED_COLT,			0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SILENCED_COLT			// 37
+	{	30,		1,		10,		20,		10,		10,		1500,	DELAY_NO,		400,	0,		0,		MOD_GARAND_SCOPE,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_GARAND_SCOPE			// 38		GARAND
 
-	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_NO,		400,	0,		0,		MOD_K43_SCOPE,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_K43_SCOPE				// 40		K43
-	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		400,	0,		0,		MOD_FG42_SCOPE,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_FG42_SCOPE			// 41
-	{	16,		1,		1,		12,		0,		2,		0,		DELAY_HW,		1400,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_MORTAR_SET			// 42
-	{	10,		1,		1,		0,		10,		0,		1500,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_SYRINGE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_MEDIC_ADRENALINE		// 43
-	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_SILENCEDCOLT,	0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_SILENCEDCOLT	// 44
-	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_SILENCEDLUGER,	0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_SILENCEDLUGER	// 45
-	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1500,	300,	MOD_MOBILE_MG42,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_MOBILE_MG42_SET		// 46
-	{	24,		1,		6,		24,		6,		8,		1500,	DELAY_LOW,		850,	0,		0,		MOD_SHOTGUN,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SHOTGUN				// 47		Winchester Model 97
-	{	8,		0,		8,		0,		4,		0,		0,		DELAY_VERY_LOW,	200,	0,		0,		MOD_KNIFE,					0,		0,		qfalse,	qtrue,	qfalse	},	// WP_KNIFE_KABAR			// 48		Allied Knife
-	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1400,	400,	MOD_MOBILE_BROWNING,		0,		0,		qtrue,	qfalse,	qtrue	},	// WP_MOBILE_BROWNING		// 49		Browning .30 cal
+	{	30,		1,		10,		20,		10,		10,		2500,	DELAY_NO,		400,	0,		0,		MOD_K43_SCOPE,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_K43_SCOPE				// 39		K43
+	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		400,	0,		0,		MOD_FG42_SCOPE,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_FG42_SCOPE			// 40
+	{	16,		1,		1,		12,		0,		2,		0,		DELAY_HW,		1400,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_MORTAR_SET			// 41
+	{	10,		1,		1,		0,		10,		0,		1500,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_SYRINGE,				0,		0,		qfalse,	qtrue,	qfalse	},	// WP_MEDIC_ADRENALINE		// 42
+	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_SILENCEDCOLT,	0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_SILENCEDCOLT	// 43
+	{	48,		1,		8,		48,		8,		8,		2700,	DELAY_LOW,		200,	0,		0,		MOD_AKIMBO_SILENCEDLUGER,	0,		0,		qtrue,	qtrue,	qfalse	},	// WP_AKIMBO_SILENCEDLUGER	// 44
+	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1500,	300,	MOD_MOBILE_MG42,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_MOBILE_MG42_SET		// 45
+	{	24,		1,		6,		24,		6,		8,		1500,	DELAY_LOW,		850,	0,		0,		MOD_SHOTGUN,				0,		0,		qtrue,	qtrue,	qfalse	},	// WP_SHOTGUN				// 46		Winchester Model 97
+	{	8,		0,		8,		0,		4,		0,		0,		DELAY_VERY_LOW,	200,	0,		0,		MOD_KNIFE,					0,		0,		qfalse,	qtrue,	qfalse	},	// WP_KNIFE_KABAR			// 47		Allied Knife
+	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1400,	400,	MOD_MOBILE_BROWNING,		0,		0,		qtrue,	qfalse,	qtrue	},	// WP_MOBILE_BROWNING		// 48		Browning .30 cal
 
-	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1400,	400,	MOD_MOBILE_BROWNING,		0,		0,		qtrue,	qfalse,	qfalse	},	// WP_MOBILE_BROWNING_SET	// 50		Browning .30 cal set
-	{	80,		1,		20,		60,		20,		20,		2000,	DELAY_LOW,		150,	0,		0,		MOD_BAR, 					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_BAR					// 51		Browning Automatic Rifle
-	{	80,		1,		20,		60,		20,		20,		2000,	DELAY_LOW,		165,	0,		0,		MOD_BAR, 					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_BAR_SET				// 52		Browning Automatic Rifle (Set)
-	{	90,		1,		30,		30,		30,		30,		2400,	DELAY_LOW,		180,	0,		0,		MOD_STG44,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_STG44					// 53		StG44 Assault Rifle
-	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		100,	0,		0,		MOD_JOHNSON,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_JOHNSON				// 54		Johnson M41 LMG
-	{	5,		1,		1,		0,		5,		1,		900,	DELAY_HW,		2000,	0,		0,		MOD_BAZOOKA,				0,		0,		qfalse,	qfalse,	qtrue	},	// WP_BAZOOKA				// 55		M1 Bazooka Anti-Tank Weapon
-	{	96,		1,		32,		64,		32,		32,		3100,	DELAY_LOW,		150,	1100,	550,	MOD_MP34,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_MP34					// 56		Solothurn S1-100 SMG
-	{	15,		1,		1,		0,		0,		2,		0,		DELAY_HW,		1600,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qtrue	},	// WP_MORTAR2				// 57
-	{	16,		1,		1,		12,		0,		2,		0,		DELAY_HW,		1400,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_MORTAR2_SET			// 58
-	{	500,	1,		250,	0,		250,	250,	3000,	DELAY_HW,		45,		2500,	200,	MOD_VENOM,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_VENOM					// 59
+	{	450,	1,		150,	0,		150,	150,	3000,	DELAY_LOW,		66,		1400,	400,	MOD_MOBILE_BROWNING,		0,		0,		qtrue,	qfalse,	qfalse	},	// WP_MOBILE_BROWNING_SET	// 49		Browning .30 cal set
+	{	80,		1,		20,		60,		20,		20,		2000,	DELAY_LOW,		150,	0,		0,		MOD_BAR, 					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_BAR					// 50		Browning Automatic Rifle
+	{	80,		1,		20,		60,		20,		20,		2000,	DELAY_LOW,		165,	0,		0,		MOD_BAR, 					0,		0,		qtrue,	qfalse,	qfalse	},	// WP_BAR_SET				// 51		Browning Automatic Rifle (Set)
+	{	90,		1,		30,		30,		30,		30,		2400,	DELAY_LOW,		180,	0,		0,		MOD_STG44,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_STG44					// 52		StG44 Assault Rifle
+	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		100,	0,		0,		MOD_JOHNSON,				0,		0,		qtrue,	qfalse,	qfalse	},	// WP_JOHNSON				// 53		Johnson M41 LMG
+	{	5,		1,		1,		0,		5,		1,		900,	DELAY_HW,		2000,	0,		0,		MOD_BAZOOKA,				0,		0,		qfalse,	qfalse,	qtrue	},	// WP_BAZOOKA				// 54		M1 Bazooka Anti-Tank Weapon
+	{	96,		1,		32,		64,		32,		32,		3100,	DELAY_LOW,		150,	1100,	550,	MOD_MP34,					0,		0,		qtrue,	qtrue,	qfalse	},	// WP_MP34					// 55		Solothurn S1-100 SMG
+	{	15,		1,		1,		0,		0,		2,		0,		DELAY_HW,		1600,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qtrue	},	// WP_MORTAR2				// 56
+	{	16,		1,		1,		12,		0,		2,		0,		DELAY_HW,		1400,	0,		0,		MOD_MORTAR,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_MORTAR2_SET			// 57
+	{	500,	1,		250,	0,		250,	250,	3000,	DELAY_HW,		45,		2500,	200,	MOD_VENOM,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_VENOM					// 58
 
-	{	10,		1,		1,		0,		10,		0,		1500,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_POISON,					0,		0,		qfalse,	qtrue,	qfalse	},	// WP_POISON_SYRINGE		// 60
+	{	10,		1,		1,		0,		10,		0,		1500,	DELAY_VERY_LOW,	1000,	0,		0,		MOD_POISON,					0,		0,		qfalse,	qtrue,	qfalse	},	// WP_POISON_SYRINGE		// 59
 
-	{	0,		0,		0,		0,		0,		0,		0,		50,				0,		0,		0,		MOD_KICKED,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_FOOTKICK				// 61
-	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		400,	0,		0,		MOD_JOHNSON_SCOPE,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_JOHNSON_SCOPE			// 62		Johnson M41 LMG
+	{	0,		0,		0,		0,		0,		0,		0,		50,				0,		0,		0,		MOD_KICKED,					0,		0,		qfalse,	qfalse,	qfalse	},	// WP_FOOTKICK				// 60
+	{	60,		1,		20,		40,		20,		10,		2000,	DELAY_LOW,		400,	0,		0,		MOD_JOHNSON_SCOPE,			0,		0,		qtrue,	qfalse,	qfalse	},	// WP_JOHNSON_SCOPE			// 61		Johnson M41 LMG
 	/* NewMod, Arena.ai, 2026-11-21: syringe timing; shares NQ adrenaline's clip. */
-	{	10,	1,	1,	0,	10,	0,	1500,	DELAY_VERY_LOW,	1000,	0,	0,	MOD_SYRINGE,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_ADRENALINE_SHARE 63
+	{	10,	1,	1,	0,	10,	0,	1500,	DELAY_VERY_LOW,	1000,	0,	0,	MOD_SYRINGE,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_ADRENALINE_SHARE 62
+	/* NewMod, 2026-12-20: inventory slot 63 is unused; entity-only IDs start at MAX_WEAPONS. */
+	{	0,		0,		0,		0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,								0,		0,		qfalse,	qfalse,	qfalse	},	// WP_UNUSED 63	unused inventory slot
 
 	/*
 	 * NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons.
 	 * Values translated from Jaymod src/bgame/bg_misc.cpp weapon table.
 	 */
 	{	18,	1,	6,	12,	6,	0,	1250,	DELAY_LOW,	1000,	0,	0,	MOD_M97,			0,	0,	qtrue,	qtrue,	qfalse	},	// WP_M97 64	Jaymod M97 shotgun
-	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SMOKETRAIL 65	effect only (was 16)
+	{	999,	0,		999,	0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// WP_SMOKETRAIL 65	effect only
 	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	100,	0,	0,	MOD_LANDMINE,			0,	0,	qfalse,	qtrue,	qfalse	},	// WP_LANDMINE_BBETTY 66	bouncing-betty landmine
 	{	1,	0,	1,	0,	1,	0,	100,	DELAY_LOW,	100,	0,	0,	MOD_POISON_GAS,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_LANDMINE_PGAS 67	poison-gas landmine
 	{	3,	1,	3,	0,	3,	0,	0,	DELAY_THROW,	0,	0,	0,	MOD_MOLOTOV,		0,	0,	qfalse,	qtrue,	qfalse	},	// WP_MOLOTOV 68	Jaymod molotov fire grenade
-	/* NewMod, 2026-12-05: placed like a landmine (uses 0, charge-gated). The
-	 * clip is the number of tripmines the engineer may still place; the server
-	 * keeps it equal to g_tripmines minus the mines already on the map. */
-	{	0,		0,		0,		0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,							0,		0,		qfalse,	qfalse,	qfalse	},	// VERYBIGEXPLOSION 69	effect only (was 17)
+	{	0,		0,		0,		0,		0,		0,		0,		DELAY_VERY_LOW,	0,		0,		0,		0,								0,		0,		qfalse,	qfalse,	qfalse	},	// VERYBIGEXPLOSION 69	effect only
 	{	999,	0,	999,	0,	0,	0,	0,	50,	0,	0,	0,	0,		0,	0,	qfalse,	qfalse,	qfalse	},	// WP_MAPMORTAR 70	Jaymod map mortar (no ammo, map entity)
 };
 
@@ -367,59 +365,59 @@ int weapAlts[] =
 	WP_NONE,				// 13 WP_ARTY
 	WP_LUGER,				// 14 WP_SILENCER
 	WP_NONE,				// 15 WP_DYNAMITE
-	WP_NONE,				// 16 WP_TRIPMINE
-	WP_NONE,				// 17 WP_POISON_GAS
-	WP_NONE,				// 18 WP_MEDKIT
-	WP_NONE,				// 19 WP_BINOCULARS
+	WP_NONE,				// 16 WP_POISON_GAS
+	WP_NONE,				// 17 WP_MEDKIT
+	WP_NONE,				// 18 WP_BINOCULARS
 
-	WP_NONE,				// 20 WP_PLIERS
-	WP_NONE,				// 21 WP_SMOKE_MARKER
-	WP_GPG40,				// 22 WP_KAR98
-	WP_M7,					// 23 WP_CARBINE (GARAND really)
-	WP_GARAND_SCOPE,		// 24 WP_GARAND
-	WP_NONE,				// 25 WP_LANDMINE
-	WP_NONE,				// 26 WP_SATCHEL
-	WP_NONE,				// 27 WP_SATCHEL_DET
-	WP_NONE,				// 28 WP_SMOKE_BOMB
-	WP_MOBILE_MG42_SET,		// 29 WP_MOBILE_MG42
+	WP_NONE,				// 19 WP_PLIERS
+	WP_NONE,				// 20 WP_SMOKE_MARKER
+	WP_GPG40,				// 21 WP_KAR98
+	WP_M7,					// 22 WP_CARBINE (GARAND really)
+	WP_GARAND_SCOPE,		// 23 WP_GARAND
+	WP_NONE,				// 24 WP_LANDMINE
+	WP_NONE,				// 25 WP_SATCHEL
+	WP_NONE,				// 26 WP_SATCHEL_DET
+	WP_NONE,				// 27 WP_SMOKE_BOMB
+	WP_MOBILE_MG42_SET,		// 28 WP_MOBILE_MG42
 
-	WP_K43_SCOPE,			// 30 WP_K43
-	WP_FG42SCOPE,			// 31 WP_FG42
-    WP_NONE,            	// 32 WP_DUMMY_MG42
-	WP_MORTAR_SET,			// 33 WP_MORTAR
-	WP_NONE,				// 34 WP_AKIMBO_COLT
-	WP_NONE,				// 35 WP_AKIMBO_LUGER
-	WP_KAR98,				// 36 WP_GPG40
-	WP_CARBINE,				// 37 WP_M7
-	WP_COLT,				// 38 WP_SILENCED_COLT
-	WP_GARAND,				// 39 WP_GARAND_SCOPE
+	WP_K43_SCOPE,			// 29 WP_K43
+	WP_FG42SCOPE,			// 30 WP_FG42
+    WP_NONE,            	// 31 WP_DUMMY_MG42
+	WP_MORTAR_SET,			// 32 WP_MORTAR
+	WP_NONE,				// 33 WP_AKIMBO_COLT
+	WP_NONE,				// 34 WP_AKIMBO_LUGER
+	WP_KAR98,				// 35 WP_GPG40
+	WP_CARBINE,				// 36 WP_M7
+	WP_COLT,				// 37 WP_SILENCED_COLT
+	WP_GARAND,				// 38 WP_GARAND_SCOPE
 
-	WP_K43,					// 40 WP_K43_SCOPE
-	WP_FG42,				// 41 WP_FG42_SCOPE
-	WP_MORTAR,				// 42 WP_MORTAR_SET
-	WP_ADRENALINE_SHARE,	// 43 WP_MEDIC_ADRENALINE (NewMod alternate)
-	WP_NONE,				// 44 WP_AKIMBO_SILENCEDCOLT
-	WP_NONE,				// 45 WP_AKIMBO_SILENCEDLUGER
-	WP_MOBILE_MG42,			// 46 WP_MOBILE_MG42_SET
-	WP_NONE,				// 47 WP_SHOTGUN
-	WP_NONE,				// 48 WP_KNIFE_KABAR
-	WP_MOBILE_BROWNING_SET, // 49 WP_MOBILE_BROWNING
+	WP_K43,					// 39 WP_K43_SCOPE
+	WP_FG42,				// 40 WP_FG42_SCOPE
+	WP_MORTAR,				// 41 WP_MORTAR_SET
+	WP_ADRENALINE_SHARE,	// 42 WP_MEDIC_ADRENALINE (NewMod alternate)
+	WP_NONE,				// 43 WP_AKIMBO_SILENCEDCOLT
+	WP_NONE,				// 44 WP_AKIMBO_SILENCEDLUGER
+	WP_MOBILE_MG42,			// 45 WP_MOBILE_MG42_SET
+	WP_NONE,				// 46 WP_SHOTGUN
+	WP_NONE,				// 47 WP_KNIFE_KABAR
+	WP_MOBILE_BROWNING_SET, // 48 WP_MOBILE_BROWNING
 
-	WP_MOBILE_BROWNING,		// 50 WP_MOBILE_BROWNING_SET
-	WP_BAR_SET,				// 51 WP_BAR
-	WP_BAR,					// 52 WP_BAR_SET
-	WP_NONE,				// 53 WP_STG44
-	WP_JOHNSON_SCOPE,		// 54 WP_JOHNSON
-	WP_NONE,				// 55 WP_BAZOOKA
-	WP_NONE,				// 56 WP_MP34
-	WP_MORTAR2_SET,			// 57 WP_MORTAR2
-	WP_MORTAR2,				// 58 WP_MORTAR2_SET
-	WP_NONE,				// 59 WP_VENOM
+	WP_MOBILE_BROWNING,		// 49 WP_MOBILE_BROWNING_SET
+	WP_BAR_SET,				// 50 WP_BAR
+	WP_BAR,					// 51 WP_BAR_SET
+	WP_NONE,				// 52 WP_STG44
+	WP_JOHNSON_SCOPE,		// 53 WP_JOHNSON
+	WP_NONE,				// 54 WP_BAZOOKA
+	WP_NONE,				// 55 WP_MP34
+	WP_MORTAR2_SET,			// 56 WP_MORTAR2
+	WP_MORTAR2,				// 57 WP_MORTAR2_SET
+	WP_NONE,				// 58 WP_VENOM
 
-	WP_NONE,				// 60 WP_POISON_SYRINGE
-	WP_NONE,				// 61 WP_FOOTKICK
-	WP_JOHNSON,				// 62 WP_JOHNSON_SCOPE
-	WP_MEDIC_ADRENALINE,	// 63 WP_ADRENALINE_SHARE
+	WP_NONE,				// 59 WP_POISON_SYRINGE
+	WP_NONE,				// 60 WP_FOOTKICK
+	WP_JOHNSON,				// 61 WP_JOHNSON_SCOPE
+	WP_MEDIC_ADRENALINE,	// 62 WP_ADRENALINE_SHARE
+	WP_UNUSED,				// 63 (unused inventory slot)
 	WP_NONE,				// 64 WP_M97
 	WP_NONE,				// 65 WP_SMOKETRAIL
 	WP_NONE,			// 66 WP_LANDMINE_BBETTY
@@ -450,59 +448,59 @@ int weapTeamConversion[] =
 	WP_ARTY,				// 13 WP_ARTY
 	WP_SILENCED_COLT,		// 14 WP_SILENCER
 	WP_DYNAMITE,			// 15 WP_DYNAMITE
-	WP_TRIPMINE,			// 16 WP_TRIPMINE
-	WP_POISON_GAS,			// 17 WP_POISON_GAS
-	WP_MEDKIT,				// 18 WP_MEDKIT
-	WP_BINOCULARS,			// 19 WP_BINOCULARS
+	WP_POISON_GAS,			// 16 WP_POISON_GAS
+	WP_MEDKIT,				// 17 WP_MEDKIT
+	WP_BINOCULARS,			// 18 WP_BINOCULARS
 
-	WP_PLIERS,				// 20 WP_PLIERS
-	WP_SMOKE_MARKER,		// 21 WP_SMOKE_MARKER
-	WP_CARBINE,				// 22 WP_KAR98
-	WP_KAR98,				// 23 WP_CARBINE (GARAND really)
-	WP_K43,					// 24 WP_GARAND
-	WP_LANDMINE,			// 25 WP_LANDMINE
-	WP_SATCHEL,				// 26 WP_SATCHEL
-	WP_SATCHEL_DET,			// 27 WP_SATCHEL_DET
-	WP_SMOKE_BOMB,			// 28 WP_SMOKE_BOMB
-	WP_MOBILE_BROWNING,		// 29 WP_MOBILE_MG42
+	WP_PLIERS,				// 19 WP_PLIERS
+	WP_SMOKE_MARKER,		// 20 WP_SMOKE_MARKER
+	WP_CARBINE,				// 21 WP_KAR98
+	WP_KAR98,				// 22 WP_CARBINE (GARAND really)
+	WP_K43,					// 23 WP_GARAND
+	WP_LANDMINE,			// 24 WP_LANDMINE
+	WP_SATCHEL,				// 25 WP_SATCHEL
+	WP_SATCHEL_DET,			// 26 WP_SATCHEL_DET
+	WP_SMOKE_BOMB,			// 27 WP_SMOKE_BOMB
+	WP_MOBILE_BROWNING,		// 28 WP_MOBILE_MG42
 
-	WP_GARAND,				// 30 WP_K43
-	WP_JOHNSON,				// 31 WP_FG42
-    WP_DUMMY_MG42,         	// 32 WP_DUMMY_MG42
-	WP_MORTAR2,				// 33 WP_MORTAR
-	WP_AKIMBO_LUGER,		// 34 WP_AKIMBO_COLT
-	WP_AKIMBO_COLT,			// 35 WP_AKIMBO_LUGER
-	WP_M7,					// 36 WP_GPG40
-	WP_GPG40,				// 37 WP_M7
-	WP_SILENCER,			// 38 WP_SILENCED_COLT
-	WP_K43_SCOPE,			// 39 WP_GARAND_SCOPE
+	WP_GARAND,				// 29 WP_K43
+	WP_JOHNSON,				// 30 WP_FG42
+    WP_DUMMY_MG42,         	// 31 WP_DUMMY_MG42
+	WP_MORTAR2,				// 32 WP_MORTAR
+	WP_AKIMBO_LUGER,		// 33 WP_AKIMBO_COLT
+	WP_AKIMBO_COLT,			// 34 WP_AKIMBO_LUGER
+	WP_M7,					// 35 WP_GPG40
+	WP_GPG40,				// 36 WP_M7
+	WP_SILENCER,			// 37 WP_SILENCED_COLT
+	WP_K43_SCOPE,			// 38 WP_GARAND_SCOPE
 
-	WP_GARAND_SCOPE,		// 40 WP_K43_SCOPE
-	WP_JOHNSON_SCOPE,		// 41 WP_FG42SCOPE
-	WP_MORTAR2_SET,			// 42 WP_MORTAR_SET
-	WP_MEDIC_ADRENALINE,	// 43 WP_MEDIC_ADRENALINE
-	WP_AKIMBO_SILENCEDLUGER,// 44 WP_AKIMBO_SILENCEDCOLT
-	WP_AKIMBO_SILENCEDCOLT,	// 45 WP_AKIMBO_SILENCEDLUGER
-	WP_MOBILE_BROWNING_SET,	// 46 WP_MOBILE_MG42_SET
-	WP_SHOTGUN,				// 47 WP_SHOTGUN
-	WP_KNIFE,				// 48 WP_KNIFE_KABAR
-	WP_MOBILE_MG42,			// 49 WP_MOBILE_BROWNING
+	WP_GARAND_SCOPE,		// 39 WP_K43_SCOPE
+	WP_JOHNSON_SCOPE,		// 40 WP_FG42SCOPE
+	WP_MORTAR2_SET,			// 41 WP_MORTAR_SET
+	WP_MEDIC_ADRENALINE,	// 42 WP_MEDIC_ADRENALINE
+	WP_AKIMBO_SILENCEDLUGER,// 43 WP_AKIMBO_SILENCEDCOLT
+	WP_AKIMBO_SILENCEDCOLT,	// 44 WP_AKIMBO_SILENCEDLUGER
+	WP_MOBILE_BROWNING_SET,	// 45 WP_MOBILE_MG42_SET
+	WP_SHOTGUN,				// 46 WP_SHOTGUN
+	WP_KNIFE,				// 47 WP_KNIFE_KABAR
+	WP_MOBILE_MG42,			// 48 WP_MOBILE_BROWNING
 
-	WP_MOBILE_MG42_SET,		// 50 WP_MOBILE_BROWNING_SET
-	WP_STG44,				// 51 WP_BAR					other conversion for this weapon (was WP_FG42)..
-	WP_STG44,				// 52 WP_BAR_SET				other conversion for this weapon (was WP_FG42SCOPE)..
-	WP_BAR,					// 53 WP_STG44
-	WP_FG42,				// 54 WP_JOHNSON
-	WP_PANZERFAUST,			// 55 WP_BAZOOKA
-	WP_STEN,				// 56 WP_MP34
-	WP_MORTAR,				// 57 WP_MORTAR2
-	WP_MORTAR_SET,			// 58 WP_MORTAR2_SET
-	WP_VENOM,				// 59 WP_VENOM
+	WP_MOBILE_MG42_SET,		// 49 WP_MOBILE_BROWNING_SET
+	WP_STG44,				// 50 WP_BAR					other conversion for this weapon (was WP_FG42)..
+	WP_STG44,				// 51 WP_BAR_SET				other conversion for this weapon (was WP_FG42SCOPE)..
+	WP_BAR,					// 52 WP_STG44
+	WP_FG42,				// 53 WP_JOHNSON
+	WP_PANZERFAUST,			// 54 WP_BAZOOKA
+	WP_STEN,				// 55 WP_MP34
+	WP_MORTAR,				// 56 WP_MORTAR2
+	WP_MORTAR_SET,			// 57 WP_MORTAR2_SET
+	WP_VENOM,				// 58 WP_VENOM
 
-	WP_POISON_SYRINGE,		// 60 WP_POISON_SYRINGE
-	WP_FOOTKICK,			// 61 WP_FOOTKICK
-	WP_FG42SCOPE,			// 62 WP_JOHNSON_SCOPE
-	WP_ADRENALINE_SHARE,	// 63 WP_ADRENALINE_SHARE
+	WP_POISON_SYRINGE,		// 59 WP_POISON_SYRINGE
+	WP_FOOTKICK,			// 60 WP_FOOTKICK
+	WP_FG42SCOPE,			// 61 WP_JOHNSON_SCOPE
+	WP_ADRENALINE_SHARE,	// 62 WP_ADRENALINE_SHARE
+	WP_UNUSED,				// 63 (unused inventory slot)
 	WP_M97,				// 64 WP_M97
 	WP_SMOKETRAIL,		// 65 WP_SMOKETRAIL
 	WP_LANDMINE_BBETTY,	// 66 WP_LANDMINE_BBETTY
@@ -579,7 +577,7 @@ int weaponCanRestrict[WP_NUM_CAN_RESTRICT] =
 	/* NewMod, Arena.ai, 2026-11-21: imported Jaymod weapons.
 	 * NewMod, 2026-12-05: M97 merged into WP_SHOTGUN and the Betty/gas
 	 * mines are landmine types, so only the poison-gas grenade remains.
-	 * The tripmine is controlled by g_tripmines instead. */
+	 */
 	WP_POISON_GAS
 };
 
@@ -669,7 +667,6 @@ int modWeaponTableMP[MOD_NUM_MODS][4] =
 	{ WP_M97,			WP_NONE,		WP_NONE,	WP_NONE },		// MOD_M97
 	{ WP_POISON_GAS,		WP_NONE,		WP_NONE,	WP_NONE },		// MOD_POISON_GAS
 	{ WP_MOLOTOV,		WP_NONE,		WP_NONE,	WP_NONE },		// MOD_MOLOTOV
-	{ WP_TRIPMINE,		WP_NONE,		WP_NONE,	WP_NONE }		// MOD_TRIPMINE
 };
 
 qboolean modFalloffDamage[MOD_NUM_MODS] =
@@ -753,7 +750,6 @@ qboolean modFalloffDamage[MOD_NUM_MODS] =
 	qfalse,				//MOD_M97
 	qfalse,				//MOD_POISON_GAS
 	qfalse,				//MOD_MOLOTOV
-	qfalse				//MOD_TRIPMINE
 };
 
 
@@ -840,7 +836,6 @@ qboolean modHeadshotModeWeapon[MOD_NUM_MODS] =
 	qtrue,				//MOD_M97
 	qfalse,				//MOD_POISON_GAS
 	qfalse,				//MOD_MOLOTOV
-	qfalse				//MOD_TRIPMINE
 };
 
 
@@ -861,61 +856,61 @@ char *WP_names[WP_NUM_WEAPONS] = {
 	"WP_ARTY",					// 13 WP_ARTY
 	"WP_SILENCER",				// 14 WP_SILENCER
 	"WP_DYNAMITE",				// 15 WP_DYNAMITE
-	"WP_TRIPMINE",				// 16 WP_TRIPMINE
-	"WP_POISON_GAS",			// 17 WP_POISON_GAS
-	"WP_MEDKIT",				// 18 WP_MEDKIT
-	"WP_BINOCULARS",			// 19 WP_BINOCULARS
-	"WP_PLIERS",				// 20 WP_PLIERS
-	"WP_SMOKE_MARKER",			// 21 WP_SMOKE_MARKER
-	"WP_KAR98",					// 22 WP_KAR98
-	"WP_CARBINE",				// 23 WP_CARBINE (GARAND really)
-	"WP_GARAND",				// 24 WP_GARAND
-	"WP_LANDMINE",				// 25 WP_LANDMINE
-	"WP_SATCHEL",				// 26 WP_SATCHEL
-	"WP_SATCHEL_DET",			// 27 WP_SATCHEL_DET
-	"WP_SMOKE_BOMB",			// 28 WP_SMOKE_BOMB
-	"WP_MOBILE_MG42",			// 29 WP_MOBILE_MG42
-	"WP_K43",					// 30 WP_K43
-	"WP_FG42",					// 31 WP_FG42
-    "WP_DUMMY_MG42",         	// 32 WP_DUMMY_MG42
-	"WP_MORTAR",				// 33 WP_MORTAR
-	"WP_AKIMBO_COLT",			// 34 WP_AKIMBO_COLT
-	"WP_AKIMBO_LUGER",			// 35 WP_AKIMBO_LUGER
-	"WP_GPG40",					// 36 WP_GPG40
-	"WP_M7",					// 37 WP_M7
-	"WP_SILENCED_COLT",			// 38 WP_SILENCED_COLT
-	"WP_GARAND_SCOPE",			// 39 WP_GARAND_SCOPE
-	"WP_K43_SCOPE",				// 40 WP_K43_SCOPE
-	"WP_FG42SCOPE",				// 41 WP_FG42SCOPE
-	"WP_MORTAR_SET",			// 42 WP_MORTAR_SET
-	"WP_MEDIC_ADRENALINE",		// 43 WP_MEDIC_ADRENALINE
-	"WP_AKIMBO_SILENCEDCOLT",	// 44 WP_AKIMBO_SILENCEDCOLT
-	"WP_AKIMBO_SILENCEDLUGER",	// 45 WP_AKIMBO_SILENCEDLUGER
-	"WP_MOBILE_MG42_SET",		// 46 WP_MOBILE_MG42_SET
-	"WP_SHOTGUN",				// 47 WP_SHOTGUN
-	"WP_KNIFE_KABAR",			// 48 WP_KNIFE_KABAR
-	"WP_MOBILE_BROWNING",		// 49 WP_MOBILE_BROWNING
-	"WP_MOBILE_BROWNING_SET",	// 50 WP_MOBILE_BROWNING_SET
-	"WP_BAR",					// 51 WP_BAR
-	"WP_BAR_SET",				// 52 WP_BAR_SET
-	"WP_STG44",					// 53 WP_STG44
-	"WP_JOHNSON",				// 54 WP_JOHNSON
-	"WP_BAZOOKA",				// 55 WP_BAZOOKA
-	"WP_MP34",					// 56 WP_MP34
-	"WP_MORTAR2",				// 57 WP_MORTAR2
-	"WP_MORTAR2_SET",			// 58 WP_MORTAR2_SET
-	"WP_VENOM",					// 59 WP_VENOM
-	"WP_POISON_SYRINGE",		// 60 WP_POISON_SYRINGE
-	"WP_FOOTKICK",				// 61 WP_FOOTKICK
-	"WP_JOHNSON_SCOPE",			// 62 WP_JOHNSON_SCOPE
-	"WP_ADRENALINE_SHARE",		// 63 WP_ADRENALINE_SHARE
+	"WP_POISON_GAS",			// 16 WP_POISON_GAS
+	"WP_MEDKIT",				// 17 WP_MEDKIT
+	"WP_BINOCULARS",			// 18 WP_BINOCULARS
+	"WP_PLIERS",				// 19 WP_PLIERS
+	"WP_SMOKE_MARKER",			// 20 WP_SMOKE_MARKER
+	"WP_KAR98",					// 21 WP_KAR98
+	"WP_CARBINE",				// 22 WP_CARBINE (GARAND really)
+	"WP_GARAND",				// 23 WP_GARAND
+	"WP_LANDMINE",				// 24 WP_LANDMINE
+	"WP_SATCHEL",				// 25 WP_SATCHEL
+	"WP_SATCHEL_DET",			// 26 WP_SATCHEL_DET
+	"WP_SMOKE_BOMB",			// 27 WP_SMOKE_BOMB
+	"WP_MOBILE_MG42",			// 28 WP_MOBILE_MG42
+	"WP_K43",					// 29 WP_K43
+	"WP_FG42",					// 30 WP_FG42
+    "WP_DUMMY_MG42",         	// 31 WP_DUMMY_MG42
+	"WP_MORTAR",				// 32 WP_MORTAR
+	"WP_AKIMBO_COLT",			// 33 WP_AKIMBO_COLT
+	"WP_AKIMBO_LUGER",			// 34 WP_AKIMBO_LUGER
+	"WP_GPG40",					// 35 WP_GPG40
+	"WP_M7",					// 36 WP_M7
+	"WP_SILENCED_COLT",			// 37 WP_SILENCED_COLT
+	"WP_GARAND_SCOPE",			// 38 WP_GARAND_SCOPE
+	"WP_K43_SCOPE",				// 39 WP_K43_SCOPE
+	"WP_FG42SCOPE",				// 40 WP_FG42SCOPE
+	"WP_MORTAR_SET",			// 41 WP_MORTAR_SET
+	"WP_MEDIC_ADRENALINE",		// 42 WP_MEDIC_ADRENALINE
+	"WP_AKIMBO_SILENCEDCOLT",	// 43 WP_AKIMBO_SILENCEDCOLT
+	"WP_AKIMBO_SILENCEDLUGER",	// 44 WP_AKIMBO_SILENCEDLUGER
+	"WP_MOBILE_MG42_SET",		// 45 WP_MOBILE_MG42_SET
+	"WP_SHOTGUN",				// 46 WP_SHOTGUN
+	"WP_KNIFE_KABAR",			// 47 WP_KNIFE_KABAR
+	"WP_MOBILE_BROWNING",		// 48 WP_MOBILE_BROWNING
+	"WP_MOBILE_BROWNING_SET",	// 49 WP_MOBILE_BROWNING_SET
+	"WP_BAR",					// 50 WP_BAR
+	"WP_BAR_SET",				// 51 WP_BAR_SET
+	"WP_STG44",					// 52 WP_STG44
+	"WP_JOHNSON",				// 53 WP_JOHNSON
+	"WP_BAZOOKA",				// 54 WP_BAZOOKA
+	"WP_MP34",					// 55 WP_MP34
+	"WP_MORTAR2",				// 56 WP_MORTAR2
+	"WP_MORTAR2_SET",			// 57 WP_MORTAR2_SET
+	"WP_VENOM",					// 58 WP_VENOM
+	"WP_POISON_SYRINGE",		// 59 WP_POISON_SYRINGE
+	"WP_FOOTKICK",				// 60 WP_FOOTKICK
+	"WP_JOHNSON_SCOPE",			// 61 WP_JOHNSON_SCOPE
+	"WP_ADRENALINE_SHARE",		// 62 WP_ADRENALINE_SHARE
+	"WP_UNUSED",			// 63 (unused inventory slot)
 	"WP_M97",				// 64 WP_M97
 	"WP_SMOKETRAIL",			// 65 WP_SMOKETRAIL
 	"WP_LANDMINE_BBETTY",	// 66 WP_LANDMINE_BBETTY
 	"WP_LANDMINE_PGAS",	// 67 WP_LANDMINE_PGAS
 	"WP_MOLOTOV",			// 68 WP_MOLOTOV
-	"VERYBIGEXPLOSION",		// 69 VERYBIGEXPLOSION
-	"WP_MAPMORTAR"			// 70 WP_MAPMORTAR
+	"VERYBIGEXPLOSION",		// 70 VERYBIGEXPLOSION
+	"WP_MAPMORTAR"			// 71 WP_MAPMORTAR
 };
 
 
@@ -2413,12 +2408,6 @@ gitem_t	bg_itemlist[] =
 		IT_WEAPON, WP_MOLOTOV, WP_MOLOTOV, WP_MOLOTOV
 	},
 	{
-		"weapon_tripmine", 199635, "",
-		{ "models/multiplayer/landmine/landmine.md3", "models/multiplayer/landmine/v_landmine.md3", 0 },
-		"icons/iconw_landmine_1", "icons/ammo9", "Tripmine", 0,
-		IT_WEAPON, WP_TRIPMINE, WP_TRIPMINE, WP_TRIPMINE
-	},
-	{
 		"weapon_mapmortar", 199635, "",
 		{ "models/weapons2/grenade/grenade.md3", "models/weapons2/grenade/v_grenade.md3", 0 },
 		"icons/iconw_grenade_1", "icons/icona_grenade", "Map Mortar", 6,
@@ -2645,7 +2634,6 @@ int BG_WeaponOffBit( int weapon, int *which ) {
 				case WP_LANDMINE_PGAS:		bit = WOF2_PGAS; break;
 				case WP_SATCHEL:
 				case WP_SATCHEL_DET:		bit = WOF2_SATCHEL; break;
-				case WP_TRIPMINE:			bit = WOF2_TRIPMINE; break;
 				case WP_SMOKE_BOMB:			bit = WOF2_SMOKE_BOMB; break;
 				case WP_POISON_GAS:			bit = WOF2_POISON_GAS; break;
 				case WP_MOLOTOV:			bit = WOF2_MOLOTOV; break;
@@ -5509,9 +5497,6 @@ float chargeCost_Construct[NUM_SKILL_LEVELS] =
 
 float chargeCost_Landmine[NUM_SKILL_LEVELS] =
 { 0.5f, 0.5f, 0.5f, .33f, .33f, .33f, .33f, .25f, .25f, .25f};
-/* NewMod, 2026-12-05: a tripmine costs a full engineer charge (2/3 from level 3). */
-float chargeCost_Tripmine[NUM_SKILL_LEVELS] =
-{ 1.0f, 1.0f, 1.0f, .66f, .66f, .66f, .66f, .66f, .66f, .66f};
 float chargeCost_Dynamite[NUM_SKILL_LEVELS] =
 { 1.0f, 1.0f, 1.0f, .66f, .66f, .66f, .66f, .66f, .66f, .66f}; // jaquboss no more double-dynamite
 float chargeCost_Riflenade[NUM_SKILL_LEVELS] =
@@ -5569,8 +5554,6 @@ float BG_ChargeUsage( weapon_t weapon, int skillBits[SK_NUM_SKILLS] ) {
 			return BG_GetFromTable(chargeCost_Landmine, skillBits, SK_ENGINEER);
 		case WP_DYNAMITE:
 			return BG_GetFromTable(chargeCost_Dynamite, skillBits, SK_ENGINEER);
-		case WP_TRIPMINE:
-			return BG_GetFromTable(chargeCost_Tripmine, skillBits, SK_ENGINEER);
 		case WP_AMMO:
 			return BG_GetFromTable(chargeCost_Ammo, skillBits, SK_SIGNALS);
 		case WP_SMOKE_MARKER:
@@ -5639,11 +5622,6 @@ qboolean BG_CheckCharge( pmove_t *pm ) {
 
 		case WP_DYNAMITE:
 			if(pm->cmd.serverTime - pm->ps->classWeaponTime < (pm->engineerChargeTime * BG_GetFromTable(chargeCost_Dynamite, pm->skillBits, SK_ENGINEER) ))
-				return qfalse;
-			break;
-
-		case WP_TRIPMINE:
-			if(pm->cmd.serverTime - pm->ps->classWeaponTime < (pm->engineerChargeTime * BG_GetFromTable(chargeCost_Tripmine, pm->skillBits, SK_ENGINEER) ))
 				return qfalse;
 			break;
 

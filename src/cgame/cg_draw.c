@@ -4389,7 +4389,6 @@ static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 		case WP_SATCHEL_DET:
 		case WP_SMOKE_BOMB:
 		case WP_POISON_GAS:
-		case WP_TRIPMINE:	// NewMod, 2026-12-05: charge-bar tool, no ammo text
 		case WP_BINOCULARS:
 			return weap;
 		case WP_KNIFE:
@@ -4613,8 +4612,8 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 			character->seasonAccSkins[cgs.nmSeason][hatIndex] ) {
 			hat.customSkin = character->seasonAccSkins[cgs.nmSeason][hatIndex];
 		}
-		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModel ) {
-			hat.hModel = cgs.media.xmasHatModel;
+		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModels[cls] ) {
+			hat.hModel = cgs.media.xmasHatModels[cls];
 			hat.customSkin = cgs.media.xmasHatSkin;
 		}
 
@@ -4624,8 +4623,8 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 		/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Easter keeps the
 		 * helmet and adds a pair of tall bunny ears above it. */
-		if ( cgs.nmSeason == NM_SEASON_EASTER && cgs.media.easterEarsModel ) {
-			ears.hModel = cgs.media.easterEarsModel;
+		if ( cgs.nmSeason == NM_SEASON_EASTER && cgs.media.easterEarsModels[cls] ) {
+			ears.hModel = cgs.media.easterEarsModels[cls];
 			ears.customSkin = cgs.media.easterEarsSkin;
 			ears.renderfx = hat.renderfx;
 			CG_PositionEntityOnTag( &ears, &head, "tag_mouth", 0, NULL);

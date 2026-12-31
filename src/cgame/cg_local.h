@@ -677,6 +677,7 @@ typedef struct weaponInfo_s {
 	int				deathBySoundFarNum;
 
 	qhandle_t		weaponIcon[2];		//----(SA)	[0] is weap icon, [1] is highlight icon
+	qhandle_t		seasonIcons[NM_SEASON_COUNT];	// NewMod: seasonal HUD icons, 0 = normal icon
 	qhandle_t		ammoIcon;
 
 	qhandle_t		missileModel[3];	// cs: changed from [2]. calls like missileModel[TEAM_ALLIES] were out of bounds!
@@ -1347,7 +1348,6 @@ typedef struct {
 
 	qhandle_t	railRingsShader;
 	qhandle_t	railCoreShader;
-	qhandle_t	tripmineLaserShader;	// NewMod, 2026-12-05
 	qhandle_t	ropeShader;
 
 	qhandle_t	friendShader;
@@ -1780,9 +1780,9 @@ typedef struct {
 	qhandle_t		hudHelmet[2];
 	qhandle_t		hudHelmetSeason[NM_SEASON_COUNT][2];	// NewMod: seasonal HUD helmet icons [season][axis/allies]
 	qhandle_t		mineFlagSeasonSkins[NM_SEASON_COUNT][2];	// NewMod: seasonal landmine marker flags [season][allies/axis]
-	qhandle_t		xmasHatModel;				// NewMod: santa hat mesh that replaces the helmet at Christmas
+	qhandle_t		xmasHatModels[NUM_PLAYER_CLASSES];	// NewMod: santa hat mesh per class that replaces the helmet at Christmas
 	qhandle_t		xmasHatSkin;				// NewMod: felt-and-fur skin for the santa hat
-	qhandle_t		easterEarsModel;			// NewMod: bunny-ears mesh worn over the helmet at Easter
+	qhandle_t		easterEarsModels[NUM_PLAYER_CLASSES];	// NewMod: bunny-ears mesh per class worn over the helmet at Easter
 	qhandle_t		easterEarsSkin;			// NewMod: cream-and-pink fur skin for the bunny ears
 	qhandle_t		hudAdrenaline;
 	qhandle_t		hudBinoculars;

@@ -237,6 +237,13 @@ void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int ali
 		else {
 			icon = cg_weapons[ realweap ].weaponIcon[1];
 		}
+		/* NewMod: the HUD icon follows the active season, like the view model
+		 * and the world pickup model do. Without this the hud shows the grey
+		 * weapon while the player wears the seasonal skin. */
+		if( cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
+			cg_weapons[ realweap ].seasonIcons[cgs.nmSeason] ) {
+			icon = cg_weapons[ realweap ].seasonIcons[cgs.nmSeason];
+		}
 	}
 
 

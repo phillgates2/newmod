@@ -72,7 +72,7 @@ SERVER = [
         ("SLASHKILL_NOCOMBAT", "No /kill during combat, for everyone (players, admins and bots): for "
                                "g_slashKillCombatTime seconds (default 5) after you damage an enemy or an enemy "
                                "damages you. Covers every weapon including grenades, dynamite, landmines, "
-                               "trip mines, artillery, mortar, fire and poison. Teammate, self and world damage "
+                               "artillery, mortar, fire and poison. Teammate, self and world damage "
                                "do not count."),
     ]),
     ("g_friendlyFire", "1", "server (serverinfo)", "Team damage.", "FRIENDLY_FIRE_", [
@@ -137,7 +137,6 @@ SERVER = [
         ("WOF2_BBETTY", "Bouncing Betty landmine type (Jaymod)."),
         ("WOF2_PGAS", "Poison-gas landmine type (Jaymod). With all three mine types off, engineers have no landmines."),
         ("WOF2_SATCHEL", "Covert ops satchel charge and detonator."),
-        ("WOF2_TRIPMINE", "Engineer laser tripmine (Jaymod)."),
         ("WOF2_SMOKE_BOMB", "Covert ops smoke grenade."),
         ("WOF2_POISON_GAS", "Covert ops poison-gas grenade (Jaymod)."),
         ("WOF2_MOLOTOV", "Molotov (Jaymod), thrown from the grenade slot: alt-fire with grenades or /nadetype picks frag or molotov. Off by default."),
@@ -552,7 +551,6 @@ def markdown():
            "| Medics have no adrenaline | add **32768** to g_medics (default 65 → 32833) |",
            "| Nobody can /kill during combat | add **256** to g_slashKill; length with g_slashKillCombatTime (seconds, default 5) |",
            "| Old NQ rule: no /kill 3 s after being hit | add 64 to g_slashKill |",
-           "| Trip mines count as combat | yes, with 256: the mine's owner and the victim are both in combat when it damages an enemy |",
            "| Switch off panzerfaust and bazooka | `set g_weaponsOff 98304` (32768 + 65536) |",
            "| Turn the Jaymod molotov on | `set g_weaponsOff2 0` (default 4096 = molotov off) |",
            "",

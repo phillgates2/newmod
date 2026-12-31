@@ -10,11 +10,23 @@ Jaymod source; implementation here uses NQ gameplay and permissions.
 
 | Section | Covers |
 | --- | --- |
+| [At a glance](#at-a-glance) | the short answer for owners |
 | [Enable and initialize](#enable-and-initialize-server-owner) | the `g_playerDB` switch and first boot |
 | [One database for everything](#one-database-for-everything-about-a-player) | what a player row holds |
 | [Private location and backups](#private-location-and-backups) | where the file lives, how to back it up |
 | [Command structure](#command-structure) | the console and chat command families |
 | [Stored information, limits and privacy](#stored-information-limits-and-privacy) | retention, bounds and what is not kept |
+
+## At a glance
+
+* **On by default** (`g_playerDB 1`). One private file, `players.sqlite3`, in the
+  mod folder holds all player data, admin levels, bans, mutes, XP and reports.
+* **The first start fills it for you.** It imports an existing `shrubbot.cfg`,
+  or else creates the Player and Owner levels with no admins.
+* **Set `g_ownerGUID`** on a fresh server to make your GUID the Owner.
+* **Backups contain every admin login key.** Protect them like the live file.
+* **If the store is broken, new connections are refused** and client admin
+  trust is turned off. The mod never falls back to the old files silently.
 
 ## Enable and initialize (server owner)
 
