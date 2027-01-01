@@ -1225,11 +1225,23 @@ def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/xmas_hat.tga",
-                               b"xmas_hat" if player_class == "soldier" else ("xmas_hat_" + player_class).encode())
+                               b"xmas_hat" if player_class == "soldier" else ("xmas_hat_" + player_class).encode(),
+                               lift=HEAD_LIFT[player_class])
 
 
-def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes) -> bytes:
+# Height (z) each class's Christmas hat is lifted by, so its brim sits on the rim of the headgear
+# that class really wears. The ears are not lifted: their bases sit inside the crown, and the caps
+# have crowns about as tall as the helmet. Geometry is authored for the axis helmet base (z 1.94). The
+# cvops fieldcap base is z 4.95 and the fieldops officercap base is z 5.05, so those two lift ~3.
+# The allied helmet base is z 3.7: one file per class cannot fit both teams, so allied sits low.
+HEAD_LIFT = {"soldier": 0.0, "medic": 0.0, "engineer": 0.0, "fieldops": 3.1, "cvops": 3.0}
+
+
+def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes,
+                        lift: float = 0.0) -> bytes:
     """Pack one 'helmet' surface and its single frame as a v15 md3."""
+    if lift:
+        vertices = [((pos[0], pos[1], pos[2] + lift),) + tuple(rest) for pos, *rest in vertices]
     xs = [v[0][0] for v in vertices]
     ys = [v[0][1] for v in vertices]
     zs = [v[0][2] for v in vertices]
