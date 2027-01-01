@@ -86,7 +86,7 @@ BRAND_GREEN = colors.HexColor("#3cdc46")
 BRAND_YELLOW = colors.HexColor("#f0dc28")
 
 S = {
-    "body": ParagraphStyle("body", fontName="DV", fontSize=10.5, leading=15.4, spaceAfter=6.5,
+    "body": ParagraphStyle("body", fontName="DV", fontSize=10.5, leading=14.6, spaceAfter=5.5,
                            textColor=colors.HexColor("#1d1d1f")),
     "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=23, leading=28, textColor=ACCENT,
                          spaceAfter=12, spaceBefore=2),
@@ -101,7 +101,7 @@ S = {
                            leftIndent=5, rightIndent=5, textColor=CODEFG,
                            borderColor=CODEBORDER, borderWidth=0.4),
     "pre": ParagraphStyle("pre", fontName="DVM", fontSize=8.5, leading=11.2, textColor=CODEFG),
-    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.9, leading=12.0),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.9, leading=11.4),
     "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=8.5, leading=11.6,
                             textColor=colors.HexColor("#1f3323")),
     # A header must fit its longest word: "Imported" is wider than the narrow
@@ -229,7 +229,7 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
         ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#d5ecda")),
         ("BOX", (0, 0), (-1, -1), 0.5, CODEBORDER),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.6), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8),
     ]
     if header:
         style += [("BACKGROUND", (0, 0), (-1, 0), HEADBG),
