@@ -86,7 +86,7 @@ BRAND_GREEN = colors.HexColor("#3cdc46")
 BRAND_YELLOW = colors.HexColor("#f0dc28")
 
 S = {
-    "body": ParagraphStyle("body", fontName="DV", fontSize=10.5, leading=14.6, spaceAfter=5.5,
+    "body": ParagraphStyle("body", fontName="DV", fontSize=10.2, leading=14.0, spaceAfter=5.0,
                            textColor=colors.HexColor("#1d1d1f")),
     "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=23, leading=28, textColor=ACCENT,
                          spaceAfter=12, spaceBefore=2),
@@ -101,7 +101,7 @@ S = {
                            leftIndent=5, rightIndent=5, textColor=CODEFG,
                            borderColor=CODEBORDER, borderWidth=0.4),
     "pre": ParagraphStyle("pre", fontName="DVM", fontSize=8.5, leading=11.2, textColor=CODEFG),
-    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.9, leading=11.4),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.6, leading=11.0),
     "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=8.5, leading=11.6,
                             textColor=colors.HexColor("#1f3323")),
     # A header must fit its longest word: "Imported" is wider than the narrow
@@ -977,13 +977,13 @@ def build(out):
               Spacer(1, 18 * mm),
               table([["Contents at a glance", ""],
                      ["Part I", "Operator guide: install, fresh server, admins, operation, troubleshooting"],
-                     ["Part II", "Project documentation: README, INSTALL, security, database, inventory, legal"],
+                     ["Part II", "Project documentation: INSTALL, security and player database"],
                      ["Part III", "Reference from source: %d shrubbot commands, %d admin flags, %d votes, "
                       "%d bit-flag cvars, %d server cvars, %d client cvars, %d weapons, %d Lua functions"
                       % (len(shrub), len(flags), len(votes),
                          len(flag_reference.SERVER) + len(flag_reference.CLIENT), len(gcv), len(ccv), len(weapons),
                          sum(len(g[1]) for g in lua_groups))],
-                     ["Appendix", "Change log, contributors"]], [24, 76])]
+                     ["Appendix A", "Supporting material: README, inventory, bug sweep, provenance, LEGAL, UI cvars, build"], ["Appendix B", "What's new: change log, release history, contributors"]], [24, 76])]
     story.append(NextPageTemplate("body"))
     story.append(PageBreak())
     toc = TableOfContents()
@@ -996,27 +996,17 @@ def build(out):
                   "Practical setup and operation for server owners. Written for this release; it summarises "
                   "the detailed documents in Part II and points to the reference tables in Part III.")
     story += md_to_flow(read("docs/manual/operator-guide.md"), base_level=1)
-    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.11)")
 
     # Part II
     story += part("Part II — Project documentation",
                   "The repository documents, reproduced in full. Markdown files are typeset; plain-text "
                   "files are shown verbatim.")
-    story += md_to_flow(read("README.md"), base_level=1, title="README — overview, build and features",
-                        skip_first_h1=True)
-    story.append(PageBreak())
     story += text_doc("INSTALL.txt", "INSTALL.txt — installation on all platforms")
     for rel, title in [("docs/security-identity.md", "Admin credentials, device identity and detection"),
-                       ("docs/player-database.md", "Unified player/admin database"),
-                       ("docs/import-inventory.md", "Cross-mod import inventory"),
-                       ("docs/bug-sweep-2026-11-28.md", "Bug sweep 2026-11-28"),
-                       ("PROVENANCE.md", "Provenance and credits"),
-                       ("pak/MEDIA-PROVENANCE.md", "Media provenance")]:
+                       ("docs/player-database.md", "Unified player/admin database")]:
         if (ROOT / rel).exists():
             story.append(PageBreak())
             story += md_to_flow(read(rel), base_level=1, title=title, skip_first_h1=True)
-    story.append(PageBreak())
-    story += text_doc("LEGAL", "LEGAL — legal and packaging review")
 
     # Part III
     story += part("Part III — Reference",
@@ -1031,8 +1021,8 @@ def build(out):
                         ["Server", "Admin commands and flags, server console, votes, weapons, Lua, bit-flag and server cvars",
                          "Server owner, in server.cfg or via RCON", "Sections up to and including Server cvars"],
                         ["Client", "Player commands, client (cgame) commands and cvars, UI cvars",
-                         "Each player, in their own config or menus", "Sections from Player (client) commands to the end of UI cvars"],
-                        ["Build", "Make targets, module file names", "Developers and packagers", "Build targets"]],
+                         "Each player, in their own config or menus", "Sections from Player (client) commands to the end of Client cvars"],
+                        ["Build", "Make targets, module file names", "Developers and packagers", "Appendix A: Build targets"]],
                        [12, 42, 24, 22], mono_cols=(0,)))
 
     # Admin commands
@@ -1254,6 +1244,22 @@ def build(out):
         rows.append([cv["name"], cv["default"], cv["flags"], desc])
     story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
 
+    # Appendix A: supporting material (not needed for running a server)
+    story += part("Appendix A — Supporting material",
+                  "The full README, project records, legal and provenance files, the user-interface cvars and the build reference. "
+                  "Kept at the back so the operator and server reference stay short.")
+    story += md_to_flow(read("README.md"), base_level=1, title="README — overview, build and features",
+                        skip_first_h1=True)
+    story.append(PageBreak())
+    for rel, title in [("docs/import-inventory.md", "Cross-mod import inventory"),
+                       ("docs/bug-sweep-2026-11-28.md", "Bug sweep 2026-11-28"),
+                       ("PROVENANCE.md", "Provenance and credits"),
+                       ("pak/MEDIA-PROVENANCE.md", "Media provenance")]:
+        if (ROOT / rel).exists():
+            story.append(PageBreak())
+            story += md_to_flow(read(rel), base_level=1, title=title, skip_first_h1=True)
+    story.append(PageBreak())
+    story += text_doc("LEGAL", "LEGAL — legal and packaging review")
     # UI cvars were previously missing from the manual entirely.
     uicv = get_cvars("src/ui/ui_main.c", "cvarTable[] =")
     story.append(H("UI cvars (ui_)", 1))
@@ -1281,9 +1287,13 @@ def build(out):
                         ["Windows 64-bit", "qagame_mp_x64.dll", "cgame_mp_x64.dll, ui_mp_x64.dll"],
                         ["macOS (universal)", "qagame_mac", "cgame_mac, ui_mac"]], [22, 30, 48], mono_cols=(1, 2)))
 
-    # Appendix
-    story += part("Appendix")
+    # Appendix B: what's new
+    story += part("Appendix B — What's new",
+                  "The change log for this release first, then the archive of releases before 0.11. "
+                  "Contributors come last.")
     story += text_doc("CHANGES", "Change log (CHANGES)")
+    story.append(PageBreak())
+    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.11)")
     if (ROOT / "CONTRIB").exists():
         story.append(PageBreak())
         story += text_doc("CONTRIB", "Contributors (CONTRIB)")
