@@ -587,6 +587,21 @@ def get_cvars(path, marker):
     return out
 
 
+def extra_server_cvars(known):
+    """Server cvars registered with trap_Cvar_Register outside gameCvarTable (for example g_serverInfo)."""
+    out = []
+    seen = set(known)
+    for m in re.finditer(r'trap_Cvar_Register\(\s*&\s*\w+\s*,\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*([^)]*?)\s*\)',
+                         read("src/game/g_main.c")):
+        name = m.group(1)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append(dict(name=name, default=strip_colors(c_unescape(m.group(2))),
+                        flags=nice_flags(m.group(3)), comment=""))
+    return out
+
+
 CVAR_GROUPS = [
     ("Overzealous security and database", lambda n: n in ("g_requireAdminAuth", "g_playerDB",
         "g_playerDBStoreIP", "g_playerDBAutoInit", "g_ownerGUID", "g_ozObserve")),
@@ -927,6 +942,7 @@ def build(out):
     shrub = get_shrubbot()
     flags = get_flags()
     gcv = get_cvars("src/game/g_main.c", "gameCvarTable[] =")
+    gcv += extra_server_cvars({c["name"] for c in gcv})
     ccv = get_cvars("src/cgame/cg_main.c", "cvarTable[] =")
     votes = get_votes()
     osp = get_osp()
@@ -1006,6 +1022,18 @@ def build(out):
     story += part("Part III — Reference",
                   "Everything in this part is extracted from the source code when the manual is built "
                   "(src/game, src/cgame, pak/weapons and the Makefile).")
+    story.append(H("Server and client at a glance", 1))
+    story.append(P("Part III is ordered from server to client. Everything the server decides lives in the "
+                   "server sections; everything a player sets lives in the client sections at the end. "
+                   "The bit-field settings section comes before the cvar tables and covers both server and "
+                   "client bit fields, so check it when a value is unclear."))
+    story.append(table([["Where", "What it covers", "Who sets it", "Where to read it"],
+                        ["Server", "Admin commands and flags, server console, votes, weapons, Lua, bit-flag and server cvars",
+                         "Server owner, in server.cfg or via RCON", "Sections up to and including Server cvars"],
+                        ["Client", "Player commands, client (cgame) commands and cvars, UI cvars",
+                         "Each player, in their own config or menus", "Sections from Player (client) commands to the end of UI cvars"],
+                        ["Build", "Make targets, module file names", "Developers and packagers", "Build targets"]],
+                       [12, 42, 24, 22], mono_cols=(0,)))
 
     # Admin commands
     story.append(H("Shrubbot admin commands", 1))
@@ -1023,7 +1051,7 @@ def build(out):
             kind = (kind + " console").strip()
         syn = SYNTAX_FIX.get(c["name"], c["syntax"])
         rows.append(["!" + c["name"], c["flag"], kind, syn, c["help"]])
-    story.append(table(rows, [13, 5, 9, 26, 47], mono_cols=(0, 1, 3)))
+    story.append(table(rows, [13, 6, 9, 25, 47], mono_cols=(0, 1, 3)))
 
     story.append(H("Commands by flag", 2))
     byflag = {}
@@ -1071,22 +1099,6 @@ def build(out):
     story.append(table(sec_rows, [30, 70], mono_cols=(0,)))
     story.append(H("All game-module console commands", 2))
     story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in svcmds)))
-
-    # Client commands
-    story.append(H("Player (client) commands", 1))
-    story.append(P("Typed in the client console with a leading slash. Overzealous adds "
-                   "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
-                   "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
-                   "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
-                   "<font name='DVM'>/minetype [standard|betty|gas]</font> (landmine type; alt-fire with landmines also cycles it), "
-                   "<font name='DVM'>/nadetype [frag|molotov]</font> (grenade type when molotovs are on; alt-fire with grenades also switches it), "
-                   "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
-    story.append(H("Game commands handled by the server", 2))
-    story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))
-    story.append(H("OSP-style commands (/commands)", 2))
-    story.append(table([["Command", "Description"]] + [[n, d] for n, d in osp], [20, 80], mono_cols=(0,)))
-    story.append(H("Client-side (cgame) console commands", 2))
-    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in cgcmds)))
 
     # Votes
     story.append(H("Votes (/callvote)", 1))
@@ -1215,6 +1227,22 @@ def build(out):
             desc = CVAR_DESC.get(cv["name"], "")
             rows.append([cv["name"], cv["default"], cv["flags"], desc])
         story.append(table(rows, [24, 16, 15, 45], mono_cols=(0, 1)))
+
+    # Client commands
+    story.append(H("Player (client) commands", 1))
+    story.append(P("Typed in the client console with a leading slash. Overzealous adds "
+                   "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
+                   "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
+                   "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
+                   "<font name='DVM'>/minetype [standard|betty|gas]</font> (landmine type; alt-fire with landmines also cycles it), "
+                   "<font name='DVM'>/nadetype [frag|molotov]</font> (grenade type when molotovs are on; alt-fire with grenades also switches it), "
+                   "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
+    story.append(H("Game commands handled by the server", 2))
+    story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))
+    story.append(H("OSP-style commands (/commands)", 2))
+    story.append(table([["Command", "Description"]] + [[n, d] for n, d in osp], [20, 80], mono_cols=(0,)))
+    story.append(H("Client-side (cgame) console commands", 2))
+    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in cgcmds)))
 
     story.append(H("Client cvars (cgame)", 1))
     story.append(P("All %d cvars registered by the client module (players set these in their own "
