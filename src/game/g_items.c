@@ -710,7 +710,12 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 
 	// always only one
 	if ( ent->item->giTag == WP_KNIFE || ent->item->giTag == WP_KNIFE_KABAR ){
-		if ( other->client->ps.ammoclip[ent->item->giTag] < BG_MaxAmmoForWeapon( (weapon_t)ent->item->giTag, other->client->sess.skillBits, other->client->ps.stats[STAT_PLAYER_CLASS] ) ){
+		/* NewMod: g_maxKnives caps how many knives a player may carry (<=0 means no extra cap). */
+		int knifeCap = BG_MaxAmmoForWeapon( (weapon_t)ent->item->giTag, other->client->sess.skillBits, other->client->ps.stats[STAT_PLAYER_CLASS] );
+		if ( g_maxKnives.integer > 0 && g_maxKnives.integer < knifeCap ) {
+			knifeCap = g_maxKnives.integer;
+		}
+		if ( other->client->ps.ammoclip[ent->item->giTag] < knifeCap ){
 			Add_Ammo( other, ent->item->giTag, 1, qfalse );
 			return RESPAWN_NEVER;
 		}

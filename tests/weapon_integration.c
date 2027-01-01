@@ -704,7 +704,7 @@ static void test_server_throwing_knife_launch(void) {
 
 /* Alt-fire throws a knife only while the knife clip holds one. With the clip
  * empty, alt-fire must not throw, must not spend ammo and must not spawn a
- * knife. The ammo check returns before any throw state is consumed. */
+ * knife. */
 static void test_server_knife_alt_fire_needs_ammo(void) {
     const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
     int k;
@@ -744,6 +744,47 @@ static void test_server_knife_alt_fire_needs_ammo(void) {
 
         knife_fixture = 0;
     }
+}
+
+/* g_maxKnives caps knife pickups: at the cap a pickup is ignored, below it one knife is added. */
+static void test_server_knife_pickup_cap(void) {
+    const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
+    void (*touch)(gentity_t *, gentity_t *, trace_t *) = sym("Touch_Item");
+    gitem_t *(*find_item)(weapon_t) = sym("BG_FindItemForWeapon");
+    vmCvar_t *cap = sym("g_maxKnives");
+    trace_t tr;
+    int k, saved = cap->integer;
+
+    for (k = 0; k < (int)(sizeof(knives) / sizeof(knives[0])); ++k) {
+        pmove_t pm;
+        weapon_t weapon = knives[k];
+
+        setup_server(); server_begin(&pm);
+        knife_fixture = 1;
+        clients[0].sess.skillBits[SK_LIGHT_WEAPONS] = 1 << 8;
+        clients[0].ps.weapon = weapon;
+        clients[0].ps.weapons[0] = 0;
+        set_bit(clients[0].ps.weapons, weapon);
+        memset(&tr, 0, sizeof(tr));
+        ents[MAX_CLIENTS].item = find_item(weapon);
+        ents[MAX_CLIENTS].s.modelindex = (int)(ents[MAX_CLIENTS].item - (gitem_t *)sym("bg_itemlist"));
+        ents[MAX_CLIENTS].s.eType = ET_ITEM;
+        ents[MAX_CLIENTS].s.weapon = weapon;
+        ents[0].health = 100;
+
+        cap->integer = 3;
+        clients[0].ps.ammoclip[weapon] = 3;
+        ents[MAX_CLIENTS].active = qtrue;
+        touch(&ents[MAX_CLIENTS], &ents[0], &tr);
+        CHECK(clients[0].ps.ammoclip[weapon] == 3);
+
+        cap->integer = 5;
+        ents[MAX_CLIENTS].active = qtrue;
+        touch(&ents[MAX_CLIENTS], &ents[0], &tr);
+        CHECK(clients[0].ps.ammoclip[weapon] == 4);
+        knife_fixture = 0;
+    }
+    cap->integer = saved;
 }
 
 static void test_server_fire(void) {
@@ -1907,7 +1948,7 @@ int main(int argc, char **argv) {
     if (!module) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
     common_init(); test_registration(); test_prediction(); test_double_jump();
 #ifdef GAMEDLL
-    test_server_fire(); test_server_throwing_knife_launch(); test_server_knife_alt_fire_needs_ammo(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
+    test_server_fire(); test_server_throwing_knife_launch(); test_server_knife_alt_fire_needs_ammo(); test_server_knife_pickup_cap(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
     test_no_medic_adrenaline(); test_no_kill_in_combat(); test_landmine_types(); test_betty_and_poison_gas_mines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
