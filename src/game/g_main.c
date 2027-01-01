@@ -2228,15 +2228,15 @@ void G_CreateFirstStartFiles( void ) {
 		"// default_pub.cfg - run when a \"pub\" vote passes. Created on first start.\n"
 		"// Empty by default (the vote changes nothing). Add public-play settings,\n"
 		"// for example:\n"
-		"//   set g_friendlyFire 1\n"
-		"//   set g_doWarmup 0\n";
+		"//   set g_friendlyFire 1         // already the default\n"
+		"//   set g_doWarmup 0             // already the default\n";
 	static const char *compGuide =
 		"// default_comp.cfg - run when a \"comp\" vote passes. Created on first start.\n"
 		"// Empty by default (the vote changes nothing). Add competition settings,\n"
 		"// for example:\n"
-		"//   set g_friendlyFire 1\n"
-		"//   set g_doWarmup 1\n"
-		"//   set match_readypercent 100\n";
+		"//   set g_friendlyFire 0         // no friendly-fire damage in competition\n"
+		"//   set g_doWarmup 1             // warmup before the match\n"
+		"//   set match_readypercent 100   // already the default: every player must ready up\n";
 	if (G_CreateFileIfMissing("overzealous-server.cfg", serverGuide)) {
 		G_Printf("Created overzealous-server.cfg (settings guide; set g_ownerGUID in your startup config to create the owner).\n");
 	}
