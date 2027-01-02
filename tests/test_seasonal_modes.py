@@ -430,6 +430,28 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("cgs.media.easterEarsModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls]", draw)
         self.assertIn("NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS", draw)
 
+    def test_christmas_mine_markers_are_the_xmas_tree_pack(self):
+        """Christmas mines draw the X-Mas tree pack (trunk, needles, team-coloured ornament) and
+        the other seasons keep the base marker; the skins reference textures that exist."""
+        base = PAK / "models/multiplayer/xmas/mine_marker"
+        for model, ornament in (("allied_marker.md3", "blue"), ("axis_marker.md3", "red")):
+            self.assertEqual(set(md3_surface_materials(base / model)), {"trunk", "needles", ornament})
+        for skin_name, ornament in (("allied.skin", "blue"), ("axis.skin", "red")):
+            entries = skin_entries(base / skin_name)
+            self.assertEqual(set(entries), {"trunk", "needles", ornament})
+            for path in entries.values():
+                self.assertTrue((PAK / (path + ".jpg")).exists(), path)
+        self.assertTrue((PAK / "scripts/xmas_mine_markers.shader").exists())
+
+        players_ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0]", players_ents)
+        self.assertIn('"models/multiplayer/xmas/mine_marker/allied_marker.md3"', main)
+        self.assertIn('"models/multiplayer/xmas/mine_marker/axis.skin"', main)
+        for rel in ("models/multiplayer/xmas/mine_marker/allied_marker.md3",
+                    "models/multiplayer/xmas/mine_marker/axis.skin"):
+            self.assertLessEqual(len(rel), 63)
+
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
             (

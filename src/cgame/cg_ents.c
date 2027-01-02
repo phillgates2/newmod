@@ -865,6 +865,12 @@ static void CG_DrawMineMarkerFlag( centity_t *cent, refEntity_t *ent, const weap
 		ent->customSkin = cgs.media.mineFlagSeasonSkins[cgs.nmSeason][s1->otherEntityNum2 ? 1 : 0];
 	}
 
+	/* NewMod: Christmas mines are X-Mas trees from the pack; the index matches the marker model. */
+	if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0] ) {
+		ent->hModel = cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0];
+		ent->customSkin = cgs.media.xmasMineMarkerSkins[s1->otherEntityNum2 ? 1 : 0];
+	}
+
 	ent->origin[2] += 8;
 	ent->oldorigin[2] += 8;
 

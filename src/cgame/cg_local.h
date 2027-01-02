@@ -1784,6 +1784,8 @@ typedef struct {
 	qhandle_t		xmasHatSkins[2][NUM_PLAYER_CLASSES];	// NewMod: per-class tinted skin for the Christmas helmet
 	qhandle_t		xmasAxisHeadModel;				// NewMod: Christmas axis head mesh (pack head with faces)
 	qhandle_t		xmasAxisHeadSkin;				// NewMod: skin for the Christmas axis head
+	qhandle_t		xmasMineMarkerModels[2];		// NewMod: X-Mas tree mine marker per [0 allied, 1 axis] (marker model index)
+	qhandle_t		xmasMineMarkerSkins[2];		// NewMod: X-Mas tree mine marker skin per [0 allied, 1 axis]
 	qhandle_t		easterEarsModels[2][NUM_PLAYER_CLASSES];	// NewMod: bunny-ears mesh per [team: 0 axis, 1 allied][class] worn over the helmet at Easter
 	qhandle_t		easterEarsSkin;			// NewMod: cream-and-pink fur skin for the bunny ears
 	qhandle_t		hudAdrenaline;
