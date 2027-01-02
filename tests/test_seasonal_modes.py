@@ -452,6 +452,30 @@ class SeasonalModeTests(unittest.TestCase):
                     "models/multiplayer/xmas/mine_marker/axis.skin"):
             self.assertLessEqual(len(rel), 63)
 
+    def test_christmas_pack_pickups_and_santa_shell_are_season_gated(self):
+        """Santa Shell, the X-Mas medpack and ammo pack are Christmas-only: each model's skin
+        covers every surface, each texture exists, and cgame gates them on the Christmas season."""
+        cases = (
+            ("mortar/mortar_shell.md3", "mortar/mortar_shell.skin", {"Sphere02", "Regroup04"}),
+            ("medpack/medpack_pickup.md3", "medpack/medpack.skin", {"MediKit_WM", "ribbon"}),
+            ("ammopack/ammopack_pickup.md3", "ammopack/ammopack.skin", {"ammo"}),
+        )
+        base = PAK / "models/multiplayer/xmas"
+        for model, skin, surfaces in cases:
+            self.assertEqual(set(md3_surface_materials(base / model)), surfaces, model)
+            entries = skin_entries(base / skin)
+            self.assertEqual(set(entries), surfaces, skin)
+            for texture in entries.values():
+                self.assertTrue((PAK / texture).exists(), texture)
+
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        for model in ("mortar/mortar_shell.md3", "medpack/medpack_pickup.md3", "ammopack/ammopack_pickup.md3"):
+            self.assertIn(f'"models/multiplayer/xmas/{model}"', main)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMortarShellModel", ents)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMedpackModel", ents)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasAmmopackModel", ents)
+
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
             (

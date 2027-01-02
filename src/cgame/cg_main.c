@@ -1794,6 +1794,12 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.xmasMineMarkerModels[1] = trap_R_RegisterModel( "models/multiplayer/xmas/mine_marker/axis_marker.md3" );
 	cgs.media.xmasMineMarkerSkins[0] = trap_R_RegisterSkin( "models/multiplayer/xmas/mine_marker/allied.skin" );
 	cgs.media.xmasMineMarkerSkins[1] = trap_R_RegisterSkin( "models/multiplayer/xmas/mine_marker/axis.skin" );
+	cgs.media.xmasMortarShellModel = trap_R_RegisterModel( "models/multiplayer/xmas/mortar/mortar_shell.md3" );
+	cgs.media.xmasMortarShellSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/mortar/mortar_shell.skin" );
+	cgs.media.xmasMedpackModel = trap_R_RegisterModel( "models/multiplayer/xmas/medpack/medpack_pickup.md3" );
+	cgs.media.xmasMedpackSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/medpack/medpack.skin" );
+	cgs.media.xmasAmmopackModel = trap_R_RegisterModel( "models/multiplayer/xmas/ammopack/ammopack_pickup.md3" );
+	cgs.media.xmasAmmopackSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/ammopack/ammopack.skin" );
 	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
 		cgs.media.easterEarsModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_axis_%s.md3", seasonClassNames[i] ) );
 		cgs.media.easterEarsModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_allied_%s.md3", seasonClassNames[i] ) );

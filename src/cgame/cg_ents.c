@@ -696,6 +696,16 @@ static void CG_Item( centity_t *cent ) {
 							ent.customShader = cg_weapons[item->giTag].modModels[seasonBox];
 						}
 					}
+					else if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasAmmopackModel ) {
+						/* NewMod: Christmas ammo pack (X-Mas Ammo + Health II pack). */
+						ent.hModel = cgs.media.xmasAmmopackModel;
+						ent.customSkin = cgs.media.xmasAmmopackSkin;
+					}
+				}
+				if( item->giTag == WP_MEDKIT && cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMedpackModel ) {
+					/* NewMod: Christmas medpack ground pickup (X-Mas Ammo + Health II pack). */
+					ent.hModel = cgs.media.xmasMedpackModel;
+					ent.customSkin = cgs.media.xmasMedpackSkin;
 				}
 			}
 			else if ( item->giType == IT_HEALTH || item->giType == IT_AMMO ) {
@@ -1053,6 +1063,13 @@ static void CG_Missile( centity_t *cent ) {
 			}
 		}
 	}
+		/* NewMod: Santa Shell replaces the mortar projectile in the Christmas season. */
+		if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMortarShellModel &&
+			(cent->currentState.weapon == WP_MORTAR || cent->currentState.weapon == WP_MORTAR2 ||
+			 IS_MORTAR_WEAPON_SET(cent->currentState.weapon)) ) {
+			ent.hModel = cgs.media.xmasMortarShellModel;
+			ent.customSkin = cgs.media.xmasMortarShellSkin;
+		}
 	ent.renderfx = weapon->missileRenderfx | RF_NOSHADOW;
 
 	if( IS_LANDMINE_ENTITY_WEAPON(cent->currentState.weapon) ) {
