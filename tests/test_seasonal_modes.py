@@ -360,9 +360,9 @@ class SeasonalModeTests(unittest.TestCase):
                     self.assertEqual(blobs["soldier"], (PAK / f"models/players/temperate/seasonal/{'easter_ears' if stem == 'ears' else stem}.md3").read_bytes(),
                                      f"{stem}: the soldier mesh is the original shape")
 
-    def test_christmas_brim_sits_on_the_forehead_rim_of_each_headgear(self):
-        """The santa-hat brim must sit just above the eyes on helmets and at the cap rim on covert
-        ops, not on the helmet's lowest point at the back."""
+    def test_christmas_brim_hugs_the_widest_band_of_each_headgear(self):
+        """The santa-hat brim ring must sit on the widest band of the headgear its class wears
+        (helmet z 4.5, cap z 7.0), not float above or wider than the head."""
         for team in ("axis", "allied"):
             for player_class in ("soldier", "medic", "engineer", "fieldops", "cvops"):
                 md3 = PAK / f"models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3"
@@ -371,7 +371,7 @@ class SeasonalModeTests(unittest.TestCase):
                 verts = struct.unpack_from("<i", data, surface + 80)[0]
                 offset = struct.unpack_from("<i", data, surface + 100)[0]
                 brim = min(struct.unpack_from("<3h", data, surface + offset + v * 8)[2] for v in range(verts)) / 64
-                want = 7.06 if player_class == "cvops" else 5.6
+                want = 6.6 if player_class == "cvops" else 4.1  # widest-band centre minus tube radius 0.4
                 self.assertAlmostEqual(brim, want, delta=0.05, msg=f"{team} {player_class} brim z")
 
     def test_christmas_hat_replaces_helmets(self):
