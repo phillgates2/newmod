@@ -99,10 +99,32 @@ Add_Ammo
 */
 //----(SA)	modified
 // xkan, 10/25/2002 - modified to return whether any ammo was added.
+/*
+==============
+G_MaxKnives
+
+NewMod: the most knives this player may carry: the engine cap for the knife
+weapon, lowered to g_maxKnives when that is set above zero. Every path that
+adds knives (pickup, resupply, admin give) uses this cap.
+==============
+*/
+int G_MaxKnives( gentity_t *ent, weapon_t knife ) {
+	int cap = BG_MaxAmmoForWeapon( knife, ent->client->sess.skillBits, ent->client->ps.stats[STAT_PLAYER_CLASS] );
+
+	if ( g_maxKnives.integer > 0 && g_maxKnives.integer < cap ) {
+		cap = g_maxKnives.integer;
+	}
+	return cap;
+}
+
 int Add_Ammo(gentity_t *ent, int weapon, int count, qboolean fillClip) {
 	int ammoweap = WeaponTable[weapon].ammoindex;
 	int originalCount;
 	int maxammo = BG_MaxAmmoForWeapon( (weapon_t)ammoweap, ent->client->sess.skillBits, ent->client->sess.playerType );
+
+	if ( ammoweap == WP_KNIFE || ammoweap == WP_KNIFE_KABAR ) {
+		maxammo = G_MaxKnives( ent, (weapon_t)ammoweap );
+	}
 
 	originalCount = ent->client->ps.ammo[ammoweap];
 
@@ -710,12 +732,8 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 
 	// always only one
 	if ( ent->item->giTag == WP_KNIFE || ent->item->giTag == WP_KNIFE_KABAR ){
-		/* NewMod: g_maxKnives caps how many knives a player may carry (<=0 means no extra cap). */
-		int knifeCap = BG_MaxAmmoForWeapon( (weapon_t)ent->item->giTag, other->client->sess.skillBits, other->client->ps.stats[STAT_PLAYER_CLASS] );
-		if ( g_maxKnives.integer > 0 && g_maxKnives.integer < knifeCap ) {
-			knifeCap = g_maxKnives.integer;
-		}
-		if ( other->client->ps.ammoclip[ent->item->giTag] < knifeCap ){
+		/* NewMod: g_maxKnives caps how many knives a player may carry. */
+		if ( other->client->ps.ammoclip[ent->item->giTag] < G_MaxKnives( other, (weapon_t)ent->item->giTag ) ){
 			Add_Ammo( other, ent->item->giTag, 1, qfalse );
 			return RESPAWN_NEVER;
 		}

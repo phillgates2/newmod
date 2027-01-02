@@ -746,6 +746,37 @@ static void test_server_knife_alt_fire_needs_ammo(void) {
     }
 }
 
+/* g_maxKnives also caps knives added by Add_Ammo (resupply, admin give): at the cap nothing is added,
+ * and raising the cap lets the player take knives up to the new limit. */
+static void test_server_knife_add_ammo_cap(void) {
+    const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
+    int (*add_ammo)(gentity_t *, int, int, int) = sym("Add_Ammo");
+    vmCvar_t *cap = sym("g_maxKnives");
+    int k, saved = cap->integer;
+
+    for (k = 0; k < (int)(sizeof(knives) / sizeof(knives[0])); ++k) {
+        pmove_t pm;
+        weapon_t weapon = knives[k];
+
+        setup_server(); server_begin(&pm);
+        knife_fixture = 1;
+        clients[0].sess.skillBits[SK_LIGHT_WEAPONS] = 1 << 8;
+        clients[0].ps.weapon = weapon;
+        set_bit(clients[0].ps.weapons, weapon);
+
+        cap->integer = 3;
+        clients[0].ps.ammoclip[weapon] = 3;
+        add_ammo(&ents[0], weapon, 5, 0);
+        CHECK(clients[0].ps.ammoclip[weapon] == 3);
+
+        cap->integer = 5;
+        add_ammo(&ents[0], weapon, 5, 0);
+        CHECK(clients[0].ps.ammoclip[weapon] == 5);
+        knife_fixture = 0;
+    }
+    cap->integer = saved;
+}
+
 /* g_maxKnives caps knife pickups: at the cap a pickup is ignored, below it one knife is added. */
 static void test_server_knife_pickup_cap(void) {
     const weapon_t knives[] = { WP_KNIFE, WP_KNIFE_KABAR };
@@ -1948,7 +1979,7 @@ int main(int argc, char **argv) {
     if (!module) { fprintf(stderr, "dlopen: %s\n", dlerror()); return 1; }
     common_init(); test_registration(); test_prediction(); test_double_jump();
 #ifdef GAMEDLL
-    test_server_fire(); test_server_throwing_knife_launch(); test_server_knife_alt_fire_needs_ammo(); test_server_knife_pickup_cap(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
+    test_server_fire(); test_server_throwing_knife_launch(); test_server_knife_alt_fire_needs_ammo(); test_server_knife_pickup_cap(); test_server_knife_add_ammo_cap(); test_server_grants(); test_server_auxiliary(); test_adrenother_command(); test_knives_command(); test_buy_adrenaline();
     test_no_medic_adrenaline(); test_no_kill_in_combat(); test_landmine_types(); test_betty_and_poison_gas_mines(); test_underwater_landmines(); test_weapons_off();
     test_spectator_lifecycle();
     puts("game share weapon, commands and movement tests passed");
