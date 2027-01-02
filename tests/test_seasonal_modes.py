@@ -258,8 +258,8 @@ class SeasonalModeTests(unittest.TestCase):
         players = (ROOT / "src/cgame/cg_players.c").read_text()
         draw = (ROOT / "src/cgame/cg_draw.c").read_text()
         local = (ROOT / "src/cgame/cg_local.h").read_text()
-        self.assertIn('"models/players/temperate/seasonal/easter_ears_axis_%s.md3"', main)
-        self.assertIn('"models/players/temperate/seasonal/easter_ears_allied_%s.md3"', main)
+        self.assertIn('"models/players/temperate/seasonal/ears_axis_%s.md3"', main)
+        self.assertIn('"models/players/temperate/seasonal/ears_allied_%s.md3"', main)
         self.assertIn('"models/players/temperate/seasonal/easter_ears.skin"', main)
         self.assertIn("easterEarsModels[2][NUM_PLAYER_CLASSES]", local)
         self.assertIn("NM_SEASON_EASTER && ( i == ACC_HAT || i == ACC_MOUTH2 )", players)
@@ -344,7 +344,7 @@ class SeasonalModeTests(unittest.TestCase):
         separate mesh per class, the same helmet surface and skin, and a
         silhouette that differs from the other classes."""
         classes = ("soldier", "medic", "engineer", "fieldops", "cvops")
-        for stem, teams in (("xmas_hat", ("axis", "allied")), ("easter_ears", ("axis", "allied"))):
+        for stem, teams in (("xmas_hat", ("axis", "allied")), ("ears", ("axis", "allied"))):
             for team in teams:
                 blobs = {}
                 for player_class in classes:
@@ -357,7 +357,7 @@ class SeasonalModeTests(unittest.TestCase):
                 self.assertEqual(len(set(blobs.values())), len(classes),
                                  f"{stem} {team}: every class needs a distinct mesh")
                 if team in (None, "axis"):
-                    self.assertEqual(blobs["soldier"], (PAK / f"models/players/temperate/seasonal/{stem}.md3").read_bytes(),
+                    self.assertEqual(blobs["soldier"], (PAK / f"models/players/temperate/seasonal/{'easter_ears' if stem == 'ears' else stem}.md3").read_bytes(),
                                      f"{stem}: the soldier mesh is the original shape")
 
     def test_christmas_brim_sits_on_the_forehead_rim_of_each_headgear(self):
@@ -660,3 +660,15 @@ class SeasonalModeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QpathLengthTests(unittest.TestCase):
+    """Engine paths are limited to MAX_QPATH (64 bytes including the terminator).
+    Longer model names fail to register silently, so allied ears went missing."""
+
+    def test_seasonal_model_paths_fit_qpath(self):
+        root = PAK / "models"
+        for md3 in (root / "players" / "temperate" / "seasonal").glob("*.md3"):
+            rel = md3.relative_to(PAK).as_posix()
+            self.assertLessEqual(len(rel), 63, f"{rel} exceeds MAX_QPATH")
+

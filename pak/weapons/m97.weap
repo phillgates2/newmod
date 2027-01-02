@@ -1,7 +1,6 @@
 weaponDef
 {
 	client {
-		scaleFirstPerson .85
 		standModel		"models/weapons2/m97/m97_3rd.md3"
 		pickupModel		"models/weapons2/m97/m97_pickup.md3"
 		
