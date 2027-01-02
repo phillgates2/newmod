@@ -2333,6 +2333,12 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 						barrel.customSkin = weapon->partModels[W_FP_MODEL][i].skin[0];	// if not loaded it's 0 so doesn't do any harm
 					}
 
+					/* NewMod: Christmas fairy wand replaces the knife blade (cosmetic, first person). */
+					if( ( weaponNum == WP_KNIFE || weaponNum == WP_KNIFE_KABAR ) && i == W_PART_1 &&
+						cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasWandBladeModel ) {
+						barrel.hModel = cgs.media.xmasWandBladeModel;
+						barrel.customSkin = cgs.media.xmasWandBladeSkin;
+					}
 					if( weaponNum == WP_MEDIC_SYRINGE && i == W_PART_1 ) {
 						if( cgs.clientinfo[ ps->clientNum ].skillBits[SK_MEDIC] & (1<<3) ) {
 							barrel.customShader = weapon->modModels[ 0 ];

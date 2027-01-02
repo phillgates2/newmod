@@ -875,7 +875,7 @@ static void CG_DrawMineMarkerFlag( centity_t *cent, refEntity_t *ent, const weap
 		ent->customSkin = cgs.media.mineFlagSeasonSkins[cgs.nmSeason][s1->otherEntityNum2 ? 1 : 0];
 	}
 
-	/* NewMod: Christmas mines are X-Mas trees from the pack; the index matches the marker model. */
+	/* NewMod: Christmas mines are Sackmines (Santa sacks) from the pack; the index matches the marker model. */
 	if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0] ) {
 		ent->hModel = cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0];
 		ent->customSkin = cgs.media.xmasMineMarkerSkins[s1->otherEntityNum2 ? 1 : 0];
@@ -1069,6 +1069,12 @@ static void CG_Missile( centity_t *cent ) {
 			 IS_MORTAR_WEAPON_SET(cent->currentState.weapon)) ) {
 			ent.hModel = cgs.media.xmasMortarShellModel;
 			ent.customSkin = cgs.media.xmasMortarShellSkin;
+		}
+		/* NewMod: Christmas grenades are snowballs (cosmetic; the grenade still works the same). */
+		if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasSnowballModel &&
+			( cent->currentState.weapon == WP_GRENADE_LAUNCHER || cent->currentState.weapon == WP_GRENADE_PINEAPPLE ) ) {
+			ent.hModel = cgs.media.xmasSnowballModel;
+			ent.customSkin = cgs.media.xmasSnowballSkin;
 		}
 	ent.renderfx = weapon->missileRenderfx | RF_NOSHADOW;
 

@@ -1784,14 +1784,18 @@ typedef struct {
 	qhandle_t		xmasHatSkins[2][NUM_PLAYER_CLASSES];	// NewMod: per-class tinted skin for the Christmas helmet
 	qhandle_t		xmasAxisHeadModel;				// NewMod: Christmas axis head mesh (pack head with faces)
 	qhandle_t		xmasAxisHeadSkin;				// NewMod: skin for the Christmas axis head
-	qhandle_t		xmasMineMarkerModels[2];		// NewMod: X-Mas tree mine marker per [0 allied, 1 axis] (marker model index)
-	qhandle_t		xmasMineMarkerSkins[2];		// NewMod: X-Mas tree mine marker skin per [0 allied, 1 axis]
+	qhandle_t		xmasMineMarkerModels[2];		// NewMod: Sackmines marker per [0 allied, 1 axis] (marker model index)
+	qhandle_t		xmasMineMarkerSkins[2];		// NewMod: Sackmines marker skin per [0 allied, 1 axis]
 	qhandle_t		xmasMortarShellModel;			// NewMod: Santa Shell projectile (mortar)
 	qhandle_t		xmasMortarShellSkin;
 	qhandle_t		xmasMedpackModel;				// NewMod: X-Mas medpack ground pickup
 	qhandle_t		xmasMedpackSkin;
 	qhandle_t		xmasAmmopackModel;				// NewMod: X-Mas ammo pack ground pickup
 	qhandle_t		xmasAmmopackSkin;
+	qhandle_t		xmasWandBladeModel;			// NewMod: fairy-wand first-person blade (Christmas, cosmetic)
+	qhandle_t		xmasWandBladeSkin;
+	qhandle_t		xmasSnowballModel;			// NewMod: snowball grenade projectile (Christmas, cosmetic)
+	qhandle_t		xmasSnowballSkin;
 	qhandle_t		easterEarsModels[2][NUM_PLAYER_CLASSES];	// NewMod: bunny-ears mesh per [team: 0 axis, 1 allied][class] worn over the helmet at Easter
 	qhandle_t		easterEarsSkin;			// NewMod: cream-and-pink fur skin for the bunny ears
 	qhandle_t		hudAdrenaline;

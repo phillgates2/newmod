@@ -430,22 +430,22 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("cgs.media.easterEarsModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls]", draw)
         self.assertIn("NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS", draw)
 
-    def test_christmas_mine_markers_are_the_xmas_tree_pack(self):
-        """Christmas mines draw the X-Mas tree pack (trunk, needles, team-coloured ornament) and
-        the other seasons keep the base marker; the skins reference textures that exist."""
+    def test_christmas_mine_markers_are_the_sackmines_pack(self):
+        """Christmas mines draw the Sackmines (Santa sack) marker: the pack's landmine surface
+        with team sack textures; the skins reference textures that exist."""
         base = PAK / "models/multiplayer/xmas/mine_marker"
-        for model, ornament in (("allied_marker.md3", "blue"), ("axis_marker.md3", "red")):
-            self.assertEqual(set(md3_surface_materials(base / model)), {"trunk", "needles", ornament})
-        for skin_name, ornament in (("allied.skin", "blue"), ("axis.skin", "red")):
+        for model in ("allied_marker.md3", "axis_marker.md3"):
+            self.assertEqual(set(md3_surface_materials(base / model)), {"landmine"})
+        for skin_name, texture in (("allied.skin", "sack_allied.jpg"), ("axis.skin", "sack_axis.jpg")):
             entries = skin_entries(base / skin_name)
-            self.assertEqual(set(entries), {"trunk", "needles", ornament})
-            for path in entries.values():
-                self.assertTrue((PAK / (path + ".jpg")).exists(), path)
-        self.assertTrue((PAK / "scripts/xmas_mine_markers.shader").exists())
+            self.assertEqual(set(entries), {"landmine"})
+            self.assertTrue((base / texture).exists(), texture)
+            self.assertEqual(entries["landmine"], f"models/multiplayer/xmas/mine_marker/{texture}")
+        self.assertFalse((PAK / "scripts/xmas_mine_markers.shader").exists())
 
-        players_ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
         main = (ROOT / "src/cgame/cg_main.c").read_text()
-        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0]", players_ents)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMineMarkerModels[s1->otherEntityNum2 ? 1 : 0]", ents)
         self.assertIn('"models/multiplayer/xmas/mine_marker/allied_marker.md3"', main)
         self.assertIn('"models/multiplayer/xmas/mine_marker/axis.skin"', main)
         for rel in ("models/multiplayer/xmas/mine_marker/allied_marker.md3",
@@ -475,6 +475,28 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMortarShellModel", ents)
         self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasMedpackModel", ents)
         self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasAmmopackModel", ents)
+
+    def test_christmas_wand_blade_and_snowball_are_cosmetic_and_season_gated(self):
+        """The fairy-wand blade (first-person knife part) and the snowball grenade projectile
+        are Christmas-only cosmetic swaps; their skins cover the meshes and the textures exist."""
+        base = PAK / "models/multiplayer/xmas"
+        for model, skin, surfaces in (
+            ("wand/v_knife_barrel_wand.md3", "wand/wand.skin", {"v_knife_barrel"}),
+            ("snowball/snowball.md3", "snowball/snowball.skin", {"snowball"}),
+        ):
+            self.assertEqual(set(md3_surface_materials(base / model)), surfaces, model)
+            entries = skin_entries(base / skin)
+            self.assertEqual(set(entries), surfaces, skin)
+            for texture in entries.values():
+                self.assertTrue((PAK / texture).exists(), texture)
+
+        main = (ROOT / "src/cgame/cg_main.c").read_text()
+        ents = (ROOT / "src/cgame/cg_ents.c").read_text()
+        weapons = (ROOT / "src/cgame/cg_weapons.c").read_text()
+        self.assertIn('"models/multiplayer/xmas/wand/v_knife_barrel_wand.md3"', main)
+        self.assertIn('"models/multiplayer/xmas/snowball/snowball.md3"', main)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasSnowballModel", ents)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasWandBladeModel", weapons)
 
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (

@@ -1789,7 +1789,7 @@ static void CG_RegisterGraphics( void ) {
 	}
 	cgs.media.xmasAxisHeadModel = trap_R_RegisterModel( "models/players/xmas/axis/head.md3" );
 	cgs.media.xmasAxisHeadSkin = trap_R_RegisterSkin( "models/players/xmas/axis/axis.skin" );
-	/* NewMod: X-Mas tree mines, index matches the marker model index (0 allied, 1 axis). */
+	/* NewMod: Sackmines (Santa sack) mines, index matches the marker model index (0 allied, 1 axis). */
 	cgs.media.xmasMineMarkerModels[0] = trap_R_RegisterModel( "models/multiplayer/xmas/mine_marker/allied_marker.md3" );
 	cgs.media.xmasMineMarkerModels[1] = trap_R_RegisterModel( "models/multiplayer/xmas/mine_marker/axis_marker.md3" );
 	cgs.media.xmasMineMarkerSkins[0] = trap_R_RegisterSkin( "models/multiplayer/xmas/mine_marker/allied.skin" );
@@ -1800,6 +1800,10 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.xmasMedpackSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/medpack/medpack.skin" );
 	cgs.media.xmasAmmopackModel = trap_R_RegisterModel( "models/multiplayer/xmas/ammopack/ammopack_pickup.md3" );
 	cgs.media.xmasAmmopackSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/ammopack/ammopack.skin" );
+	cgs.media.xmasWandBladeModel = trap_R_RegisterModel( "models/multiplayer/xmas/wand/v_knife_barrel_wand.md3" );
+	cgs.media.xmasWandBladeSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/wand/wand.skin" );
+	cgs.media.xmasSnowballModel = trap_R_RegisterModel( "models/multiplayer/xmas/snowball/snowball.md3" );
+	cgs.media.xmasSnowballSkin = trap_R_RegisterSkin( "models/multiplayer/xmas/snowball/snowball.skin" );
 	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
 		cgs.media.easterEarsModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_axis_%s.md3", seasonClassNames[i] ) );
 		cgs.media.easterEarsModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_allied_%s.md3", seasonClassNames[i] ) );
