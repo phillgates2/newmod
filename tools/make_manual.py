@@ -1289,11 +1289,11 @@ def build(out):
 
     # Appendix B: what's new
     story += part("Appendix B — What's new",
-                  "The change log for this release first, then the archive of releases before 0.11. "
+                  "The change log for this release first, then the archive of releases before 0.12. "
                   "Contributors come last.")
     story += text_doc("CHANGES", "Change log (CHANGES)")
     story.append(PageBreak())
-    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.11)")
+    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.12)")
     if (ROOT / "CONTRIB").exists():
         story.append(PageBreak())
         story += text_doc("CONTRIB", "Contributors (CONTRIB)")
