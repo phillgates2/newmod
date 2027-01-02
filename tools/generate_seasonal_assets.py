@@ -246,6 +246,23 @@ def make_flag_texture(season: str, team: str) -> bytes:
     return encode_tga(SIZE, SIZE, pixels)
 
 
+def make_weapon_hud_icon(season: str) -> bytes:
+    """Seasonal recolour of the Thompson HUD icon (select silhouette, same size and alpha).
+
+    The source's brightness picks one of the season's five weapon colours, darkest to lightest,
+    so each season reads in its own colours instead of the plain grey/black icon."""
+    width, height, pixels, alpha = read_tga_layers(PAK / "icons/iconw_thompson_1_select.tga")
+    alpha = alpha if alpha is not None else [255] * len(pixels)
+    ramp = sorted(WEAPON_PALETTES[season], key=sum)
+    top = max((r + g + b) / 3 for (r, g, b), a in zip(pixels, alpha) if a > 0) or 1.0
+    out = []
+    for (red, green, blue), a in zip(pixels, alpha):
+        level = (red + green + blue) / 3
+        index = min(len(ramp) - 1, int(level * len(ramp) / (top + 1)))
+        out.append(ramp[index] if a > 0 else (0, 0, 0))
+    return encode_tga(width, height, out, alpha=alpha)
+
+
 def make_helmet_icon_texture(season: str, team: str) -> bytes:
     """Seasonal recolor of the 32x32 HUD helmet icon with a ribbon and motif."""
     base_path = PAK / f"gfx/hud/noquarter/helmet_{team}.tga"
@@ -1418,6 +1435,9 @@ def generated_files() -> dict[Path, bytes]:
             assets[Path("pak") / flag_texture] = make_flag_texture(season, team)
             flag_skin = f'Plane01,\t"{flag_texture}"\n'
             assets[Path(f"pak/models/multiplayer/mine_marker/seasonal_{season}_{team}.skin")] = flag_skin.encode("utf-8")
+
+        # Thompson HUD icon in the season's own colours (the shared select silhouette, recoloured).
+        assets[Path(f"pak/icons/iconw_thompson_seasonal_{season}.tga")] = make_weapon_hud_icon(season)
 
         # HUD helmet icons for the equipment row.
         for team in ("axis", "allies"):
