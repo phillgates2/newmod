@@ -360,6 +360,21 @@ class SeasonalModeTests(unittest.TestCase):
                     self.assertEqual(blobs["soldier"], (PAK / f"models/players/temperate/seasonal/{stem}.md3").read_bytes(),
                                      f"{stem}: the soldier mesh is the original shape")
 
+    def test_christmas_brim_sits_on_the_forehead_rim_of_each_headgear(self):
+        """The santa-hat brim must sit on the front rim of the helmet or cap its team and class
+        wear (measured in the shipped meshes), not on the helmet's lowest point at the back."""
+        rims = {"axis": 5.22, "allied": 5.33}
+        for team in ("axis", "allied"):
+            for player_class in ("soldier", "medic", "engineer", "fieldops", "cvops"):
+                md3 = PAK / f"models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3"
+                data = md3.read_bytes()
+                surface = struct.unpack_from("<i", data, 100)[0]
+                verts = struct.unpack_from("<i", data, surface + 80)[0]
+                offset = struct.unpack_from("<i", data, surface + 100)[0]
+                brim = min(struct.unpack_from("<3h", data, surface + offset + v * 8)[2] for v in range(verts)) / 64
+                want = 7.06 if player_class == "cvops" else rims[team]
+                self.assertAlmostEqual(brim, want, delta=0.05, msg=f"{team} {player_class} brim z")
+
     def test_christmas_hat_replaces_helmets(self):
         """Christmas swaps the helmet and the officer's cap for a santa hat,
         on players and on the ground pickup alike."""
@@ -421,16 +436,6 @@ class SeasonalModeTests(unittest.TestCase):
 
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
-            (
-                "models/weapons2/thompson/thompson_3rd.md3",
-                "models/weapons2/thompson/seasonal_{season}.skin",
-                "thompson_mx",
-            ),
-            (
-                "models/weapons2/mp40/mp40_3rd.md3",
-                "models/weapons2/mp40/seasonal_{season}.skin",
-                "mp40",
-            ),
             (
                 "models/multiplayer/ammopack/ammopack.md3",
                 "models/multiplayer/ammopack/seasonal_{season}.skin",

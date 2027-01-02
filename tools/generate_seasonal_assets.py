@@ -58,8 +58,6 @@ WEAPON_PALETTES = {
 # Surface names are the names stored in the shipped MD3s. The Thompson and
 # MP40 are selected guns; WP_AMMO's pickup/world models share AmmoBox_WM.
 WEAPON_SKINS = (
-    ("models/weapons2/thompson", "seasonal_{season}.skin", "thompson_mx", "models/weapons2/seasonal/thompson_{season}.tga"),
-    ("models/weapons2/mp40", "seasonal_{season}.skin", "mp40", "models/weapons2/seasonal/mp40_{season}.tga"),
     ("models/multiplayer/ammopack", "seasonal_{season}.skin", "AmmoBox_WM", "models/multiplayer/seasonal/ammobox_{season}.tga"),
 )
 
@@ -1252,21 +1250,28 @@ def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> byt
 # have crowns about as tall as the helmet. Geometry is authored for the axis helmet base (z 1.94). The
 # cvops fieldcap base is z 4.95 and the fieldops officercap base is z 5.05, so those two lift ~3.
 # The allied helmet base is z 3.7: one file per class cannot fit both teams, so allied sits low.
-AXIS_HELMET_BASE = 1.94   # axis helmet.md3 dome (soldier, medic, engineer, fieldops)
-ALLIED_HELMET_BASE = 3.70  # allied helmet.md3 dome (same four classes)
-CAP_BASE = 4.66           # cap.md3 crown (cvops, both teams)
+# Measured in each team's own headgear mesh (Z, in the same units as the hat meshes):
+# the lowest point of the front of the helmet or cap, where the forehead sits just above the
+# eyes (x >= 3, |y| <= 2.5 in pak/models/players/hud/head_1.md3 space). The Christmas brim must
+# sit on that line. Using the lowest point of the helmet instead puts the brim across the eyes.
+HAT_BRIM_Z = 2.33              # lowest point of the santa-hat brim, as authored
+FRONT_RIM_Z = {
+    "axis_helmet": 5.22,       # axis helmet.md3 (soldier, medic, engineer, fieldops)
+    "allied_helmet": 5.33,     # allied helmet.md3 (same four classes); its strap is excluded
+    "cap": 7.06,               # cap.md3 (cvops, both teams)
+}
 
 
 def hat_lift(team: str, player_class: str) -> float:
-    """How far a team's Christmas hat is lifted so its brim sits on the rim of the headgear that
-    team and class wears. The geometry is authored for the axis helmet base."""
+    """How far a team's Christmas hat is lifted so its brim sits on the forehead rim of the
+    headgear that team and class wears."""
     if player_class == "cvops":
-        base = CAP_BASE
+        rim = FRONT_RIM_Z["cap"]
     elif team == "allied":
-        base = ALLIED_HELMET_BASE
+        rim = FRONT_RIM_Z["allied_helmet"]
     else:
-        base = AXIS_HELMET_BASE
-    return round(base - AXIS_HELMET_BASE, 3)
+        rim = FRONT_RIM_Z["axis_helmet"]
+    return round(rim - HAT_BRIM_Z, 3)
 
 
 def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes,
@@ -1393,8 +1398,7 @@ def make_easter_ears_md3(player_class: str = "soldier", team: str = "axis") -> b
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/easter_ears.tga",
                                b"easter_ears" if (team, player_class) == ("axis", "soldier")
-                               else f"easter_ears_{team}_{player_class}".encode(),
-                               lift=hat_lift(team, player_class))
+                               else f"easter_ears_{team}_{player_class}".encode())  # no lift: same crown on every headgear
 
 
 def generated_files() -> dict[Path, bytes]:
