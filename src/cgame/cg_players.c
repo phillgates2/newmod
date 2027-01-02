@@ -2726,6 +2726,11 @@ void CG_Player( centity_t *cent ) {
 	head.customSkin = (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
 		headCharacter->seasonHudheadSkins[cgs.nmSeason])
 		? headCharacter->seasonHudheadSkins[cgs.nmSeason] : headCharacter->hudheadskin;
+	/* NewMod: Christmas axis heads are the pack's head mesh, with faces and no helmet. */
+	if( cgs.nmSeason == NM_SEASON_CHRISTMAS && ci->team == TEAM_AXIS && cgs.media.xmasAxisHeadModel ) {
+		head.hModel = cgs.media.xmasAxisHeadModel;
+		head.customSkin = cgs.media.xmasAxisHeadSkin;
+	}
 
 	CG_PositionRotatedEntityOnTag( &head, &body, "tag_head" );
 
@@ -2885,6 +2890,11 @@ void CG_Player( centity_t *cent ) {
 			if( !(character->accModels[i]) ) {
 				continue;
 			}
+			/* NewMod: Christmas axis wears the pack head, which has no separate helmet. */
+			if( cgs.nmSeason == NM_SEASON_CHRISTMAS && ci->team == TEAM_AXIS &&
+				(i == ACC_HAT || i == ACC_MOUTH2) ) {
+				continue;
+			}
 			/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Halloween covert
 			 * ops render as a phantom - only the eyes and the pants - so
 			 * every wearable accessory is dropped while the attached
@@ -2902,9 +2912,9 @@ void CG_Player( centity_t *cent ) {
 			/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas swaps the
 			 * helmet and the officer's cap for a santa hat. */
 			if( cgs.nmSeason == NM_SEASON_CHRISTMAS && ( i == ACC_HAT || i == ACC_MOUTH2 ) &&
-				cgs.media.xmasHatModels[ci->team == TEAM_ALLIES ? 1 : 0][ci->cls] ) {
-				acc.hModel = cgs.media.xmasHatModels[ci->team == TEAM_ALLIES ? 1 : 0][ci->cls];
-				acc.customSkin = cgs.media.xmasHatSkin;
+				ci->team == TEAM_ALLIES && cgs.media.xmasHatModels[1][ci->cls] ) {
+				acc.hModel = cgs.media.xmasHatModels[1][ci->cls];
+				acc.customSkin = cgs.media.xmasHatSkins[1][ci->cls];
 			}
 
 			// Gordon: looted corpses dont have any accsserories, evil looters :E

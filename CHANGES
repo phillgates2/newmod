@@ -1,3 +1,10 @@
+2027-01-02 - Overzealous / Arena.ai
+  Christmas: the X-Mas Helmets pack (towofu, 2003) supplies the allied helmet,
+  tinted per class, and the axis head mesh with faces. Axis Christmas heads no
+  longer wear a separate helmet. The generated santa hats are retired. Pack
+  readme: pak/models/players/xmas/README-X-Mas-Helmets.txt. Remaining pack
+  items (mines, ammo, medpack, snowball, Grinch, Halloween) are not yet integrated.
+
 2026-11-28 - Overzealous / Arena.ai
   Added unified private SQLite player/admin storage, explicit one-time shrubbot
   import, versioned transactions/backups, persistent profiles/XP, sanctions,

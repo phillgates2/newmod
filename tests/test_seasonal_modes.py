@@ -344,7 +344,7 @@ class SeasonalModeTests(unittest.TestCase):
         separate mesh per class, the same helmet surface and skin, and a
         silhouette that differs from the other classes."""
         classes = ("soldier", "medic", "engineer", "fieldops", "cvops")
-        for stem, teams in (("xmas_hat", ("axis", "allied")), ("ears", ("axis", "allied"))):
+        for stem, teams in (("ears", ("axis", "allied")),):
             for team in teams:
                 blobs = {}
                 for player_class in classes:
@@ -360,52 +360,49 @@ class SeasonalModeTests(unittest.TestCase):
                     self.assertEqual(blobs["soldier"], (PAK / f"models/players/temperate/seasonal/{'easter_ears' if stem == 'ears' else stem}.md3").read_bytes(),
                                      f"{stem}: the soldier mesh is the original shape")
 
-    def test_christmas_brim_hugs_the_widest_band_of_each_headgear(self):
-        """The santa-hat brim ring must sit on the widest band of the headgear its class wears
-        (helmet z 4.5, cap z 7.0), not float above or wider than the head."""
-        for team in ("axis", "allied"):
-            for player_class in ("soldier", "medic", "engineer", "fieldops", "cvops"):
-                md3 = PAK / f"models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3"
-                data = md3.read_bytes()
-                surface = struct.unpack_from("<i", data, 100)[0]
-                verts = struct.unpack_from("<i", data, surface + 80)[0]
-                offset = struct.unpack_from("<i", data, surface + 100)[0]
-                brim = min(struct.unpack_from("<3h", data, surface + offset + v * 8)[2] for v in range(verts)) / 64
-                want = 6.6 if player_class == "cvops" else 4.1  # widest-band centre minus tube radius 0.4
-                self.assertAlmostEqual(brim, want, delta=0.05, msg=f"{team} {player_class} brim z")
+    def test_christmas_pack_headgear_and_axis_head(self):
+        """Christmas uses the X-Mas pack: one helmet mesh for allied classes, tinted per
+        class, and one pack head mesh for axis. Every class on a team wears the same mesh."""
+        base = PAK / "models/players/xmas"
+        helmet = base / "allied/helmet.md3"
+        self.assertEqual(set(md3_surface_materials(helmet)), {"helmet", "ball", "inside"})
+        self.assertEqual(struct.unpack_from("<i", helmet.read_bytes(), 76)[0], 1)  # single frame
+        for player_class in ("soldier", "medic", "engineer", "fieldops", "cvops"):
+            skin = base / f"allied/helmet_{player_class}.skin"
+            entries = skin_entries(skin)
+            self.assertEqual(set(entries), {"helmet", "ball", "inside"})
+            for surface, path in entries.items():
+                self.assertEqual(path, f"models/players/xmas/allied/helmet_{player_class}")
+            tga = (base / f"allied/helmet_{player_class}.tga").read_bytes()
+            self.assertEqual(struct.unpack_from("<HH", tga, 12), (128, 128))  # width, height
 
-    def test_christmas_hat_replaces_helmets(self):
-        """Christmas swaps the helmet and the officer's cap for a santa hat,
-        on players and on the ground pickup alike."""
-        hat_md3 = PAK / "models/players/temperate/seasonal/xmas_hat.md3"
-        surfaces = md3_surface_materials(hat_md3)
-        self.assertEqual(set(surfaces), {"helmet"})
-        self.assertEqual(surfaces["helmet"], {"models/players/temperate/seasonal/xmas_hat.tga"})
-        self.assertEqual(struct.unpack_from("<i", hat_md3.read_bytes(), 76)[0], 1)  # single frame
-
-        skin = PAK / "models/players/temperate/seasonal/xmas_hat.skin"
-        self.assertEqual(skin_entries(skin)["helmet"], "models/players/temperate/seasonal/xmas_hat.tga")
-        texture = PAK / "models/players/temperate/seasonal/xmas_hat.tga"
-        assert_valid_tga(self, texture, (64, 64))
-        felt = tga_region(texture, (8, 8, 9, 9))[0]   # red felt at the top
-        fur = tga_region(texture, (8, 55, 9, 56))[0]  # white fur band at the bottom
-        self.assertGreater(felt[0], 150)
-        self.assertLess(felt[1], 90)
-        self.assertGreater(fur[0], 200)
-        self.assertGreater(fur[1], 200)
+        head = base / "axis/head.md3"
+        self.assertEqual(set(md3_surface_materials(head)), {"head", "tuno", "hana", "mimi"})
+        axis_skin = skin_entries(base / "axis/axis.skin")
+        self.assertEqual(set(axis_skin), {"head", "tuno", "hana", "mimi"})
+        for path in axis_skin.values():
+            self.assertTrue((PAK / (path + ".tga")).exists(), path)
 
         main = (ROOT / "src/cgame/cg_main.c").read_text()
         players = (ROOT / "src/cgame/cg_players.c").read_text()
+        draw = (ROOT / "src/cgame/cg_draw.c").read_text()
         ents = (ROOT / "src/cgame/cg_ents.c").read_text()
         local = (ROOT / "src/cgame/cg_local.h").read_text()
-        self.assertIn('"models/players/temperate/seasonal/xmas_hat_axis_%s.md3"', main)
-        self.assertIn('"models/players/temperate/seasonal/xmas_hat_allied_%s.md3"', main)
-        self.assertIn('"models/players/temperate/seasonal/xmas_hat.skin"', main)
-        self.assertIn("xmasHatModels[2][NUM_PLAYER_CLASSES]", local)
-        self.assertIn("NM_SEASON_CHRISTMAS && ( i == ACC_HAT || i == ACC_MOUTH2 )", players)
-        self.assertIn("cgs.media.xmasHatModels[ci->team == TEAM_ALLIES ? 1 : 0][ci->cls]", players)
-        self.assertIn("PW_HELMET && cgs.nmSeason == NM_SEASON_CHRISTMAS", ents)
-        self.assertIn("cgs.media.xmasHatModels[cgs.clientinfo[cg.clientNum].team == TEAM_ALLIES ? 1 : 0][PC_SOLDIER]", ents)
+        self.assertIn('"models/players/xmas/allied/helmet.md3"', main)
+        self.assertIn('"models/players/xmas/allied/helmet_%s.skin"', main)
+        self.assertIn('"models/players/xmas/axis/head.md3"', main)
+        self.assertIn('"models/players/xmas/axis/axis.skin"', main)
+        self.assertIn("xmasHatSkins[2][NUM_PLAYER_CLASSES]", local)
+        self.assertIn("xmasAxisHeadModel", local)
+        self.assertIn("ci->team == TEAM_ALLIES && cgs.media.xmasHatModels[1][ci->cls]", players)
+        self.assertIn("cgs.media.xmasAxisHeadModel", players)
+        self.assertIn("cgs.media.xmasAxisHeadModel", draw)
+        self.assertIn("cgs.media.xmasHatModels[1][cls]", draw)
+        self.assertIn("cgs.media.xmasHatModels[1][PC_SOLDIER]", ents)
+
+        # Every referenced path must fit the engine's MAX_QPATH (63 characters plus terminator).
+        for rel in ("models/players/xmas/allied/helmet.md3", "models/players/xmas/axis/head.md3"):
+            self.assertLessEqual(len(rel), 63)
 
         icon = PAK / "gfx/hud/noquarter/helmet_axis_christmas.tga"
         red = sum(1 for pixel in tga_region(icon, (0, 0, 32, 32))
@@ -429,7 +426,7 @@ class SeasonalModeTests(unittest.TestCase):
         draw = (ROOT / "src/cgame/cg_draw.c").read_text()
         self.assertIn("headcharacter->seasonHudheadSkins[cgs.nmSeason]", draw)
         self.assertIn("character->seasonAccSkins[cgs.nmSeason][hatIndex]", draw)
-        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls]", draw)
+        self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && team == TEAM_ALLIES && cgs.media.xmasHatModels[1][cls]", draw)
         self.assertIn("cgs.media.easterEarsModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls]", draw)
         self.assertIn("NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS", draw)
 

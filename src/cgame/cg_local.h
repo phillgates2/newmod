@@ -1780,8 +1780,10 @@ typedef struct {
 	qhandle_t		hudHelmet[2];
 	qhandle_t		hudHelmetSeason[NM_SEASON_COUNT][2];	// NewMod: seasonal HUD helmet icons [season][axis/allies]
 	qhandle_t		mineFlagSeasonSkins[NM_SEASON_COUNT][2];	// NewMod: seasonal landmine marker flags [season][allies/axis]
-	qhandle_t		xmasHatModels[2][NUM_PLAYER_CLASSES];	// NewMod: santa hat mesh per [team: 0 axis, 1 allied][class] that replaces the helmet at Christmas
-	qhandle_t		xmasHatSkin;				// NewMod: felt-and-fur skin for the santa hat
+	qhandle_t		xmasHatModels[2][NUM_PLAYER_CLASSES];	// NewMod: Christmas helmet mesh per [team][class]; only allied is used (axis wears the pack head)
+	qhandle_t		xmasHatSkins[2][NUM_PLAYER_CLASSES];	// NewMod: per-class tinted skin for the Christmas helmet
+	qhandle_t		xmasAxisHeadModel;				// NewMod: Christmas axis head mesh (pack head with faces)
+	qhandle_t		xmasAxisHeadSkin;				// NewMod: skin for the Christmas axis head
 	qhandle_t		easterEarsModels[2][NUM_PLAYER_CLASSES];	// NewMod: bunny-ears mesh per [team: 0 axis, 1 allied][class] worn over the helmet at Easter
 	qhandle_t		easterEarsSkin;			// NewMod: cream-and-pink fur skin for the bunny ears
 	qhandle_t		hudAdrenaline;

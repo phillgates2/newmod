@@ -1463,17 +1463,8 @@ def generated_files() -> dict[Path, bytes]:
         for team in ("axis", "allies"):
             assets[Path(f"pak/gfx/hud/noquarter/helmet_{team}_{season}.tga")] = make_helmet_icon_texture(season, team)
 
-    # Christmas swaps the helmet for a santa hat: one shared accessory mesh
-    # with its felt-and-fur texture and companion skin.
-    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.md3")] = make_santa_hat_md3()
-    for team in ("axis", "allied"):
-        for player_class in CLASSES:
-            assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3")] = (
-                make_santa_hat_md3(player_class, team))
-    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
-    assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
-        b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
-    )
+    # Christmas headgear and the axis head are the X-Mas pack meshes under
+    # pak/models/players/xmas/ (see CHANGES); this generator no longer writes santa hats.
 
     # Easter keeps the helmet and adds a pair of tall bunny ears above it:
     # one shared accessory mesh with its cream-and-pink fur texture and

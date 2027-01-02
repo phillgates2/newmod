@@ -4589,6 +4589,11 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 	head.customSkin = (cgs.nmSeason > NM_SEASON_OFF && cgs.nmSeason < NM_SEASON_COUNT &&
 		headcharacter->seasonHudheadSkins[cgs.nmSeason])
 		? headcharacter->seasonHudheadSkins[cgs.nmSeason] : headcharacter->hudheadskin;
+	/* NewMod: Christmas axis portraits show the pack head, as the world model does. */
+	if( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS && cgs.media.xmasAxisHeadModel ) {
+		head.hModel = cgs.media.xmasAxisHeadModel;
+		head.customSkin = cgs.media.xmasAxisHeadSkin;
+	}
 	head.renderfx = RF_NOSHADOW | RF_FORCENOLOD | RF_MINLIGHT;		// no stencil shadows
 
 	CG_HudHeadAnimation( headcharacter, &cg.predictedPlayerEntity.pe.hudhead, &head.oldframe, &head.frame, &head.backlerp, anim, &cgs.clientinfo[cg.snap->ps.clientNum] );
@@ -4612,9 +4617,9 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 			character->seasonAccSkins[cgs.nmSeason][hatIndex] ) {
 			hat.customSkin = character->seasonAccSkins[cgs.nmSeason][hatIndex];
 		}
-		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls] ) {
-			hat.hModel = cgs.media.xmasHatModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls];
-			hat.customSkin = cgs.media.xmasHatSkin;
+		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && team == TEAM_ALLIES && cgs.media.xmasHatModels[1][cls] ) {
+			hat.hModel = cgs.media.xmasHatModels[1][cls];
+			hat.customSkin = cgs.media.xmasHatSkins[1][cls];
 		}
 
 		hat.renderfx = RF_NOSHADOW | RF_FORCENOLOD | RF_MINLIGHT;		// no stencil shadows
@@ -4649,7 +4654,10 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 	if( !(cg.snap->ps.eFlags & EF_HEADSHOT) &&
 		!(cgs.nmSeason == NM_SEASON_HALLOWEEN && cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_COVERTOPS) ) {
-		trap_R_AddRefEntityToScene( &hat );
+		/* NewMod: Christmas axis wears the pack head, which has no separate helmet. */
+		if( !(cgs.nmSeason == NM_SEASON_CHRISTMAS && team == TEAM_AXIS) ) {
+			trap_R_AddRefEntityToScene( &hat );
+		}
 
 		if ( ears.hModel ) {
 			trap_R_AddRefEntityToScene( &ears );
