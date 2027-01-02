@@ -4612,8 +4612,8 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 			character->seasonAccSkins[cgs.nmSeason][hatIndex] ) {
 			hat.customSkin = character->seasonAccSkins[cgs.nmSeason][hatIndex];
 		}
-		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModels[cls] ) {
-			hat.hModel = cgs.media.xmasHatModels[cls];
+		if ( cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasHatModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls] ) {
+			hat.hModel = cgs.media.xmasHatModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls];
 			hat.customSkin = cgs.media.xmasHatSkin;
 		}
 
@@ -4623,8 +4623,8 @@ static void CG_DrawPlayerStatusHead( int offsetX ) {
 
 		/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Easter keeps the
 		 * helmet and adds a pair of tall bunny ears above it. */
-		if ( cgs.nmSeason == NM_SEASON_EASTER && cgs.media.easterEarsModels[cls] ) {
-			ears.hModel = cgs.media.easterEarsModels[cls];
+		if ( cgs.nmSeason == NM_SEASON_EASTER && cgs.media.easterEarsModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls] ) {
+			ears.hModel = cgs.media.easterEarsModels[cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? 1 : 0][cls];
 			ears.customSkin = cgs.media.easterEarsSkin;
 			ears.renderfx = hat.renderfx;
 			CG_PositionEntityOnTag( &ears, &head, "tag_mouth", 0, NULL);

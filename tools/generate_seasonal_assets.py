@@ -1192,7 +1192,7 @@ SANTA_HAT_SHAPES = {
 }
 
 
-def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
+def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> bytes:
     """Author the Christmas helmet replacement as one md3 (v15, one frame,
     one 'helmet' surface) in the tag_mouth accessory frame the shipped
     helmets use: a white fur brim ring, a red felt cone drooping backwards,
@@ -1242,8 +1242,9 @@ def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/xmas_hat.tga",
-                               b"xmas_hat" if player_class == "soldier" else ("xmas_hat_" + player_class).encode(),
-                               lift=HEAD_LIFT[player_class])
+                               b"xmas_hat" if (team, player_class) == ("axis", "soldier")
+                               else f"xmas_hat_{team}_{player_class}".encode(),
+                               lift=hat_lift(team, player_class))
 
 
 # Height (z) each class's Christmas hat is lifted by, so its brim sits on the rim of the headgear
@@ -1251,7 +1252,21 @@ def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
 # have crowns about as tall as the helmet. Geometry is authored for the axis helmet base (z 1.94). The
 # cvops fieldcap base is z 4.95 and the fieldops officercap base is z 5.05, so those two lift ~3.
 # The allied helmet base is z 3.7: one file per class cannot fit both teams, so allied sits low.
-HEAD_LIFT = {"soldier": 0.0, "medic": 0.0, "engineer": 0.0, "fieldops": 3.1, "cvops": 3.0}
+AXIS_HELMET_BASE = 1.94   # axis helmet.md3 dome (soldier, medic, engineer, fieldops)
+ALLIED_HELMET_BASE = 3.70  # allied helmet.md3 dome (same four classes)
+CAP_BASE = 4.66           # cap.md3 crown (cvops, both teams)
+
+
+def hat_lift(team: str, player_class: str) -> float:
+    """How far a team's Christmas hat is lifted so its brim sits on the rim of the headgear that
+    team and class wears. The geometry is authored for the axis helmet base."""
+    if player_class == "cvops":
+        base = CAP_BASE
+    elif team == "allied":
+        base = ALLIED_HELMET_BASE
+    else:
+        base = AXIS_HELMET_BASE
+    return round(base - AXIS_HELMET_BASE, 3)
 
 
 def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes,
@@ -1338,7 +1353,7 @@ EASTER_EARS_SHAPES = {
 }
 
 
-def make_easter_ears_md3(player_class: str = "soldier") -> bytes:
+def make_easter_ears_md3(player_class: str = "soldier", team: str = "axis") -> bytes:
     """Author the Easter helmet add-on as one md3 (v15, one frame, one
     'helmet' surface): a pair of bunny ears in the tag_mouth accessory frame
     the shipped helmets use. The bases start inside the dome, under the crown.
@@ -1377,7 +1392,9 @@ def make_easter_ears_md3(player_class: str = "soldier") -> bytes:
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/easter_ears.tga",
-                               b"easter_ears" if player_class == "soldier" else ("easter_ears_" + player_class).encode())
+                               b"easter_ears" if (team, player_class) == ("axis", "soldier")
+                               else f"easter_ears_{team}_{player_class}".encode(),
+                               lift=hat_lift(team, player_class))
 
 
 def generated_files() -> dict[Path, bytes]:
@@ -1446,8 +1463,10 @@ def generated_files() -> dict[Path, bytes]:
     # Christmas swaps the helmet for a santa hat: one shared accessory mesh
     # with its felt-and-fur texture and companion skin.
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.md3")] = make_santa_hat_md3()
-    for player_class in CLASSES:
-        assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{player_class}.md3")] = make_santa_hat_md3(player_class)
+    for team in ("axis", "allied"):
+        for player_class in CLASSES:
+            assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3")] = (
+                make_santa_hat_md3(player_class, team))
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
         b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
@@ -1457,8 +1476,10 @@ def generated_files() -> dict[Path, bytes]:
     # one shared accessory mesh with its cream-and-pink fur texture and
     # companion skin, drawn over the crown on players and the HUD portrait.
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.md3")] = make_easter_ears_md3()
-    for player_class in CLASSES:
-        assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{player_class}.md3")] = make_easter_ears_md3(player_class)
+    for team in ("axis", "allied"):
+        for player_class in CLASSES:
+            assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{team}_{player_class}.md3")] = (
+                make_easter_ears_md3(player_class, team))
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.tga")] = make_easter_ears_texture()
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.skin")] = (
         b'helmet, "models/players/temperate/seasonal/easter_ears.tga"\n'
