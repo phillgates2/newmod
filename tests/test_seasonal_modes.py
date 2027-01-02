@@ -498,6 +498,16 @@ class SeasonalModeTests(unittest.TestCase):
         self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasSnowballModel", ents)
         self.assertIn("cgs.nmSeason == NM_SEASON_CHRISTMAS && cgs.media.xmasWandBladeModel", weapons)
 
+    def test_halloween_axis_helmet_textures_come_from_the_halloween_pack(self):
+        """Halloween axis helmets for engineer, fieldops, medic and soldier use the Halloween pack
+        textures (same 256x128 layout as before); the Halloween skins still point at them."""
+        seasonal = PAK / "models/players/temperate/seasonal/axis"
+        for cls in ("engineer", "fieldops", "medic", "soldier"):
+            texture = seasonal / f"{cls}_h_helmet.tga"
+            assert_valid_tga(self, texture, (256, 128))
+            skin = seasonal / f"{cls}_h_hat.skin"
+            self.assertIn(f"models/players/temperate/seasonal/axis/{cls}_h_helmet.tga", skin.read_text(encoding="utf-8"))
+
     def test_selected_weapon_and_ammo_pack_skin_surfaces_match_models(self):
         cases = (
             (

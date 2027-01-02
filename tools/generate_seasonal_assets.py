@@ -688,6 +688,25 @@ def draw_class_motif(pixels: list[tuple[int, int, int]], width: int, height: int
         draw_line(pixels, width, height, cx, cy, cx + 3, cy + 1, ink)
 
 
+# Halloween pack (zz_halloween2022.pk3) helmet textures for the axis classes that ship one.
+# The generator copies these files as-is instead of recolouring the base helmet.
+HALLOWEEN_PACK_DIR = ROOT / "tools/seasonal_sources/halloween_pack"
+
+
+def halloween_pack_helmet(season: str, team: str, player_class: str, label: str) -> bytes | None:
+    """Pack helmet bytes for the Halloween hat (not the armour), or None to use the generator."""
+    if season != "halloween" or label != "hat" or team != "axis":
+        return None
+    source = HALLOWEEN_PACK_DIR / f"axis_{player_class}_helmet.tga"
+    if not source.is_file():
+        return None
+    # Re-encode so the file matches every other seasonal texture (uncompressed, top-left).
+    width, height, pixels, alpha = read_tga_layers(source)
+    if (width, height) != (256, 128):
+        raise ValueError(f"unexpected Halloween pack helmet dimensions in {source}: {width}x{height}")
+    return encode_tga(width, height, pixels, alpha)
+
+
 def make_helmet_texture(season: str, team: str, player_class: str,
                         base_path: Path | None) -> bytes:
     if base_path is not None and base_path.is_file():
@@ -1080,7 +1099,8 @@ def add_seasonal_heads_and_helmets(assets: dict[Path, bytes]) -> None:
                     texture_label = "helmet" if label == "hat" else "helmet2"
                     texture_rel = Path("pak/models/players/temperate/seasonal") / team / f"{player_class}_{suffix}_{texture_label}.tga"
                     texture_virtual = texture_rel.relative_to(Path("pak")).as_posix()
-                    assets[texture_rel] = make_helmet_texture(season, team, player_class, source)
+                    packed = halloween_pack_helmet(season, team, player_class, label)
+                    assets[texture_rel] = packed if packed is not None else make_helmet_texture(season, team, player_class, source)
                     seasonal_skin = Path("pak/models/players/temperate/seasonal") / team / f"{player_class}_{suffix}_{label}.skin"
                     replace_skin_surface(accessory_skin, seasonal_skin, surface, texture_virtual, assets)
 
