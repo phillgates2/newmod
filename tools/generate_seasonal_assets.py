@@ -58,8 +58,6 @@ WEAPON_PALETTES = {
 # Surface names are the names stored in the shipped MD3s. The Thompson and
 # MP40 are selected guns; WP_AMMO's pickup/world models share AmmoBox_WM.
 WEAPON_SKINS = (
-    ("models/weapons2/thompson", "seasonal_{season}.skin", "thompson_mx", "models/weapons2/seasonal/thompson_{season}.tga"),
-    ("models/weapons2/mp40", "seasonal_{season}.skin", "mp40", "models/weapons2/seasonal/mp40_{season}.tga"),
     ("models/multiplayer/ammopack", "seasonal_{season}.skin", "AmmoBox_WM", "models/multiplayer/seasonal/ammobox_{season}.tga"),
 )
 
@@ -244,6 +242,23 @@ def make_flag_texture(season: str, team: str) -> bytes:
         draw_rect(pixels, SIZE, SIZE, 122, 64, 134, 192, shadow, alpha=245)
         draw_rect(pixels, SIZE, SIZE, 64, 122, 192, 134, shadow, alpha=245)
     return encode_tga(SIZE, SIZE, pixels)
+
+
+def make_weapon_hud_icon(season: str) -> bytes:
+    """Seasonal recolour of the Thompson HUD icon (select silhouette, same size and alpha).
+
+    The source's brightness picks one of the season's five weapon colours, darkest to lightest,
+    so each season reads in its own colours instead of the plain grey/black icon."""
+    width, height, pixels, alpha = read_tga_layers(PAK / "icons/iconw_thompson_1_select.tga")
+    alpha = alpha if alpha is not None else [255] * len(pixels)
+    ramp = sorted(WEAPON_PALETTES[season], key=sum)
+    top = max((r + g + b) / 3 for (r, g, b), a in zip(pixels, alpha) if a > 0) or 1.0
+    out = []
+    for (red, green, blue), a in zip(pixels, alpha):
+        level = (red + green + blue) / 3
+        index = min(len(ramp) - 1, int(level * len(ramp) / (top + 1)))
+        out.append(ramp[index] if a > 0 else (0, 0, 0))
+    return encode_tga(width, height, out, alpha=alpha)
 
 
 def make_helmet_icon_texture(season: str, team: str) -> bytes:
@@ -1175,13 +1190,14 @@ SANTA_HAT_SHAPES = {
 }
 
 
-def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
+def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> bytes:
     """Author the Christmas helmet replacement as one md3 (v15, one frame,
     one 'helmet' surface) in the tag_mouth accessory frame the shipped
     helmets use: a white fur brim ring, a red felt cone drooping backwards,
     and a fur pom-pom on the tip. The silhouette comes from SANTA_HAT_SHAPES."""
     shape = SANTA_HAT_SHAPES[player_class]
-    brim_R, brim_r, brim_z = 4.95, 1.02, 3.35
+    # Thin fur ring whose inner edge (brim_R - brim_r = 4.3) sits just outside the head at brow height.
+    brim_R, brim_r, brim_z = 4.9, 0.6, 3.35
 
     def brim_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
@@ -1195,7 +1211,7 @@ def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
     def cone_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
         center_x, center_y, center_z = tip(v)
-        radius = shape["radius"] * (1.0 - v) ** 1.12 + 0.32
+        radius = shape["radius"] * (1.0 - v) ** 1.12
         return (center_x + radius * math.cos(theta), center_y + radius * math.sin(theta), center_z)
 
     tip_x, tip_y, tip_z = tip(1.0)
@@ -1225,11 +1241,39 @@ def make_santa_hat_md3(player_class: str = "soldier") -> bytes:
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/xmas_hat.tga",
-                               b"xmas_hat" if player_class == "soldier" else ("xmas_hat_" + player_class).encode())
+                               b"xmas_hat" if (team, player_class) == ("axis", "soldier")
+                               else f"xmas_hat_{team}_{player_class}".encode(),
+                               lift=hat_lift(team, player_class))
 
 
-def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes) -> bytes:
+# Height (z) each class's Christmas hat is lifted by, so its brim sits on the rim of the headgear
+# that class really wears. The ears are not lifted: their bases sit inside the crown, and the caps
+# have crowns about as tall as the helmet. Geometry is authored for the axis helmet base (z 1.94). The
+# cvops fieldcap base is z 4.95 and the fieldops officercap base is z 5.05, so those two lift ~3.
+# The allied helmet base is z 3.7: one file per class cannot fit both teams, so allied sits low.
+# Where the santa-hat brim ring's lower edge must sit, in the mesh's own Z.
+# The helmet's forehead rim is at z 5.2 to 5.3 and the eyes reach z 5.4 (head_1.md3), so helmet
+# brims sit just above the eyes at z 5.6. The cap's front rim is z 7.06, so cap brims sit there.
+# The ring's authored lower edge is brim_z - brim_r = 3.35 - 0.6 = 2.75 (see make_santa_hat_md3).
+HAT_BRIM_BOTTOM_AUTHORED = 2.75
+BRIM_BOTTOM_Z = {
+    "helmet": 5.6,             # axis and allied helmets (soldier, medic, engineer, fieldops)
+    "cap": 7.06,               # cap.md3 (cvops, both teams)
+}
+
+
+def hat_lift(team: str, player_class: str) -> float:
+    """How far a team's Christmas hat is lifted so its brim ring sits at the height its headgear
+    needs: over the eyes for helmets, at the cap's front rim for covert ops."""
+    rim = BRIM_BOTTOM_Z["cap"] if player_class == "cvops" else BRIM_BOTTOM_Z["helmet"]
+    return round(rim - HAT_BRIM_BOTTOM_AUTHORED, 3)
+
+
+def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes,
+                        lift: float = 0.0) -> bytes:
     """Pack one 'helmet' surface and its single frame as a v15 md3."""
+    if lift:
+        vertices = [((pos[0], pos[1], pos[2] + lift),) + tuple(rest) for pos, *rest in vertices]
     xs = [v[0][0] for v in vertices]
     ys = [v[0][1] for v in vertices]
     zs = [v[0][2] for v in vertices]
@@ -1309,7 +1353,7 @@ EASTER_EARS_SHAPES = {
 }
 
 
-def make_easter_ears_md3(player_class: str = "soldier") -> bytes:
+def make_easter_ears_md3(player_class: str = "soldier", team: str = "axis") -> bytes:
     """Author the Easter helmet add-on as one md3 (v15, one frame, one
     'helmet' surface): a pair of bunny ears in the tag_mouth accessory frame
     the shipped helmets use. The bases start inside the dome, under the crown.
@@ -1348,7 +1392,8 @@ def make_easter_ears_md3(player_class: str = "soldier") -> bytes:
         triangles.extend((a + base, b + base, c + base) for a, b, c in sample_triangles)
 
     return _pack_accessory_md3(vertices, triangles, b"models/players/temperate/seasonal/easter_ears.tga",
-                               b"easter_ears" if player_class == "soldier" else ("easter_ears_" + player_class).encode())
+                               b"easter_ears" if (team, player_class) == ("axis", "soldier")
+                               else f"easter_ears_{team}_{player_class}".encode())  # no lift: same crown on every headgear
 
 
 def generated_files() -> dict[Path, bytes]:
@@ -1407,6 +1452,9 @@ def generated_files() -> dict[Path, bytes]:
             flag_skin = f'Plane01,\t"{flag_texture}"\n'
             assets[Path(f"pak/models/multiplayer/mine_marker/seasonal_{season}_{team}.skin")] = flag_skin.encode("utf-8")
 
+        # Thompson HUD icon in the season's own colours (the shared select silhouette, recoloured).
+        assets[Path(f"pak/icons/iconw_thompson_seasonal_{season}.tga")] = make_weapon_hud_icon(season)
+
         # HUD helmet icons for the equipment row.
         for team in ("axis", "allies"):
             assets[Path(f"pak/gfx/hud/noquarter/helmet_{team}_{season}.tga")] = make_helmet_icon_texture(season, team)
@@ -1414,8 +1462,10 @@ def generated_files() -> dict[Path, bytes]:
     # Christmas swaps the helmet for a santa hat: one shared accessory mesh
     # with its felt-and-fur texture and companion skin.
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.md3")] = make_santa_hat_md3()
-    for player_class in CLASSES:
-        assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{player_class}.md3")] = make_santa_hat_md3(player_class)
+    for team in ("axis", "allied"):
+        for player_class in CLASSES:
+            assets[Path(f"pak/models/players/temperate/seasonal/xmas_hat_{team}_{player_class}.md3")] = (
+                make_santa_hat_md3(player_class, team))
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.tga")] = make_santa_hat_texture()
     assets[Path("pak/models/players/temperate/seasonal/xmas_hat.skin")] = (
         b'helmet, "models/players/temperate/seasonal/xmas_hat.tga"\n'
@@ -1425,8 +1475,10 @@ def generated_files() -> dict[Path, bytes]:
     # one shared accessory mesh with its cream-and-pink fur texture and
     # companion skin, drawn over the crown on players and the HUD portrait.
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.md3")] = make_easter_ears_md3()
-    for player_class in CLASSES:
-        assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{player_class}.md3")] = make_easter_ears_md3(player_class)
+    for team in ("axis", "allied"):
+        for player_class in CLASSES:
+            assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{team}_{player_class}.md3")] = (
+                make_easter_ears_md3(player_class, team))
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.tga")] = make_easter_ears_texture()
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.skin")] = (
         b'helmet, "models/players/temperate/seasonal/easter_ears.tga"\n'

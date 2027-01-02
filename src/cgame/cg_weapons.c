@@ -1322,10 +1322,9 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 		const char *skinPath;
 		const char *iconPath;	// NewMod: seasonal HUD icon (NULL = none)
 	} seasonalMedia[] = {
-		{ WP_THOMPSON, "models/weapons2/thompson/seasonal_%s.skin",
-			"icons/iconw_thompson_seasonal_%s" },
-		{ WP_MP40, "models/weapons2/mp40/seasonal_%s.skin",
-			"icons/iconw_mp40_seasonal_%s" },
+		/* The MP40 and Thompson keep their own grey skins; only the HUD icon is seasonal. */
+		{ WP_THOMPSON, NULL, "icons/iconw_thompson_seasonal_%s" },
+		{ WP_MP40, NULL, "icons/iconw_mp40_seasonal_%s" },
 		{ WP_AMMO, "models/multiplayer/ammopack/seasonal_%s.skin" },
 		{ WP_MEDKIT, "models/multiplayer/medpack/seasonal_%s.skin" }
 	};
@@ -1334,14 +1333,19 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 	for( i = 0; i < (int)(sizeof(seasonalMedia) / sizeof(seasonalMedia[0])); ++i ) {
 		weaponInfo_t *weapon = &cg_weapons[seasonalMedia[i].weapon];
 		for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
-			qhandle_t skin = trap_R_RegisterSkin( va( seasonalMedia[i].skinPath, seasonNames[season] ) );
-			if( !skin ) {
-				CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal skin '%s'\n",
-					va( seasonalMedia[i].skinPath, seasonNames[season] ) );
-				continue;
+			qhandle_t skin = 0;
+			if( seasonalMedia[i].skinPath ) {
+				skin = trap_R_RegisterSkin( va( seasonalMedia[i].skinPath, seasonNames[season] ) );
+				if( !skin ) {
+					CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal skin '%s'\n",
+						va( seasonalMedia[i].skinPath, seasonNames[season] ) );
+					continue;
+				}
 			}
-			for( viewType = 0; viewType < W_NUM_TYPES; ++viewType ) {
-				weapon->weaponModel[viewType].seasonSkins[season] = skin;
+			if( skin ) {
+				for( viewType = 0; viewType < W_NUM_TYPES; ++viewType ) {
+					weapon->weaponModel[viewType].seasonSkins[season] = skin;
+				}
 			}
 			/* NewMod: keep the HUD weapon icon in step with the seasonal
 			 * first-person skin so the hud no longer shows the grey weapon
@@ -1363,7 +1367,7 @@ void CG_RegisterSeasonalWeaponSkins( void ) {
 	for( season = NM_SEASON_CHRISTMAS; season < NM_SEASON_COUNT; ++season ) {
 		for( team = 0; team < 2; ++team ) {
 			const char *flagPath = va( "models/multiplayer/mine_marker/seasonal_%s_%s.skin",
-				seasonNames[season], team ? "axis" : "allies" );
+				seasonNames[season], team ? "axis" : "allied" );
 			qhandle_t skin = trap_R_RegisterSkin( flagPath );
 			if( !skin ) {
 				CG_Printf( S_COLOR_YELLOW "WARNING: missing seasonal skin '%s'\n", flagPath );

@@ -5,21 +5,18 @@ rest of the manual has the full reference. The repository's README, INSTALL.txt
 and docs/ files are reproduced in Part II, and Part III lists every command,
 vote, cvar, weapon and Lua function, extracted from the source code.
 
-## What's new in 0.11
+## What's new in 0.12
 
-The HUD face portrait now follows every season (santa hat, bunny ears,
-Halloween phantom face and seasonal helmet skins), and the four seasonal
-gameplay twists are much wilder: Christmas gives 35% higher jumps with
-cushioned landings, Easter 20% faster movement with 30% higher jumps,
-Halloween 65% gravity with ghost landings, and New Year showers
-pickups with 25% extra ammunition while every hit lands 25% harder.
+Knives are now capped by `g_maxKnives` (default 5) everywhere they can be added:
+ground pickups, resupply and admin `/give`. The engine still limits a player to
+`MAX_KNIVES`, and the lower of the two applies. Setting `g_maxKnives 0` keeps only
+the engine cap.
 
-Double jump ships enabled in Jaymod style (`g_doubleJump 2`: the second
-jump must come within 850 ms of the first), goomba follows ETPub's
-documented behaviour with `g_goomba` and `g_goombaFlags` defaulting to
-off, and the throwing knives were verified against Jaymod 2.2.0. The
-game/client handshake now reports `Overzealous 0.11` and `mod_version`
-reports `0.11`; update client and server modules together.
+Seasonal Christmas hats and Easter bunny ears fit every class and both teams. Each
+team and class has its own mesh, lifted to the measured base of the helmet or cap
+it sits on, so they no longer float or sink on allied helmets and the covert ops
+cap. The game/client handshake now reports `Overzealous 0.12` and `mod_version`
+reports `0.12`; update client and server modules together.
 
 Earlier releases are listed in [release-history.md](release-history.md). The dated
 list of every change is in [CHANGES](../../CHANGES).

@@ -1784,11 +1784,13 @@ static void CG_RegisterGraphics( void ) {
 	/* NewMod, Arena.ai, 2026-12-20 (see CHANGES): Christmas replaces every
 	 * helmet and officer's cap with this santa hat. */
 	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
-		cgs.media.xmasHatModels[i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/xmas_hat_%s.md3", seasonClassNames[i] ) );
+		cgs.media.xmasHatModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/xmas_hat_axis_%s.md3", seasonClassNames[i] ) );
+		cgs.media.xmasHatModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/xmas_hat_allied_%s.md3", seasonClassNames[i] ) );
 	}
 	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
 	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
-		cgs.media.easterEarsModels[i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_%s.md3", seasonClassNames[i] ) );
+		cgs.media.easterEarsModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_axis_%s.md3", seasonClassNames[i] ) );
+		cgs.media.easterEarsModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_allied_%s.md3", seasonClassNames[i] ) );
 	}
 	cgs.media.easterEarsSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/easter_ears.skin" );
 

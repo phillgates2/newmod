@@ -86,7 +86,7 @@ BRAND_GREEN = colors.HexColor("#3cdc46")
 BRAND_YELLOW = colors.HexColor("#f0dc28")
 
 S = {
-    "body": ParagraphStyle("body", fontName="DV", fontSize=10.5, leading=15.4, spaceAfter=6.5,
+    "body": ParagraphStyle("body", fontName="DV", fontSize=10.2, leading=14.0, spaceAfter=5.0,
                            textColor=colors.HexColor("#1d1d1f")),
     "h0": ParagraphStyle("h0", fontName="DV-B", fontSize=23, leading=28, textColor=ACCENT,
                          spaceAfter=12, spaceBefore=2),
@@ -101,7 +101,7 @@ S = {
                            leftIndent=5, rightIndent=5, textColor=CODEFG,
                            borderColor=CODEBORDER, borderWidth=0.4),
     "pre": ParagraphStyle("pre", fontName="DVM", fontSize=8.5, leading=11.2, textColor=CODEFG),
-    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.9, leading=12.0),
+    "cell": ParagraphStyle("cell", fontName="DV", fontSize=8.6, leading=11.0),
     "cellm": ParagraphStyle("cellm", fontName="DVM", fontSize=8.5, leading=11.6,
                             textColor=colors.HexColor("#1f3323")),
     # A header must fit its longest word: "Imported" is wider than the narrow
@@ -229,7 +229,7 @@ def table(rows, widths, header=True, mono_cols=(), font_scale=None, zebra=True):
         ("LINEBELOW", (0, 0), (-1, -1), 0.3, colors.HexColor("#d5ecda")),
         ("BOX", (0, 0), (-1, -1), 0.5, CODEBORDER),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 2.4), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.6), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8),
     ]
     if header:
         style += [("BACKGROUND", (0, 0), (-1, 0), HEADBG),
@@ -587,6 +587,21 @@ def get_cvars(path, marker):
     return out
 
 
+def extra_server_cvars(known):
+    """Server cvars registered with trap_Cvar_Register outside gameCvarTable (for example g_serverInfo)."""
+    out = []
+    seen = set(known)
+    for m in re.finditer(r'trap_Cvar_Register\(\s*&\s*\w+\s*,\s*"([^"]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*([^)]*?)\s*\)',
+                         read("src/game/g_main.c")):
+        name = m.group(1)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append(dict(name=name, default=strip_colors(c_unescape(m.group(2))),
+                        flags=nice_flags(m.group(3)), comment=""))
+    return out
+
+
 CVAR_GROUPS = [
     ("Overzealous security and database", lambda n: n in ("g_requireAdminAuth", "g_playerDB",
         "g_playerDBStoreIP", "g_playerDBAutoInit", "g_ownerGUID", "g_ozObserve")),
@@ -927,6 +942,7 @@ def build(out):
     shrub = get_shrubbot()
     flags = get_flags()
     gcv = get_cvars("src/game/g_main.c", "gameCvarTable[] =")
+    gcv += extra_server_cvars({c["name"] for c in gcv})
     ccv = get_cvars("src/cgame/cg_main.c", "cvarTable[] =")
     votes = get_votes()
     osp = get_osp()
@@ -961,13 +977,13 @@ def build(out):
               Spacer(1, 18 * mm),
               table([["Contents at a glance", ""],
                      ["Part I", "Operator guide: install, fresh server, admins, operation, troubleshooting"],
-                     ["Part II", "Project documentation: README, INSTALL, security, database, inventory, legal"],
+                     ["Part II", "Project documentation: INSTALL, security and player database"],
                      ["Part III", "Reference from source: %d shrubbot commands, %d admin flags, %d votes, "
                       "%d bit-flag cvars, %d server cvars, %d client cvars, %d weapons, %d Lua functions"
                       % (len(shrub), len(flags), len(votes),
                          len(flag_reference.SERVER) + len(flag_reference.CLIENT), len(gcv), len(ccv), len(weapons),
                          sum(len(g[1]) for g in lua_groups))],
-                     ["Appendix", "Change log, contributors"]], [24, 76])]
+                     ["Appendix A", "Supporting material: README, inventory, bug sweep, provenance, LEGAL, UI cvars, build"], ["Appendix B", "What's new: change log, release history, contributors"]], [24, 76])]
     story.append(NextPageTemplate("body"))
     story.append(PageBreak())
     toc = TableOfContents()
@@ -980,32 +996,34 @@ def build(out):
                   "Practical setup and operation for server owners. Written for this release; it summarises "
                   "the detailed documents in Part II and points to the reference tables in Part III.")
     story += md_to_flow(read("docs/manual/operator-guide.md"), base_level=1)
-    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.11)")
 
     # Part II
     story += part("Part II — Project documentation",
                   "The repository documents, reproduced in full. Markdown files are typeset; plain-text "
                   "files are shown verbatim.")
-    story += md_to_flow(read("README.md"), base_level=1, title="README — overview, build and features",
-                        skip_first_h1=True)
-    story.append(PageBreak())
     story += text_doc("INSTALL.txt", "INSTALL.txt — installation on all platforms")
     for rel, title in [("docs/security-identity.md", "Admin credentials, device identity and detection"),
-                       ("docs/player-database.md", "Unified player/admin database"),
-                       ("docs/import-inventory.md", "Cross-mod import inventory"),
-                       ("docs/bug-sweep-2026-11-28.md", "Bug sweep 2026-11-28"),
-                       ("PROVENANCE.md", "Provenance and credits"),
-                       ("pak/MEDIA-PROVENANCE.md", "Media provenance")]:
+                       ("docs/player-database.md", "Unified player/admin database")]:
         if (ROOT / rel).exists():
             story.append(PageBreak())
             story += md_to_flow(read(rel), base_level=1, title=title, skip_first_h1=True)
-    story.append(PageBreak())
-    story += text_doc("LEGAL", "LEGAL — legal and packaging review")
 
     # Part III
     story += part("Part III — Reference",
                   "Everything in this part is extracted from the source code when the manual is built "
                   "(src/game, src/cgame, pak/weapons and the Makefile).")
+    story.append(H("Server and client at a glance", 1))
+    story.append(P("Part III is ordered from server to client. Everything the server decides lives in the "
+                   "server sections; everything a player sets lives in the client sections at the end. "
+                   "The bit-field settings section comes before the cvar tables and covers both server and "
+                   "client bit fields, so check it when a value is unclear."))
+    story.append(table([["Where", "What it covers", "Who sets it", "Where to read it"],
+                        ["Server", "Admin commands and flags, server console, votes, weapons, Lua, bit-flag and server cvars",
+                         "Server owner, in server.cfg or via RCON", "Sections up to and including Server cvars"],
+                        ["Client", "Player commands, client (cgame) commands and cvars, UI cvars",
+                         "Each player, in their own config or menus", "Sections from Player (client) commands to the end of Client cvars"],
+                        ["Build", "Make targets, module file names", "Developers and packagers", "Appendix A: Build targets"]],
+                       [12, 42, 24, 22], mono_cols=(0,)))
 
     # Admin commands
     story.append(H("Shrubbot admin commands", 1))
@@ -1023,7 +1041,7 @@ def build(out):
             kind = (kind + " console").strip()
         syn = SYNTAX_FIX.get(c["name"], c["syntax"])
         rows.append(["!" + c["name"], c["flag"], kind, syn, c["help"]])
-    story.append(table(rows, [13, 5, 9, 26, 47], mono_cols=(0, 1, 3)))
+    story.append(table(rows, [13, 6, 9, 25, 47], mono_cols=(0, 1, 3)))
 
     story.append(H("Commands by flag", 2))
     byflag = {}
@@ -1071,22 +1089,6 @@ def build(out):
     story.append(table(sec_rows, [30, 70], mono_cols=(0,)))
     story.append(H("All game-module console commands", 2))
     story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in svcmds)))
-
-    # Client commands
-    story.append(H("Player (client) commands", 1))
-    story.append(P("Typed in the client console with a leading slash. Overzealous adds "
-                   "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
-                   "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
-                   "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
-                   "<font name='DVM'>/minetype [standard|betty|gas]</font> (landmine type; alt-fire with landmines also cycles it), "
-                   "<font name='DVM'>/nadetype [frag|molotov]</font> (grenade type when molotovs are on; alt-fire with grenades also switches it), "
-                   "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
-    story.append(H("Game commands handled by the server", 2))
-    story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))
-    story.append(H("OSP-style commands (/commands)", 2))
-    story.append(table([["Command", "Description"]] + [[n, d] for n, d in osp], [20, 80], mono_cols=(0,)))
-    story.append(H("Client-side (cgame) console commands", 2))
-    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in cgcmds)))
 
     # Votes
     story.append(H("Votes (/callvote)", 1))
@@ -1216,6 +1218,22 @@ def build(out):
             rows.append([cv["name"], cv["default"], cv["flags"], desc])
         story.append(table(rows, [24, 16, 15, 45], mono_cols=(0, 1)))
 
+    # Client commands
+    story.append(H("Player (client) commands", 1))
+    story.append(P("Typed in the client console with a leading slash. Overzealous adds "
+                   "<font name='DVM'>/ozauth &lt;scope&gt;</font> (admin login), "
+                   "<font name='DVM'>/ozfingerprint &lt;scope&gt;|off</font> (optional consent-based device hash), "
+                   "<font name='DVM'>/adrenother</font>, <font name='DVM'>/knives</font>, "
+                   "<font name='DVM'>/minetype [standard|betty|gas]</font> (landmine type; alt-fire with landmines also cycles it), "
+                   "<font name='DVM'>/nadetype [frag|molotov]</font> (grenade type when molotovs are on; alt-fire with grenades also switches it), "
+                   "<font name='DVM'>/warnings</font> and <font name='DVM'>!report</font>."))
+    story.append(H("Game commands handled by the server", 2))
+    story.append(P(", ".join("<font name='DVM'>/%s</font>" % escape(n) for n in ccmds)))
+    story.append(H("OSP-style commands (/commands)", 2))
+    story.append(table([["Command", "Description"]] + [[n, d] for n, d in osp], [20, 80], mono_cols=(0,)))
+    story.append(H("Client-side (cgame) console commands", 2))
+    story.append(P(", ".join("<font name='DVM'>%s</font>" % escape(n) for n in cgcmds)))
+
     story.append(H("Client cvars (cgame)", 1))
     story.append(P("All %d cvars registered by the client module (players set these in their own "
                    "config), with the defaults and flags from <font name='DVM'>cvarTable</font>."
@@ -1226,6 +1244,22 @@ def build(out):
         rows.append([cv["name"], cv["default"], cv["flags"], desc])
     story.append(table(rows, [26, 15, 14, 45], mono_cols=(0, 1)))
 
+    # Appendix A: supporting material (not needed for running a server)
+    story += part("Appendix A — Supporting material",
+                  "The full README, project records, legal and provenance files, the user-interface cvars and the build reference. "
+                  "Kept at the back so the operator and server reference stay short.")
+    story += md_to_flow(read("README.md"), base_level=1, title="README — overview, build and features",
+                        skip_first_h1=True)
+    story.append(PageBreak())
+    for rel, title in [("docs/import-inventory.md", "Cross-mod import inventory"),
+                       ("docs/bug-sweep-2026-11-28.md", "Bug sweep 2026-11-28"),
+                       ("PROVENANCE.md", "Provenance and credits"),
+                       ("pak/MEDIA-PROVENANCE.md", "Media provenance")]:
+        if (ROOT / rel).exists():
+            story.append(PageBreak())
+            story += md_to_flow(read(rel), base_level=1, title=title, skip_first_h1=True)
+    story.append(PageBreak())
+    story += text_doc("LEGAL", "LEGAL — legal and packaging review")
     # UI cvars were previously missing from the manual entirely.
     uicv = get_cvars("src/ui/ui_main.c", "cvarTable[] =")
     story.append(H("UI cvars (ui_)", 1))
@@ -1253,9 +1287,13 @@ def build(out):
                         ["Windows 64-bit", "qagame_mp_x64.dll", "cgame_mp_x64.dll, ui_mp_x64.dll"],
                         ["macOS (universal)", "qagame_mac", "cgame_mac, ui_mac"]], [22, 30, 48], mono_cols=(1, 2)))
 
-    # Appendix
-    story += part("Appendix")
+    # Appendix B: what's new
+    story += part("Appendix B — What's new",
+                  "The change log for this release first, then the archive of releases before 0.12. "
+                  "Contributors come last.")
     story += text_doc("CHANGES", "Change log (CHANGES)")
+    story.append(PageBreak())
+    story += md_to_flow(read("docs/manual/release-history.md"), base_level=1, title="Release history (before 0.12)")
     if (ROOT / "CONTRIB").exists():
         story.append(PageBreak())
         story += text_doc("CONTRIB", "Contributors (CONTRIB)")

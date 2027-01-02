@@ -2288,6 +2288,7 @@ extern vmCvar_t 	g_dropHealth;
 extern vmCvar_t 	g_dropAmmo;
 extern vmCvar_t 	g_spinCorpse;
 extern vmCvar_t 	g_maxKnives;
+int G_MaxKnives( gentity_t *ent, weapon_t knife );
 extern vmCvar_t 	g_knifeDamage;
 extern vmCvar_t 	g_throwKnifeWait;
 extern vmCvar_t 	g_intermissionTime;

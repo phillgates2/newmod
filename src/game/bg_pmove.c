@@ -4569,7 +4569,8 @@ static void PM_Weapon( void ) {
 
 		// jaquboss drain ammo if throwing
 		// make sure we have one to hold
-		if( ( pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR ) && pm->ps->weaponstate == WEAPON_FIRINGALT  )
+		// NewMod: with no knife in the clip, neither the throw (alt) nor the stab (primary) can be used.
+		if( pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR )
 			ammoNeeded = 1;
 
 		if(ammoNeeded > ammoAvailable && ammoAvailable != -1) {
@@ -4681,6 +4682,10 @@ static void PM_Weapon( void ) {
 			}
 		}
 	}
+
+	// NewMod: the knife stab needs a knife in the clip but does not spend one; only a throw does.
+	if ( ( pm->ps->weapon == WP_KNIFE || pm->ps->weapon == WP_KNIFE_KABAR ) && pm->ps->weaponstate != WEAPON_FIRINGALT )
+		ammoNeeded = 0;
 
 	// take an ammo away if not infinite
 	if(PM_WeaponAmmoAvailable(pm->ps->weapon) != -1 ) {

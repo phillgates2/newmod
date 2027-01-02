@@ -1,8 +1,24 @@
 # Release history
 
-This is the archive of changes before 0.11. The current release is in the
-operator guide under "What's new in 0.11"; the dated list of every change is
+This is the archive of changes before 0.12. The current release is in the
+operator guide under "What's new in 0.12"; the dated list of every change is
 in [CHANGES](../../CHANGES).
+
+## What's new in 0.11
+
+The HUD face portrait now follows every season (santa hat, bunny ears,
+Halloween phantom face and seasonal helmet skins), and the four seasonal
+gameplay twists are much wilder: Christmas gives 35% higher jumps with
+cushioned landings, Easter 20% faster movement with 30% higher jumps,
+Halloween 65% gravity with ghost landings, and New Year showers
+pickups with 25% extra ammunition while every hit lands 25% harder.
+
+Double jump ships enabled in Jaymod style (`g_doubleJump 2`: the second
+jump must come within 850 ms of the first), goomba follows ETPub's
+documented behaviour with `g_goomba` and `g_goombaFlags` defaulting to
+off, and the throwing knives were verified against Jaymod 2.2.0. The
+game/client handshake now reports `Overzealous 0.11` and `mod_version`
+reports `0.11`; update client and server modules together.
 
 ## What's new in 0.10
 
