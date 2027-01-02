@@ -1196,7 +1196,8 @@ def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> byt
     helmets use: a white fur brim ring, a red felt cone drooping backwards,
     and a fur pom-pom on the tip. The silhouette comes from SANTA_HAT_SHAPES."""
     shape = SANTA_HAT_SHAPES[player_class]
-    brim_R, brim_r, brim_z = 4.95, 1.02, 3.35
+    # Thin fur ring whose inner edge (brim_R - brim_r = 4.3) sits just outside the head at brow height.
+    brim_R, brim_r, brim_z = 4.9, 0.6, 3.35
 
     def brim_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
@@ -1210,7 +1211,7 @@ def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> byt
     def cone_position(u: float, v: float) -> tuple[float, float, float]:
         theta = 2.0 * math.pi * u
         center_x, center_y, center_z = tip(v)
-        radius = shape["radius"] * (1.0 - v) ** 1.12 + 0.32
+        radius = shape["radius"] * (1.0 - v) ** 1.12
         return (center_x + radius * math.cos(theta), center_y + radius * math.sin(theta), center_z)
 
     tip_x, tip_y, tip_z = tip(1.0)
@@ -1250,28 +1251,22 @@ def make_santa_hat_md3(player_class: str = "soldier", team: str = "axis") -> byt
 # have crowns about as tall as the helmet. Geometry is authored for the axis helmet base (z 1.94). The
 # cvops fieldcap base is z 4.95 and the fieldops officercap base is z 5.05, so those two lift ~3.
 # The allied helmet base is z 3.7: one file per class cannot fit both teams, so allied sits low.
-# Measured in each team's own headgear mesh (Z, in the same units as the hat meshes):
-# the lowest point of the front of the helmet or cap, where the forehead sits just above the
-# eyes (x >= 3, |y| <= 2.5 in pak/models/players/hud/head_1.md3 space). The Christmas brim must
-# sit on that line. Using the lowest point of the helmet instead puts the brim across the eyes.
-HAT_BRIM_Z = 2.33              # lowest point of the santa-hat brim, as authored
-FRONT_RIM_Z = {
-    "axis_helmet": 5.22,       # axis helmet.md3 (soldier, medic, engineer, fieldops)
-    "allied_helmet": 5.33,     # allied helmet.md3 (same four classes); its strap is excluded
+# Where the santa-hat brim ring's lower edge must sit, in the mesh's own Z.
+# The helmet's forehead rim is at z 5.2 to 5.3 and the eyes reach z 5.4 (head_1.md3), so helmet
+# brims sit just above the eyes at z 5.6. The cap's front rim is z 7.06, so cap brims sit there.
+# The ring's authored lower edge is brim_z - brim_r = 3.35 - 0.6 = 2.75 (see make_santa_hat_md3).
+HAT_BRIM_BOTTOM_AUTHORED = 2.75
+BRIM_BOTTOM_Z = {
+    "helmet": 5.6,             # axis and allied helmets (soldier, medic, engineer, fieldops)
     "cap": 7.06,               # cap.md3 (cvops, both teams)
 }
 
 
 def hat_lift(team: str, player_class: str) -> float:
-    """How far a team's Christmas hat is lifted so its brim sits on the forehead rim of the
-    headgear that team and class wears."""
-    if player_class == "cvops":
-        rim = FRONT_RIM_Z["cap"]
-    elif team == "allied":
-        rim = FRONT_RIM_Z["allied_helmet"]
-    else:
-        rim = FRONT_RIM_Z["axis_helmet"]
-    return round(rim - HAT_BRIM_Z, 3)
+    """How far a team's Christmas hat is lifted so its brim ring sits at the height its headgear
+    needs: over the eyes for helmets, at the cap's front rim for covert ops."""
+    rim = BRIM_BOTTOM_Z["cap"] if player_class == "cvops" else BRIM_BOTTOM_Z["helmet"]
+    return round(rim - HAT_BRIM_BOTTOM_AUTHORED, 3)
 
 
 def _pack_accessory_md3(vertices: list, triangles: list, shader_name: bytes, model_name: bytes,
