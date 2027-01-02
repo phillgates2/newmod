@@ -1630,10 +1630,10 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.resuscitateShader		= trap_R_RegisterShader( "sprites/resuscitate" );
 	cgs.media.poisonedIcon			= trap_R_RegisterShader( "sprites/poisoned" );
 
-	cgs.media.buyIcon				= trap_R_RegisterShader( "sprites/buyIcon" );
+	cgs.media.buyIcon				= trap_R_RegisterShader( "sprites/ready" );	// stand-in: sprites/buyIcon was never shipped
 
 	cgs.media.voiceChatShader		= trap_R_RegisterShader( "sprites/voiceChat" );
-	cgs.media.balloonShader			= trap_R_RegisterShader( "sprites/nq_talk" );		// core: was "sprites/balloon3"..
+	cgs.media.balloonShader			= trap_R_RegisterShader( "sprites/voiceChat" );		// talk balloon uses the voice-chat icon; sprites/nq_talk was never shipped
 	cgs.media.objectiveShader		= trap_R_RegisterShader( "sprites/objective" );
 	cgs.media.readyIcon				= trap_R_RegisterShader( "sprites/ready" );
 
@@ -1789,8 +1789,8 @@ static void CG_RegisterGraphics( void ) {
 	}
 	cgs.media.xmasHatSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/xmas_hat.skin" );
 	for ( i = 0; i < NUM_PLAYER_CLASSES; ++i ) {
-		cgs.media.easterEarsModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_axis_%s.md3", seasonClassNames[i] ) );
-		cgs.media.easterEarsModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/easter_ears_allied_%s.md3", seasonClassNames[i] ) );
+		cgs.media.easterEarsModels[0][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_axis_%s.md3", seasonClassNames[i] ) );
+		cgs.media.easterEarsModels[1][i] = trap_R_RegisterModel( va( "models/players/temperate/seasonal/ears_allied_%s.md3", seasonClassNames[i] ) );
 	}
 	cgs.media.easterEarsSkin = trap_R_RegisterSkin( "models/players/temperate/seasonal/easter_ears.skin" );
 

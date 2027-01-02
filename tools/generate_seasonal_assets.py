@@ -1477,7 +1477,7 @@ def generated_files() -> dict[Path, bytes]:
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.md3")] = make_easter_ears_md3()
     for team in ("axis", "allied"):
         for player_class in CLASSES:
-            assets[Path(f"pak/models/players/temperate/seasonal/easter_ears_{team}_{player_class}.md3")] = (
+            assets[Path(f"pak/models/players/temperate/seasonal/ears_{team}_{player_class}.md3")] = (
                 make_easter_ears_md3(player_class, team))
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.tga")] = make_easter_ears_texture()
     assets[Path("pak/models/players/temperate/seasonal/easter_ears.skin")] = (
